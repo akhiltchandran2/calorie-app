@@ -1,0 +1,4 @@
+"use client";
+import { supabase } from "@/lib/supabase";
+import Icon from "@/components/ui/Icon";
+export default function Me(){return <main className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-5 px-4 pb-32 pt-8"><div><p className="text-sm text-muted">Your account</p><h1 className="text-3xl font-black">Me</h1></div><section className="card divide-y divide-black/5 p-2 dark:divide-white/5"><div className="flex items-center gap-3 p-4"><span className="rounded-full bg-surface-2 p-3 text-brand"><Icon name="user"/></span><div><p className="font-bold">Profile & goals</p><p className="text-sm text-muted">Your daily nutrition targets</p></div></div><div className="p-4 text-sm text-muted">Snap &amp; Track · Photo in, macros out.</div></section><button onClick={()=>void supabase.auth.signOut()} className="btn-secondary flex w-full items-center justify-center gap-2 text-danger">Sign out</button></main>;}
