@@ -61,6 +61,8 @@ export default function Review({
   const started = useRef(false);
   const cardRefs = useRef<Record<string, HTMLElement | null>>({});
   const [highlight, setHighlight] = useState("");
+  const [expandedItem, setExpandedItem] = useState<string | null>(null);
+  const [photoShrunk, setPhotoShrunk] = useState(false);
 
   useEffect(
     () => () => {
@@ -74,6 +76,13 @@ export default function Review({
     const t = setInterval(() => setLine((l) => (l + 1) % LOADING_LINES.length), 1600);
     return () => clearInterval(t);
   }, [status]);
+
+  useEffect(() => {
+    const onScroll = () => setPhotoShrunk(window.scrollY > 40);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   async function analyze(withNote: string) {
     if (!photo) return;
@@ -121,25 +130,24 @@ export default function Review({
   }
 
   function addManual() {
-    setItems((prev) => [
-      ...prev,
-      toDraft(
-        {
-          box: null,
-          name: "",
-          grams: 100,
-          kcal: 0,
-          protein_g: 0,
-          carbs_g: 0,
-          fat_g: 0,
-          fiber_g: 0,
-          sugar_g: 0,
-          sodium_mg: 0,
-          confidence: 1,
-        },
-        "manual",
-      ),
-    ]);
+    const item = toDraft(
+      {
+        box: null,
+        name: "",
+        grams: 100,
+        kcal: 0,
+        protein_g: 0,
+        carbs_g: 0,
+        fat_g: 0,
+        fiber_g: 0,
+        sugar_g: 0,
+        sodium_mg: 0,
+        confidence: 1,
+      },
+      "manual",
+    );
+    setItems((prev) => [...prev, item]);
+    setExpandedItem(item.key);
   }
 
   async function save() {
@@ -214,9 +222,11 @@ export default function Review({
       </header>
 
       {photoUrl && (
-        <div className="relative overflow-hidden rounded-3xl">
+        <div
+          className={`sticky top-0 z-10 relative overflow-hidden rounded-3xl ${photoShrunk ? "h-[120px]" : "h-[260px]"} transition-[height] duration-300 motion-reduce:transition-none`}
+        >
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={photoUrl} alt="Meal photo" className="h-56 w-full object-cover" />
+          <img src={photoUrl} alt="Meal photo" className="h-full w-full object-cover" />
           {status === "ready" &&
             items
               .filter((i) => i.box)
@@ -228,6 +238,7 @@ export default function Review({
                     key={item.key}
                     onClick={() => {
                       setHighlight(item.key);
+                      setExpandedItem(item.key);
                       cardRefs.current[item.key]?.scrollIntoView({ behavior: "smooth", block: "center" });
                       window.setTimeout(() => setHighlight(""), 1300);
                     }}
@@ -270,8 +281,11 @@ export default function Review({
 
       {status !== "analyzing" && (
         <>
-          <section className="card grid grid-cols-4 gap-2 p-4 text-center" aria-label="Meal totals">
-            <div>
+          <section
+            className="card flex items-center justify-between gap-2 px-4 py-3 text-center"
+            aria-label="Meal totals"
+          >
+            <div className="min-w-0">
               <Stat label="kcal" value={t.kcal} accent />
               {items.some((i) => i.source === "photo" && i.confidence < 0.5) && (
                 <p className="text-[10px] text-muted">
@@ -304,6 +318,8 @@ export default function Review({
               setRef={(el) => {
                 cardRefs.current[item.key] = el;
               }}
+              expanded={expandedItem === item.key}
+              onExpand={() => setExpandedItem((key) => (key === item.key ? null : item.key))}
               item={item}
               highlighted={highlight === item.key}
               onChange={(fn) => update(item.key, fn)}
@@ -316,22 +332,25 @@ export default function Review({
           </button>
 
           {photo && (
-            <div className="card flex flex-col gap-2 p-4">
-              <label htmlFor="note" className="text-sm font-semibold">
-                Something the photo can&apos;t show?
-              </label>
-              <textarea
-                id="note"
-                rows={2}
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                placeholder="cooked in 1 tbsp ghee, rice was 1 cup"
-                className="field"
-              />
-              <button onClick={() => analyze(note)} disabled={!note.trim()} className="btn-secondary">
-                Re-analyze with note
-              </button>
-            </div>
+            <details className="card p-3">
+              <summary className="cursor-pointer text-sm font-semibold">Add a note</summary>
+              <div className="mt-3 flex flex-col gap-2">
+                <label htmlFor="note" className="text-sm font-semibold">
+                  Something the photo can&apos;t show?
+                </label>
+                <textarea
+                  id="note"
+                  rows={2}
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  placeholder="cooked in 1 tbsp ghee, rice was 1 cup"
+                  className="field"
+                />
+                <button onClick={() => analyze(note)} disabled={!note.trim()} className="btn-secondary">
+                  Re-analyze with note
+                </button>
+              </div>
+            </details>
           )}
         </>
       )}
@@ -403,14 +422,19 @@ function ItemCard({
   onDelete,
   highlighted,
   setRef,
+  expanded,
+  onExpand,
 }: {
   item: DraftItem;
   onChange: (fn: (i: DraftItem) => DraftItem) => void;
   onDelete: () => void;
   highlighted: boolean;
   setRef: (el: HTMLElement | null) => void;
+  expanded: boolean;
+  onExpand: () => void;
 }) {
-  const [open, setOpen] = useState(item.source === "manual");
+  const open = expanded;
+  const [numbersOpen, setNumbersOpen] = useState(false);
   const low = item.source === "photo" && item.confidence < 0.5;
   const sliderMax = Math.max(50, Math.ceil((item.grams * 2.5) / 10) * 10);
   const id = item.key;
@@ -418,111 +442,137 @@ function ItemCard({
   return (
     <article
       ref={setRef}
-      className={`card flex flex-col gap-3 p-4 transition-shadow ${highlighted ? "ring-2 ring-brand shadow-lg" : ""}`}
+      className={`card flex flex-col gap-3 p-3 transition-shadow ${highlighted ? "ring-2 ring-brand shadow-lg" : ""}`}
     >
-      <div className="flex items-start gap-2">
-        <input
-          aria-label="Food name"
-          value={item.name}
-          placeholder="Food name"
-          onChange={(e) => onChange((i) => ({ ...i, name: e.target.value }))}
-          className="min-w-0 flex-1 bg-transparent text-base font-semibold outline-none placeholder:text-muted"
-        />
-        <span className={`badge ${item.source === "manual" ? "badge-exact" : low ? "badge-low" : ""}`}>
-          {item.source === "manual"
-            ? "exact"
-            : low
-              ? "rough guess"
-              : `${Math.round(item.confidence * 100)}% sure`}
-        </span>
-        <button
-          onClick={onDelete}
-          className="btn-ghost -mr-2 -mt-1"
-          aria-label={`Remove ${item.name || "item"}`}
-        >
-          🗑
+      {!open && (
+        <button onClick={onExpand} className="flex w-full items-center gap-2 text-left" aria-expanded={false}>
+          <span aria-hidden>{foodEmoji(item.name)}</span>
+          <span className="min-w-0 flex-1 truncate font-semibold">{item.name || "Food name"}</span>
+          <span className="text-sm tabular-nums text-muted">{Math.round(item.grams)} g</span>
+          <span className="text-sm font-bold tabular-nums text-brand">{Math.round(item.kcal)} kcal</span>
+          <span className={`badge ${item.source === "manual" ? "badge-exact" : low ? "badge-low" : ""}`}>
+            {item.source === "manual" ? "exact" : low ? "rough" : `${Math.round(item.confidence * 100)}%`}
+          </span>
+          <span aria-hidden className="text-muted">
+            ⌄
+          </span>
         </button>
-      </div>
-
-      <div className="flex items-center gap-3">
-        <input
-          type="range"
-          aria-label="Portion in grams"
-          aria-valuetext={`${Math.round(item.grams)} g, ${Math.round(item.kcal)} kcal`}
-          min={0}
-          max={sliderMax}
-          step={5}
-          value={item.grams}
-          onChange={(e) => onChange((i) => rescale(i, Number(e.target.value)))}
-          className="flex-1 accent-[var(--brand)]"
-        />
-        <div className="flex items-center gap-1">
-          <input
-            type="number"
-            inputMode="decimal"
-            aria-label="Exact grams"
-            min={0}
-            value={item.grams}
-            onChange={(e) => onChange((i) => rescale(i, Math.max(0, Number(e.target.value) || 0)))}
-            className="field w-20 text-right tabular-nums"
-          />
-          <span className="text-sm text-muted">g</span>
-        </div>
-      </div>
-      <div className="flex gap-2" aria-label="Quick portion amount">
-        {[0.5, 1, 2].map((factor) => (
-          <button
-            key={factor}
-            onClick={() => onChange((i) => rescale(i, round1(i.grams * factor)))}
-            className="chip py-1"
-          >
-            {factor === 0.5 ? "½x" : `${factor}x`}
+      )}
+      {open && (
+        <div className="flex items-center gap-2">
+          {foodEmoji(item.name)}
+          <div className="flex items-start gap-2">
+            <input
+              aria-label="Food name"
+              value={item.name}
+              placeholder="Food name"
+              onChange={(e) => onChange((i) => ({ ...i, name: e.target.value }))}
+              className="min-w-0 flex-1 bg-transparent text-base font-semibold outline-none placeholder:text-muted"
+            />
+            <span className={`badge ${item.source === "manual" ? "badge-exact" : low ? "badge-low" : ""}`}>
+              {item.source === "manual"
+                ? "exact"
+                : low
+                  ? "rough guess"
+                  : `${Math.round(item.confidence * 100)}% sure`}
+            </span>
+            <button
+              onClick={onDelete}
+              className="btn-ghost -mr-2 -mt-1"
+              aria-label={`Remove ${item.name || "item"}`}
+            >
+              🗑
+            </button>
+          </div>
+          <button onClick={onExpand} aria-label="Collapse item" className="ml-auto text-muted">
+            ⌃
           </button>
-        ))}
-      </div>
-
-      <div className="flex items-center justify-between text-sm">
-        <span className="tabular-nums">
-          <b className="text-brand">{Math.round(item.kcal)} kcal</b> · P {round1(item.protein_g)} · C{" "}
-          {round1(item.carbs_g)} · F {round1(item.fat_g)}
-        </span>
-        <button
-          onClick={() => setOpen((o) => !o)}
-          aria-expanded={open}
-          aria-controls={`${id}-detail`}
-          className="text-brand underline-offset-2 hover:underline"
-        >
-          {open ? "Hide" : "Edit numbers"}
-        </button>
-      </div>
+        </div>
+      )}
 
       {open && (
-        <div id={`${id}-detail`} className="grid grid-cols-2 gap-2">
-          {EXTRA_FIELDS.map((f) => (
-            <label
-              key={f.key}
-              className="flex items-center justify-between gap-2 rounded-xl bg-surface-2 px-3 py-2 text-sm"
+        <>
+          <div className="flex items-center gap-3">
+            <input
+              type="range"
+              aria-label="Portion in grams"
+              aria-valuetext={`${Math.round(item.grams)} g, ${Math.round(item.kcal)} kcal`}
+              min={0}
+              max={sliderMax}
+              step={5}
+              value={item.grams}
+              onChange={(e) => onChange((i) => rescale(i, Number(e.target.value)))}
+              className="flex-1 accent-[var(--brand)]"
+            />
+            <div className="flex items-center gap-1">
+              <input
+                type="number"
+                inputMode="decimal"
+                aria-label="Exact grams"
+                min={0}
+                value={item.grams}
+                onChange={(e) => onChange((i) => rescale(i, Math.max(0, Number(e.target.value) || 0)))}
+                className="field w-20 text-right tabular-nums"
+              />
+              <span className="text-sm text-muted">g</span>
+            </div>
+          </div>
+          <div className="flex gap-2" aria-label="Quick portion amount">
+            {[0.5, 1, 2].map((factor) => (
+              <button
+                key={factor}
+                onClick={() => onChange((i) => rescale(i, round1(i.grams * factor)))}
+                className="chip py-1"
+              >
+                {factor === 0.5 ? "½x" : `${factor}x`}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex items-center justify-between text-sm">
+            <span className="tabular-nums">
+              <b className="text-brand">{Math.round(item.kcal)} kcal</b> · P {round1(item.protein_g)} · C{" "}
+              {round1(item.carbs_g)} · F {round1(item.fat_g)}
+            </span>
+            <button
+              onClick={() => setNumbersOpen((value) => !value)}
+              aria-expanded={numbersOpen}
+              aria-controls={`${id}-detail`}
+              className="text-brand underline-offset-2 hover:underline"
             >
-              <span>{f.label}</span>
-              <span className="flex items-center gap-1">
-                <input
-                  type="number"
-                  inputMode="decimal"
-                  min={0}
-                  value={round1(item[f.key])}
-                  onChange={(e) =>
-                    onChange((i) => ({
-                      ...setNutrient(i, f.key, Math.max(0, Number(e.target.value) || 0)),
-                      source: "manual",
-                    }))
-                  }
-                  className="w-16 bg-transparent text-right tabular-nums outline-none"
-                />
-                <span className="text-muted">{f.unit}</span>
-              </span>
-            </label>
-          ))}
-        </div>
+              {numbersOpen ? "Hide numbers" : "Edit numbers"}
+            </button>
+          </div>
+
+          {numbersOpen && (
+            <div id={`${id}-detail`} className="grid grid-cols-2 gap-2">
+              {EXTRA_FIELDS.map((f) => (
+                <label
+                  key={f.key}
+                  className="flex items-center justify-between gap-2 rounded-xl bg-surface-2 px-3 py-2 text-sm"
+                >
+                  <span>{f.label}</span>
+                  <span className="flex items-center gap-1">
+                    <input
+                      type="number"
+                      inputMode="decimal"
+                      min={0}
+                      value={round1(item[f.key])}
+                      onChange={(e) =>
+                        onChange((i) => ({
+                          ...setNutrient(i, f.key, Math.max(0, Number(e.target.value) || 0)),
+                          source: "manual",
+                        }))
+                      }
+                      className="w-16 bg-transparent text-right tabular-nums outline-none"
+                    />
+                    <span className="text-muted">{f.unit}</span>
+                  </span>
+                </label>
+              ))}
+            </div>
+          )}
+        </>
       )}
     </article>
   );
