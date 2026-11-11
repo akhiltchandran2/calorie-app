@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
 import { compressImage } from "@/lib/image";
+import { useUpdateAvailable } from "@/lib/useAppUpdate";
 import Login from "@/components/Login";
 import Review from "@/components/Review";
 import Today from "@/components/screens/Today";
@@ -26,6 +27,12 @@ export default function Page() {
     const { data } = supabase.auth.onAuthStateChange((_event, s) => setSession(s));
     return () => data.subscription.unsubscribe();
   }, []);
+  // Reload into a new deploy automatically, but never while a meal is being
+  // reviewed: that would throw away an unsaved photo and edits.
+  const updateAvailable = useUpdateAvailable();
+  useEffect(() => {
+    if (updateAvailable && !review) window.location.reload();
+  }, [updateAvailable, review]);
   async function onPhoto(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     e.target.value = "";
