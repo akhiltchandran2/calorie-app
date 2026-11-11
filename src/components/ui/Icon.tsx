@@ -11,7 +11,8 @@ export type IconName =
   | "check"
   | "chevron"
   | "plus"
-  | "refresh";
+  | "refresh"
+  | "image";
 const paths: Record<IconName, React.ReactNode> = {
   camera: (
     <>
@@ -46,6 +47,13 @@ const paths: Record<IconName, React.ReactNode> = {
   check: <path d="m5 12 4 4L19 6" />,
   chevron: <path d="m9 18 6-6-6-6" />,
   plus: <path d="M12 5v14M5 12h14" />,
+  image: (
+    <>
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <circle cx="9" cy="10" r="1.8" />
+      <path d="m21 16-5-5-9 9" />
+    </>
+  ),
   refresh: (
     <>
       <path d="M20 7v5h-5" />

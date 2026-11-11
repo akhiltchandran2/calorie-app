@@ -136,10 +136,12 @@ export default function Page() {
             className="flex min-h-[60px] items-center gap-4 rounded-2xl bg-surface-2 px-4 text-left font-bold"
             onClick={() => {
               setCaptureMenuOpen(false);
+              mealTypeRef.current = undefined; // don't reuse a meal type from an earlier snap
               galleryRef.current?.click();
             }}
           >
-            <span className="text-2xl">▧</span>Choose from gallery
+            <Icon name="image" />
+            Choose from gallery
           </button>
           <button
             className="flex min-h-[60px] items-center gap-4 rounded-2xl bg-surface-2 px-4 text-left font-bold"
