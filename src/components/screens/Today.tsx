@@ -63,6 +63,7 @@ export default function Today({
     [deleting, setDeleting] = useState(false),
     [relogging, setRelogging] = useState(false),
     [showEaten, setShowEaten] = useState(false),
+    [showMoreNutrients, setShowMoreNutrients] = useState(false),
     [notice, setNotice] = useState<string | null>(null);
   const clearNotice = useCallback(() => setNotice(null), []);
   const monday = useMemo(() => {
@@ -101,6 +102,19 @@ export default function Today({
   const day = totals(meals.flatMap((m) => m.meal_items)),
     left = goals.goal_kcal - day.kcal;
   const selectedIsToday = dayKey(selected) === dayKey(new Date());
+  const loggedTypes = new Set(meals.map((meal) => meal.meal_type));
+  const hour = new Date().getHours();
+  const likelyTypes: MealType[] =
+    hour < 11
+      ? ["breakfast", "lunch", "snack", "dinner"]
+      : hour < 16
+        ? ["lunch", "snack", "dinner", "breakfast"]
+        : hour < 18
+          ? ["snack", "dinner", "breakfast", "lunch"]
+          : hour < 23
+            ? ["dinner", "snack", "breakfast", "lunch"]
+            : ["snack", "breakfast", "lunch", "dinner"];
+  const suggestedType = selectedIsToday ? likelyTypes.find((type) => !loggedTypes.has(type)) : undefined;
   const todayTitle = selectedIsToday ? "Today" : selected.toLocaleDateString(undefined, { weekday: "long" });
   const showDelete = async () => {
     if (!detail) return;
@@ -133,19 +147,21 @@ export default function Today({
     }
   };
   return (
-    <main className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-5 px-4 pb-36 pt-6">
+    <main className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-5 px-4 pb-24 pt-6">
       <Toast message={notice} onDismiss={clearNotice} />
       <header className="flex items-center justify-between">
         <div>
           <p className="text-sm text-muted">{prettyDate(selected)}</p>
           <h1 className="text-3xl font-black tracking-tight">{todayTitle}</h1>
         </div>
-        <div
-          className="rounded-full bg-surface px-3 py-2 text-sm font-bold"
-          aria-label={`${streak} day streak`}
-        >
-          <span aria-hidden>🔥</span> {streak}
-        </div>
+        {streak > 0 && (
+          <div
+            className="rounded-full bg-surface px-3 py-2 text-sm font-bold"
+            aria-label={`${streak} day streak`}
+          >
+            <span aria-hidden>🔥</span> {streak}
+          </div>
+        )}
       </header>
       <nav aria-label="This week" className="card grid grid-cols-7 gap-1 p-3">
         {Array.from({ length: 7 }, (_, i) => {
@@ -188,14 +204,6 @@ export default function Today({
         </section>
       ) : (
         <section className="card flex flex-col items-center gap-4 p-5" aria-label="Daily progress">
-          <div className="flex w-full items-center justify-between text-xs text-muted">
-            <span>
-              <b className="block text-base text-foreground">{Math.round(day.kcal)}</b>eaten
-            </span>
-            <span className="text-right">
-              <b className="block text-base text-foreground">{goals.goal_kcal}</b>goal
-            </span>
-          </div>
           <button
             onClick={() => setShowEaten((v) => !v)}
             aria-pressed={showEaten}
@@ -203,7 +211,7 @@ export default function Today({
             className="rounded-3xl"
           >
             <Gauge value={day.kcal} goal={goals.goal_kcal} className={celebrate ? "ring-pop" : ""}>
-              <div className="text-4xl font-black tabular-nums">
+              <div className="text-5xl font-black tabular-nums">
                 {Math.round(showEaten ? day.kcal : Math.abs(left))}
               </div>
               <div
@@ -211,6 +219,7 @@ export default function Today({
               >
                 {showEaten ? "kcal eaten" : left >= 0 ? "kcal left" : "kcal over"}
               </div>
+              <div className="mt-1 text-xs font-semibold text-muted">of {goals.goal_kcal} kcal</div>
             </Gauge>
           </button>
           <div className="grid w-full grid-cols-3 gap-2">
@@ -223,10 +232,22 @@ export default function Today({
             <MacroRing label="Carbs" value={day.carbs_g} goal={goals.goal_carbs_g} color="var(--carbs)" />
             <MacroRing label="Fat" value={day.fat_g} goal={goals.goal_fat_g} color="var(--fat)" />
           </div>
-          <p className="text-center text-xs text-muted tabular-nums">
-            Fiber {Math.round(day.fiber_g)} g · Sugar {Math.round(day.sugar_g)} g · Sodium{" "}
-            {Math.round(day.sodium_mg)} mg
-          </p>
+          <div className="w-full">
+            <button
+              type="button"
+              aria-expanded={showMoreNutrients}
+              onClick={() => setShowMoreNutrients((value) => !value)}
+              className="min-h-11 w-full text-sm font-semibold text-muted"
+            >
+              {showMoreNutrients ? "Hide" : "More"} nutrients
+            </button>
+            {showMoreNutrients && (
+              <p className="text-center text-xs text-muted tabular-nums">
+                Fiber {Math.round(day.fiber_g)} g · Sugar {Math.round(day.sugar_g)} g · Sodium{" "}
+                {Math.round(day.sodium_mg)} mg
+              </p>
+            )}
+          </div>
         </section>
       )}
       {error && (
@@ -247,26 +268,18 @@ export default function Today({
             <p className="text-3xl" aria-hidden>
               🍽️
             </p>
-            <p className="mt-2 font-bold">Nothing logged yet</p>
-            <p className="text-sm text-muted">Snap your first bite 📸</p>
+            <p className="mt-2 font-bold">A fresh start for today</p>
           </div>
         ) : null}
         {!loading &&
-          TYPES.map((type) => {
+          TYPES.filter((type) => loggedTypes.has(type)).map((type) => {
             const group = meals.filter((m) => m.meal_type === type);
             return (
               <div key={type} className="space-y-2">
                 <h3 className="px-1 text-xs font-bold uppercase tracking-wider text-muted">
                   {titleCase(type)}
                 </h3>
-                {group.length === 0 ? (
-                  <button
-                    onClick={() => onType(type)}
-                    className="w-full rounded-2xl border-2 border-dashed border-black/10 px-4 py-3 text-left text-sm font-semibold text-muted dark:border-white/10"
-                  >
-                    ＋ Add {type}
-                  </button>
-                ) : (
+                {group.length > 0 &&
                   group.map((m) => {
                     const t = totals(m.meal_items);
                     return (
@@ -314,20 +327,24 @@ export default function Today({
                         </span>
                       </button>
                     );
-                  })
-                )}
+                  })}
               </div>
             );
           })}
       </section>
-      <div className="fixed inset-x-0 bottom-[6rem] z-10 flex justify-center gap-3 px-4">
-        <button onClick={() => onType()} className="btn-secondary rounded-full">
-          ✍️ Type it
-        </button>
-        <button onClick={() => onSnap()} className="btn-primary rounded-full">
-          📸 Snap meal
-        </button>
-      </div>
+      {!loading && suggestedType && (
+        <section className="card flex items-center justify-between gap-3 p-4" aria-label="Meal suggestion">
+          <p className="font-bold">Time for {suggestedType}?</p>
+          <div className="flex shrink-0 gap-2">
+            <button onClick={() => onSnap(suggestedType)} className="btn-primary min-h-11 px-3 text-sm">
+              📸 Snap it
+            </button>
+            <button onClick={() => onType(suggestedType)} className="btn-secondary min-h-11 px-3 text-sm">
+              ✍️ Type
+            </button>
+          </div>
+        </section>
+      )}
       <Sheet open={!!detail} onClose={() => setDetail(null)} title={detail?.note || "Meal details"}>
         {detail && (
           <div className="max-h-[70vh] space-y-4 overflow-y-auto pb-2">
