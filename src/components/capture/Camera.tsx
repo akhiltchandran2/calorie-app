@@ -1,0 +1,196 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import Icon from "@/components/ui/Icon";
+
+export default function Camera({
+  onCapture,
+  onClose,
+  onGallery,
+  onFallback,
+}: {
+  onCapture: (photo: Blob) => void;
+  onClose: () => void;
+  onGallery: () => void;
+  onFallback: () => void;
+}) {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const [photoUrl, setPhotoUrl] = useState<string | null>(null);
+  const [photo, setPhoto] = useState<Blob | null>(null);
+  const [error, setError] = useState(false);
+  const [torch, setTorch] = useState(false);
+  const [torchAvailable, setTorchAvailable] = useState(false);
+
+  const stopCamera = useCallback(() => {
+    streamRef.current?.getTracks().forEach((track) => track.stop());
+    streamRef.current = null;
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function start() {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: "environment" },
+          audio: false,
+        });
+        if (cancelled) {
+          stream.getTracks().forEach((track) => track.stop());
+          return;
+        }
+        streamRef.current = stream;
+        const track = stream.getVideoTracks()[0];
+        setTorchAvailable("torch" in (track.getCapabilities?.() ?? {}));
+        if (videoRef.current) videoRef.current.srcObject = stream;
+      } catch {
+        if (!cancelled) setError(true);
+      }
+    }
+    start();
+    return () => {
+      cancelled = true;
+      stopCamera();
+      setPhotoUrl((url) => {
+        if (url) URL.revokeObjectURL(url);
+        return null;
+      });
+    };
+  }, [stopCamera]);
+
+  async function capture() {
+    const video = videoRef.current;
+    if (!video || !video.videoWidth || !video.videoHeight) return;
+    const canvas = document.createElement("canvas");
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    canvas.getContext("2d")?.drawImage(video, 0, 0);
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.92));
+    if (!blob) return;
+    stopCamera();
+    setPhoto(blob);
+    setPhotoUrl(URL.createObjectURL(blob));
+  }
+
+  async function toggleTorch() {
+    const track = streamRef.current?.getVideoTracks()[0];
+    if (!track) return;
+    const next = !torch;
+    try {
+      await track.applyConstraints({ advanced: [{ torch: next } as MediaTrackConstraintSet] });
+      setTorch(next);
+    } catch {
+      setTorchAvailable(false);
+    }
+  }
+
+  function retake() {
+    if (photoUrl) URL.revokeObjectURL(photoUrl);
+    setPhotoUrl(null);
+    setPhoto(null);
+    setError(false);
+    setTorchAvailable(false);
+    navigator.mediaDevices
+      .getUserMedia({ video: { facingMode: "environment" }, audio: false })
+      .then((stream) => {
+        streamRef.current = stream;
+        const track = stream.getVideoTracks()[0];
+        setTorchAvailable("torch" in (track.getCapabilities?.() ?? {}));
+        if (videoRef.current) videoRef.current.srcObject = stream;
+      })
+      .catch(() => setError(true));
+  }
+
+  return (
+    <main
+      className="fixed inset-0 z-50 flex min-h-[100dvh] flex-col overflow-hidden bg-[#120f0d] text-white"
+      aria-label="Meal camera"
+    >
+      {photoUrl ? (
+        <img src={photoUrl} alt="Captured meal" className="absolute inset-0 h-full w-full object-contain" />
+      ) : !error ? (
+        <video
+          ref={videoRef}
+          autoPlay
+          playsInline
+          muted
+          className="absolute inset-0 h-full w-full object-cover"
+        />
+      ) : null}
+      <div className="absolute inset-0 bg-black/20" />
+      <header className="relative z-10 flex items-center justify-between px-5 pt-[max(1rem,env(safe-area-inset-top))]">
+        <button
+          onClick={onClose}
+          aria-label="Close camera"
+          className="flex h-12 w-12 items-center justify-center rounded-full bg-black/35"
+        >
+          <Icon name="close" />
+        </button>
+        {torchAvailable && !photo && (
+          <button
+            onClick={toggleTorch}
+            aria-label={torch ? "Turn flash off" : "Turn flash on"}
+            className="flex h-12 w-12 items-center justify-center rounded-full bg-black/35 text-xl"
+          >
+            {torch ? "⚡" : "♧"}
+          </button>
+        )}
+      </header>
+      <section className="relative z-10 flex flex-1 flex-col items-center justify-center px-7 text-center">
+        {error ? (
+          <div className="max-w-xs rounded-3xl bg-black/55 p-6 backdrop-blur-sm">
+            <p className="mb-2 text-xl font-extrabold">Camera unavailable</p>
+            <p className="mb-5 text-sm text-white/80">Open your camera or choose a photo to log this meal.</p>
+            <button className="min-h-11 rounded-full bg-white px-5 font-bold text-black" onClick={onFallback}>
+              Use device camera
+            </button>
+          </div>
+        ) : photo ? (
+          <div className="flex flex-col gap-3 self-end pb-4">
+            <button
+              onClick={() => photo && onCapture(photo)}
+              className="min-h-12 rounded-full bg-brand px-8 font-extrabold text-white"
+            >
+              Use photo
+            </button>
+            <button onClick={retake} className="min-h-12 rounded-full bg-black/55 px-8 font-bold">
+              Retake
+            </button>
+          </div>
+        ) : (
+          <>
+            <div className="mb-4 rounded-full bg-black/45 px-4 py-2 text-sm font-semibold">
+              Include a fork or hand for scale
+            </div>
+            <div className="relative aspect-square w-full max-w-[330px] rounded-[2rem] border border-white/50">
+              <span className="absolute -left-px -top-px h-9 w-9 rounded-tl-[2rem] border-l-[3px] border-t-[3px] border-white" />
+              <span className="absolute -right-px -top-px h-9 w-9 rounded-tr-[2rem] border-r-[3px] border-t-[3px] border-white" />
+              <span className="absolute -bottom-px -left-px h-9 w-9 rounded-bl-[2rem] border-b-[3px] border-l-[3px] border-white" />
+              <span className="absolute -bottom-px -right-px h-9 w-9 rounded-br-[2rem] border-b-[3px] border-r-[3px] border-white" />
+            </div>
+            <p className="mt-4 rounded-full bg-black/45 px-4 py-2 text-sm">Fit the whole plate in frame</p>
+          </>
+        )}
+      </section>
+      {!photo && !error && (
+        <footer className="relative z-10 flex items-center justify-center gap-12 pb-[max(2rem,env(safe-area-inset-bottom))] pt-4">
+          <button
+            onClick={onGallery}
+            aria-label="Choose from gallery"
+            className="flex h-12 w-12 items-center justify-center rounded-full bg-black/45 text-2xl"
+          >
+            ▧
+          </button>
+          <button
+            onClick={capture}
+            aria-label="Take photo"
+            className="flex h-[76px] w-[76px] items-center justify-center rounded-full border-[5px] border-white bg-white/20"
+          >
+            <span className="h-14 w-14 rounded-full bg-white" />
+          </button>
+          <span className="h-12 w-12" />
+        </footer>
+      )}
+    </main>
+  );
+}
