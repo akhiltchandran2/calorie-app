@@ -8,6 +8,7 @@ import {
   getMeals,
   getStreak,
   getWeekKcal,
+  logAgain,
   type Goals,
   type Meal,
 } from "@/lib/data";
@@ -15,6 +16,7 @@ import Gauge from "@/components/ui/Gauge";
 import MacroRing from "@/components/ui/MacroRing";
 import Sheet from "@/components/ui/Sheet";
 import Skeleton from "@/components/ui/Skeleton";
+import Toast from "@/components/ui/Toast";
 import type { MealType } from "@/components/ui/types";
 
 const TYPES: MealType[] = ["breakfast", "lunch", "dinner", "snack"];
@@ -28,6 +30,18 @@ const startOfDay = (date: Date) => {
 };
 const prettyDate = (date: Date) =>
   date.toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" });
+
+// Dark text on a light tint of the macro color keeps 4.5:1 contrast in both themes.
+function MacroPill({ label, grams, color }: { label: string; grams: number; color: string }) {
+  return (
+    <span
+      className="rounded-full px-2 py-0.5 text-foreground"
+      style={{ background: `color-mix(in srgb, ${color} 22%, transparent)` }}
+    >
+      {label} {Math.round(grams)}g
+    </span>
+  );
+}
 export default function Today({
   onSnap,
   onType,
@@ -46,7 +60,11 @@ export default function Today({
     [error, setError] = useState(""),
     [detail, setDetail] = useState<Meal | null>(null),
     [confirmDelete, setConfirmDelete] = useState(false),
-    [deleting, setDeleting] = useState(false);
+    [deleting, setDeleting] = useState(false),
+    [relogging, setRelogging] = useState(false),
+    [showEaten, setShowEaten] = useState(false),
+    [notice, setNotice] = useState<string | null>(null);
+  const clearNotice = useCallback(() => setNotice(null), []);
   const monday = useMemo(() => {
     const d = startOfDay(new Date());
     d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
@@ -98,8 +116,25 @@ export default function Today({
       setDeleting(false);
     }
   };
+  const relog = async () => {
+    if (!detail) return;
+    setRelogging(true);
+    try {
+      const kcal = await logAgain(detail);
+      setDetail(null);
+      setSelected(startOfDay(new Date()));
+      setNotice(`Logged again! ${Math.round(kcal)} kcal`);
+      navigator.vibrate?.(15);
+      await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't log this meal again.");
+    } finally {
+      setRelogging(false);
+    }
+  };
   return (
     <main className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-5 px-4 pb-36 pt-6">
+      <Toast message={notice} onDismiss={clearNotice} />
       <header className="flex items-center justify-between">
         <div>
           <p className="text-sm text-muted">{prettyDate(selected)}</p>
@@ -161,12 +196,23 @@ export default function Today({
               <b className="block text-base text-foreground">{goals.goal_kcal}</b>goal
             </span>
           </div>
-          <Gauge value={day.kcal} goal={goals.goal_kcal} className={celebrate ? "ring-pop" : ""}>
-            <div className="text-4xl font-black tabular-nums">{Math.round(Math.abs(left))}</div>
-            <div className={`text-sm font-semibold ${left < 0 ? "text-[var(--fat)]" : "text-muted"}`}>
-              {left >= 0 ? "kcal left" : "kcal over"}
-            </div>
-          </Gauge>
+          <button
+            onClick={() => setShowEaten((v) => !v)}
+            aria-pressed={showEaten}
+            aria-label={`Show ${showEaten ? "calories left" : "calories eaten"}`}
+            className="rounded-3xl"
+          >
+            <Gauge value={day.kcal} goal={goals.goal_kcal} className={celebrate ? "ring-pop" : ""}>
+              <div className="text-4xl font-black tabular-nums">
+                {Math.round(showEaten ? day.kcal : Math.abs(left))}
+              </div>
+              <div
+                className={`text-sm font-semibold ${!showEaten && left < 0 ? "text-[var(--fat)]" : "text-muted"}`}
+              >
+                {showEaten ? "kcal eaten" : left >= 0 ? "kcal left" : "kcal over"}
+              </div>
+            </Gauge>
+          </button>
           <div className="grid w-full grid-cols-3 gap-2">
             <MacroRing
               label="Protein"
@@ -255,9 +301,12 @@ export default function Today({
                             {new Date(m.eaten_at).toLocaleTimeString([], {
                               hour: "numeric",
                               minute: "2-digit",
-                            })}{" "}
-                            · P {Math.round(t.protein_g)} · C {Math.round(t.carbs_g)} · F{" "}
-                            {Math.round(t.fat_g)}
+                            })}
+                          </span>
+                          <span className="mt-1 flex gap-1.5 text-[11px] font-bold tabular-nums">
+                            <MacroPill label="P" grams={t.protein_g} color="var(--protein)" />
+                            <MacroPill label="C" grams={t.carbs_g} color="var(--carbs)" />
+                            <MacroPill label="F" grams={t.fat_g} color="var(--fat)" />
                           </span>
                         </span>
                         <span className="shrink-0 text-lg font-black text-brand tabular-nums">
@@ -323,6 +372,9 @@ export default function Today({
                 </div>
               );
             })()}
+            <button className="btn-secondary w-full" disabled={relogging} onClick={() => void relog()}>
+              {relogging ? "Logging…" : "↻ Log again today"}
+            </button>
             {confirmDelete ? (
               <div className="space-y-2">
                 <p className="text-sm text-danger">Delete this meal and its photo?</p>

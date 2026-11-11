@@ -78,6 +78,36 @@ export async function deleteMeal(meal: Meal) {
     if (photoError) throw photoError;
   }
 }
+// Copy a meal and its items to now. The photo is not shared: deleting either
+// meal removes its photo file, which would break the other one.
+export async function logAgain(meal: Meal) {
+  const { data: copy, error } = await supabase
+    .from("meals")
+    .insert({ meal_type: meal.meal_type, note: meal.note })
+    .select("id")
+    .single();
+  if (error) throw error;
+  const { error: itemsError } = await supabase.from("meal_items").insert(
+    meal.meal_items.map((item) => ({
+      meal_id: copy.id,
+      source: "manual",
+      name: item.name,
+      grams: item.grams,
+      kcal: item.kcal,
+      protein_g: item.protein_g,
+      carbs_g: item.carbs_g,
+      fat_g: item.fat_g,
+      fiber_g: item.fiber_g,
+      sugar_g: item.sugar_g,
+      sodium_mg: item.sodium_mg,
+    })),
+  );
+  if (itemsError) {
+    await supabase.from("meals").delete().eq("id", copy.id); // no half-saved copies
+    throw itemsError;
+  }
+  return meal.meal_items.reduce((n, item) => n + Number(item.kcal || 0), 0);
+}
 export async function getStreak(today = new Date()): Promise<number> {
   const start = new Date(today);
   start.setHours(0, 0, 0, 0);

@@ -448,6 +448,7 @@ function ItemCard({
         <input
           type="range"
           aria-label="Portion in grams"
+          aria-valuetext={`${Math.round(item.grams)} g, ${Math.round(item.kcal)} kcal`}
           min={0}
           max={sliderMax}
           step={5}
