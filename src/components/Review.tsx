@@ -1,0 +1,370 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import { supabase } from "@/lib/supabase";
+import { blobToBase64 } from "@/lib/image";
+import {
+  type Analysis,
+  type DraftItem,
+  type NutrientKey,
+  rescale,
+  round1,
+  setNutrient,
+  toDraft,
+  totals,
+} from "@/lib/nutrition";
+
+type MealType = "breakfast" | "lunch" | "dinner" | "snack";
+
+function guessMealType(d = new Date()): MealType {
+  const h = d.getHours();
+  if (h < 11) return "breakfast";
+  if (h < 16) return "lunch";
+  if (h >= 18 && h < 23) return "dinner";
+  return "snack";
+}
+
+const LOADING_LINES = [
+  "Sniffing the pixels…",
+  "Counting every grain…",
+  "Weighing it with my eyes…",
+  "Consulting the snack oracle…",
+];
+
+const EXTRA_FIELDS: { key: NutrientKey; label: string; unit: string }[] = [
+  { key: "kcal", label: "Calories", unit: "kcal" },
+  { key: "protein_g", label: "Protein", unit: "g" },
+  { key: "carbs_g", label: "Carbs", unit: "g" },
+  { key: "fat_g", label: "Fat", unit: "g" },
+  { key: "fiber_g", label: "Fiber", unit: "g" },
+  { key: "sugar_g", label: "Sugar", unit: "g" },
+  { key: "sodium_mg", label: "Sodium", unit: "mg" },
+];
+
+export default function Review({ photo, onClose }: { photo: Blob | null; onClose: (saved: boolean) => void }) {
+  const [items, setItems] = useState<DraftItem[]>([]);
+  const [title, setTitle] = useState("");
+  const [note, setNote] = useState("");
+  const [mealType, setMealType] = useState<MealType>(guessMealType());
+  const [status, setStatus] = useState<"analyzing" | "ready" | "saving">(photo ? "analyzing" : "ready");
+  const [error, setError] = useState("");
+  const [analysisFailed, setAnalysisFailed] = useState(false);
+  const [line, setLine] = useState(0);
+  const photoUrl = useMemo(() => (photo ? URL.createObjectURL(photo) : null), [photo]);
+  const started = useRef(false);
+
+  useEffect(() => () => { if (photoUrl) URL.revokeObjectURL(photoUrl); }, [photoUrl]);
+
+  useEffect(() => {
+    if (status !== "analyzing") return;
+    const t = setInterval(() => setLine((l) => (l + 1) % LOADING_LINES.length), 1600);
+    return () => clearInterval(t);
+  }, [status]);
+
+  async function analyze(withNote: string) {
+    if (!photo) return;
+    setStatus("analyzing");
+    setError("");
+    setAnalysisFailed(false);
+    try {
+      const { data } = await supabase.auth.getSession();
+      const res = await fetch("/api/analyze", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          authorization: `Bearer ${data.session?.access_token ?? ""}`,
+        },
+        body: JSON.stringify({ image: await blobToBase64(photo), note: withNote }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error ?? "Analysis failed");
+      const analysis = json as Analysis;
+      if (!analysis.is_food) setError("No food spotted. Add items by hand or retake.");
+      setTitle(analysis.meal_title);
+      // Keep manual items; replace only the previous photo guesses.
+      setItems((prev) => [
+        ...prev.filter((i) => i.source === "manual"),
+        ...analysis.items.map((i) => toDraft(i, "photo")),
+      ]);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Analysis failed");
+      setAnalysisFailed(true);
+    } finally {
+      setStatus("ready");
+    }
+  }
+
+  useEffect(() => {
+    if (photo && !started.current) {
+      started.current = true;
+      void analyze("");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [photo]);
+
+  function update(key: string, fn: (i: DraftItem) => DraftItem) {
+    setItems((prev) => prev.map((i) => (i.key === key ? fn(i) : i)));
+  }
+
+  function addManual() {
+    setItems((prev) => [
+      ...prev,
+      toDraft(
+        { name: "", grams: 100, kcal: 0, protein_g: 0, carbs_g: 0, fat_g: 0, fiber_g: 0, sugar_g: 0, sodium_mg: 0, confidence: 1 },
+        "manual",
+      ),
+    ]);
+  }
+
+  async function save() {
+    const valid = items.filter((i) => i.name.trim());
+    if (valid.length === 0) return setError("Add at least one named item.");
+    setStatus("saving");
+    setError("");
+    try {
+      const { data: auth } = await supabase.auth.getUser();
+      const uid = auth.user?.id;
+      if (!uid) throw new Error("Session expired. Sign in again.");
+
+      let photo_path: string | null = null;
+      if (photo) {
+        photo_path = `${uid}/${crypto.randomUUID()}.jpg`;
+        const up = await supabase.storage.from("meal-photos").upload(photo_path, photo, { contentType: "image/jpeg" });
+        if (up.error) throw up.error;
+      }
+
+      const { data: meal, error: mealErr } = await supabase
+        .from("meals")
+        .insert({ meal_type: mealType, photo_path, note: title || null })
+        .select("id")
+        .single();
+      if (mealErr) throw mealErr;
+
+      const { error: itemsErr } = await supabase.from("meal_items").insert(
+        valid.map((i) => ({
+          meal_id: meal.id,
+          name: i.name.trim(),
+          grams: round1(i.grams),
+          kcal: round1(i.kcal),
+          protein_g: round1(i.protein_g),
+          carbs_g: round1(i.carbs_g),
+          fat_g: round1(i.fat_g),
+          fiber_g: round1(i.fiber_g),
+          sugar_g: round1(i.sugar_g),
+          sodium_mg: round1(i.sodium_mg),
+          confidence: i.source === "manual" ? null : round1(i.confidence * 10) / 10,
+          source: i.source,
+        })),
+      );
+      if (itemsErr) {
+        await supabase.from("meals").delete().eq("id", meal.id); // no half-saved meals
+        throw itemsErr;
+      }
+      onClose(true);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Save failed");
+      setStatus("ready");
+    }
+  }
+
+  const t = totals(items);
+
+  return (
+    <main className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-4 px-4 pb-32 pt-4">
+      <header className="flex items-center justify-between">
+        <button onClick={() => onClose(false)} className="btn-ghost" aria-label="Cancel">✕</button>
+        <h1 className="text-lg font-bold">{title || (photo ? "Your meal" : "Add food")}</h1>
+        <span className="w-9" />
+      </header>
+
+      {photoUrl && (
+        <div className="relative overflow-hidden rounded-3xl">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={photoUrl} alt="Meal photo" className="max-h-72 w-full object-cover" />
+          {status === "analyzing" && (
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/45 text-white">
+              <div className="scan-line" aria-hidden />
+              <p className="text-lg font-semibold" aria-live="polite">{LOADING_LINES[line]}</p>
+            </div>
+          )}
+        </div>
+      )}
+
+      {status !== "analyzing" && (
+        <>
+          <section className="card grid grid-cols-4 gap-2 p-4 text-center" aria-label="Meal totals">
+            <Stat label="kcal" value={t.kcal} accent />
+            <Stat label="protein" value={t.protein_g} unit="g" />
+            <Stat label="carbs" value={t.carbs_g} unit="g" />
+            <Stat label="fat" value={t.fat_g} unit="g" />
+          </section>
+
+          <div className="flex gap-2 overflow-x-auto" role="radiogroup" aria-label="Meal type">
+            {(["breakfast", "lunch", "dinner", "snack"] as MealType[]).map((m) => (
+              <button
+                key={m}
+                role="radio"
+                aria-checked={mealType === m}
+                onClick={() => setMealType(m)}
+                className={`chip ${mealType === m ? "chip-on" : ""}`}
+              >
+                {m}
+              </button>
+            ))}
+          </div>
+
+          {items.map((item) => (
+            <ItemCard
+              key={item.key}
+              item={item}
+              onChange={(fn) => update(item.key, fn)}
+              onDelete={() => setItems((p) => p.filter((i) => i.key !== item.key))}
+            />
+          ))}
+
+          <button onClick={addManual} className="btn-dashed">+ Add item by hand</button>
+
+          {photo && (
+            <div className="card flex flex-col gap-2 p-4">
+              <label htmlFor="note" className="text-sm font-semibold">Something the photo can&apos;t show?</label>
+              <textarea
+                id="note"
+                rows={2}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder="cooked in 1 tbsp ghee, rice was 1 cup"
+                className="field"
+              />
+              <button onClick={() => analyze(note)} disabled={!note.trim()} className="btn-secondary">
+                Re-analyze with note
+              </button>
+            </div>
+          )}
+        </>
+      )}
+
+      <div className="fixed inset-x-0 bottom-0 bg-gradient-to-t from-background via-background to-transparent p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+        {/* Errors sit in the fixed bar so they are visible without scrolling. */}
+        {error && (
+          <div role="alert" className="card mx-auto mb-3 flex max-w-lg items-center gap-3 p-3 text-sm">
+            <p className="flex-1 text-danger">{error}</p>
+            {analysisFailed && (
+              <button onClick={() => analyze(note)} className="btn-secondary shrink-0 py-1.5 text-sm">
+                Try again
+              </button>
+            )}
+          </div>
+        )}
+        <button
+          onClick={save}
+          disabled={status !== "ready" || items.length === 0}
+          className="btn-primary mx-auto block w-full max-w-lg py-4 text-lg"
+        >
+          {status === "saving" ? "Saving…" : `Log it · ${Math.round(t.kcal)} kcal`}
+        </button>
+      </div>
+    </main>
+  );
+}
+
+function Stat({ label, value, unit = "", accent }: { label: string; value: number; unit?: string; accent?: boolean }) {
+  return (
+    <div>
+      <div className={`text-xl font-black tabular-nums ${accent ? "text-brand" : ""}`}>
+        {Math.round(value)}
+        {unit}
+      </div>
+      <div className="text-xs text-muted">{label}</div>
+    </div>
+  );
+}
+
+function ItemCard({
+  item,
+  onChange,
+  onDelete,
+}: {
+  item: DraftItem;
+  onChange: (fn: (i: DraftItem) => DraftItem) => void;
+  onDelete: () => void;
+}) {
+  const [open, setOpen] = useState(item.source === "manual");
+  const low = item.source === "photo" && item.confidence < 0.5;
+  const sliderMax = Math.max(50, Math.ceil((item.grams * 2.5) / 10) * 10);
+  const id = item.key;
+
+  return (
+    <article className="card flex flex-col gap-3 p-4">
+      <div className="flex items-start gap-2">
+        <input
+          aria-label="Food name"
+          value={item.name}
+          placeholder="Food name"
+          onChange={(e) => onChange((i) => ({ ...i, name: e.target.value }))}
+          className="min-w-0 flex-1 bg-transparent text-base font-semibold outline-none placeholder:text-muted"
+        />
+        <span className={`badge ${item.source === "manual" ? "badge-exact" : low ? "badge-low" : ""}`}>
+          {item.source === "manual" ? "exact" : low ? "rough guess" : `${Math.round(item.confidence * 100)}% sure`}
+        </span>
+        <button onClick={onDelete} className="btn-ghost -mr-2 -mt-1" aria-label={`Remove ${item.name || "item"}`}>🗑</button>
+      </div>
+
+      <div className="flex items-center gap-3">
+        <input
+          type="range"
+          aria-label="Portion in grams"
+          min={0}
+          max={sliderMax}
+          step={5}
+          value={item.grams}
+          onChange={(e) => onChange((i) => rescale(i, Number(e.target.value)))}
+          className="flex-1 accent-[var(--brand)]"
+        />
+        <div className="flex items-center gap-1">
+          <input
+            type="number"
+            inputMode="decimal"
+            aria-label="Exact grams"
+            min={0}
+            value={item.grams}
+            onChange={(e) => onChange((i) => rescale(i, Math.max(0, Number(e.target.value) || 0)))}
+            className="field w-20 text-right tabular-nums"
+          />
+          <span className="text-sm text-muted">g</span>
+        </div>
+      </div>
+
+      <div className="flex items-center justify-between text-sm">
+        <span className="tabular-nums">
+          <b className="text-brand">{Math.round(item.kcal)} kcal</b> · P {round1(item.protein_g)} · C {round1(item.carbs_g)} · F {round1(item.fat_g)}
+        </span>
+        <button onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-controls={`${id}-detail`} className="text-brand underline-offset-2 hover:underline">
+          {open ? "Hide" : "Edit numbers"}
+        </button>
+      </div>
+
+      {open && (
+        <div id={`${id}-detail`} className="grid grid-cols-2 gap-2">
+          {EXTRA_FIELDS.map((f) => (
+            <label key={f.key} className="flex items-center justify-between gap-2 rounded-xl bg-surface-2 px-3 py-2 text-sm">
+              <span>{f.label}</span>
+              <span className="flex items-center gap-1">
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  min={0}
+                  value={round1(item[f.key])}
+                  onChange={(e) =>
+                    onChange((i) => ({ ...setNutrient(i, f.key, Math.max(0, Number(e.target.value) || 0)), source: "manual" }))
+                  }
+                  className="w-16 bg-transparent text-right tabular-nums outline-none"
+                />
+                <span className="text-muted">{f.unit}</span>
+              </span>
+            </label>
+          ))}
+        </div>
+      )}
+    </article>
+  );
+}

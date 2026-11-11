@@ -1,36 +1,43 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Snap & Track
 
-## Getting Started
+Photo-based calorie and macro tracker. Take a photo, review the estimate, log it.
+Manual entry is supported for exact values.
 
-First, run the development server:
+Stack: Next.js 16 (PWA), Supabase (Postgres, Auth, Storage), Gemini vision API, Vercel.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+## One-time setup
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+1. **Supabase**
+   - Create a free project at supabase.com.
+   - Open **SQL Editor**, paste `supabase/schema.sql`, run it.
+   - **Authentication > URL Configuration**: set Site URL to `http://localhost:3100` for now (add your Vercel URL later).
+   - **Project Settings > API Keys**: copy the **Publishable key** (`sb_publishable_...`). Never use the secret key here.
+   - Project URL: `https://<project-ref>.supabase.co`. The ref is the ID in the dashboard address (`supabase.com/dashboard/project/<project-ref>`), also shown under **Project Settings > General**.
+2. **Gemini**: at aistudio.google.com, click **Get API key** and create one (free tier, no card needed).
+3. **Local env**: copy `.env.example` to `.env.local` and fill in the three values.
+4. Run:
+   ```bash
+   npm install
+   npm run dev
+   ```
+5. Open the app, sign in with your email (magic link). This creates your account.
+6. **Lock it down**: Supabase **Authentication > Sign In / Providers**, turn off **Allow new users to sign up**. Only your account can now sign in.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Deploy (Vercel, free)
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+1. Push this folder to a private GitHub repo.
+2. Import it in Vercel. Add the same three env vars.
+3. Add the Vercel URL to Supabase **Authentication > URL Configuration** (Site URL and Redirect URLs).
+4. Open the URL on your phone, then **Share > Add to Home Screen**. The camera works from the home-screen app.
 
-## Learn More
+## Security model
 
-To learn more about Next.js, take a look at the following resources:
+- Row Level Security on every table and on the photo bucket: rows and photos are readable only by their owner.
+- `GEMINI_API_KEY` lives only on the server (`/api/analyze`). That route rejects requests without a valid Supabase session.
+- Photos are stored in a private bucket under `<user id>/`.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Cost
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+The vision model is set in `src/app/api/analyze/route.ts` (`MODEL`).
+It uses `gemini-3.5-flash-lite` on the Gemini API free tier: $0, with daily rate limits.
+On the free tier, Google may use submitted photos and prompts to improve its products. Enabling billing on the key moves it to the paid tier, where data is not used for that.
