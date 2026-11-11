@@ -1,0 +1,11 @@
+"use client";
+import type { ReactNode } from "react";
+
+export default function Gauge({ value, goal, children, className="" }: { value:number; goal:number; children?:ReactNode; className?:string }) {
+  const count=51, pct=Math.max(0,Math.min(1,value/Math.max(goal,1))), over=value>goal;
+  return <div className={`relative mx-auto aspect-[2/1] w-full max-w-[250px] ${className}`} role="img" aria-label={`${Math.round(value)} of ${goal} calories`}>
+    <svg viewBox="0 0 220 120" className="h-full w-full overflow-visible">
+      {Array.from({length:count},(_,i)=>{const a=(-180+i*180/(count-1))*Math.PI/180; const x1=110+84*Math.cos(a),y1=104+84*Math.sin(a),x2=110+94*Math.cos(a),y2=104+94*Math.sin(a); return <line key={i} x1={x1} y1={y1} x2={x2} y2={y2} stroke={i/(count-1)<pct?(over?"var(--fat)":"var(--brand)"):"var(--surface-2)"} strokeWidth="3" strokeLinecap="round"/>;})}
+    </svg><div className="absolute inset-x-0 bottom-0 flex flex-col items-center">{children}</div>
+  </div>;
+}
