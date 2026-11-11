@@ -2,7 +2,12 @@ import { z } from "zod";
 
 // What the vision model returns for each food it sees.
 export const DetectedItemSchema = z.object({
-  box: z.tuple([z.number().int(), z.number().int(), z.number().int(), z.number().int()]).describe("Food bounding box [ymin, xmin, ymax, xmax], normalized from 0 to 1000"),
+  // A plain fixed-length array: z.tuple emits JSON Schema prefixItems, which
+  // Gemini's responseJsonSchema may not support.
+  box: z
+    .array(z.number().int())
+    .length(4)
+    .describe("Food bounding box [ymin, xmin, ymax, xmax], normalized from 0 to 1000"),
   name: z.string().describe("Short food name, e.g. 'Basmati rice, cooked'"),
   grams: z.number().describe("Estimated edible weight in grams"),
   kcal: z.number(),
@@ -45,12 +50,17 @@ export type DraftItem = Omit<DetectedItem, "box"> & { box: [number, number, numb
   perGram: Record<NutrientKey, number>;
 };
 
-export function toDraft(item: DetectedItem | (Omit<DetectedItem, "box"> & { box?: null }), source: ItemSource): DraftItem {
+export function toDraft(
+  item: DetectedItem | (Omit<DetectedItem, "box"> & { box?: null }),
+  source: ItemSource,
+): DraftItem {
   const g = item.grams > 0 ? item.grams : 1;
-  const perGram = Object.fromEntries(
-    NUTRIENT_KEYS.map((k) => [k, item[k] / g]),
-  ) as Record<NutrientKey, number>;
-  return { ...item, box: item.box ?? null, key: crypto.randomUUID(), source, perGram };
+  const perGram = Object.fromEntries(NUTRIENT_KEYS.map((k) => [k, item[k] / g])) as Record<
+    NutrientKey,
+    number
+  >;
+  const box = item.box?.length === 4 ? (item.box as [number, number, number, number]) : null;
+  return { ...item, box, key: crypto.randomUUID(), source, perGram };
 }
 
 export function rescale(item: DraftItem, grams: number): DraftItem {

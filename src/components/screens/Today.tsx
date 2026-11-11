@@ -1,7 +1,16 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { totals } from "@/lib/nutrition";
-import { DEFAULT_GOALS, deleteMeal, getGoals, getMeals, getStreak, getWeekKcal, type Goals, type Meal } from "@/lib/data";
+import {
+  DEFAULT_GOALS,
+  deleteMeal,
+  getGoals,
+  getMeals,
+  getStreak,
+  getWeekKcal,
+  type Goals,
+  type Meal,
+} from "@/lib/data";
 import Gauge from "@/components/ui/Gauge";
 import MacroRing from "@/components/ui/MacroRing";
 import Sheet from "@/components/ui/Sheet";
@@ -10,26 +19,337 @@ import type { MealType } from "@/components/ui/types";
 
 const TYPES: MealType[] = ["breakfast", "lunch", "dinner", "snack"];
 const titleCase = (value: string) => value[0].toUpperCase() + value.slice(1);
-const dayKey = (date: Date) => `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,"0")}-${String(date.getDate()).padStart(2,"0")}`;
-const startOfDay = (date: Date) => { const d = new Date(date); d.setHours(0,0,0,0); return d; };
-const prettyDate = (date: Date) => date.toLocaleDateString(undefined,{weekday:"long",month:"short",day:"numeric"});
-export default function Today({ onSnap, onType, celebrate }: { onSnap: (mealType?: MealType) => void; onType: (mealType?: MealType) => void; celebrate: boolean }) {
- const [selected,setSelected]=useState(()=>startOfDay(new Date())),[meals,setMeals]=useState<Meal[]>([]),[goals,setGoals]=useState<Goals>(DEFAULT_GOALS),[week,setWeek]=useState<{date:string;kcal:number}[]>([]),[streak,setStreak]=useState(0),[loading,setLoading]=useState(true),[error,setError]=useState(""),[detail,setDetail]=useState<Meal|null>(null),[confirmDelete,setConfirmDelete]=useState(false),[deleting,setDeleting]=useState(false);
- const monday=useMemo(()=>{const d=startOfDay(new Date()); d.setDate(d.getDate()-((d.getDay()+6)%7)); return d;},[]);
- const load=useCallback(async()=>{setLoading(true);setError("");try{const end=new Date(selected);end.setDate(end.getDate()+1);const weekEnd=new Date(monday);weekEnd.setDate(weekEnd.getDate()+7);const [m,g,w,s]=await Promise.all([getMeals(selected,end),getGoals(),getWeekKcal(monday,weekEnd),getStreak()]);setMeals(m);setGoals(g);setWeek(w);setStreak(s);}catch(e){setError(e instanceof Error?e.message:"Couldn't load your meals.");}finally{setLoading(false);}},[selected,monday]);
- // eslint-disable-next-line react-hooks/set-state-in-effect -- load selected day and dashboard data
- useEffect(()=>{void load();},[load]);
- const day=totals(meals.flatMap(m=>m.meal_items)),left=goals.goal_kcal-day.kcal;
- const selectedIsToday=dayKey(selected)===dayKey(new Date());
- const todayTitle=selectedIsToday?"Today":selected.toLocaleDateString(undefined,{weekday:"long"});
- const showDelete=async()=>{if(!detail)return;setDeleting(true);try{await deleteMeal(detail);setDetail(null);setConfirmDelete(false);await load();}catch(e){setError(e instanceof Error?e.message:"Couldn't delete this meal.");}finally{setDeleting(false);}};
- return <main className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-5 px-4 pb-36 pt-6">
-  <header className="flex items-center justify-between"><div><p className="text-sm text-muted">{prettyDate(selected)}</p><h1 className="text-3xl font-black tracking-tight">{todayTitle}</h1></div><div className="rounded-full bg-surface px-3 py-2 text-sm font-bold" aria-label={`${streak} day streak`}><span aria-hidden>🔥</span> {streak}</div></header>
-  <nav aria-label="This week" className="card grid grid-cols-7 gap-1 p-3">{Array.from({length:7},(_,i)=>{const date=new Date(monday);date.setDate(monday.getDate()+i);const key=dayKey(date),entry=week.find(d=>d.date===key),pct=Math.min(1,(entry?.kcal??0)/Math.max(1,goals.goal_kcal)),isSelected=key===dayKey(selected);return <button key={key} onClick={()=>setSelected(startOfDay(date))} aria-label={date.toLocaleDateString(undefined,{weekday:"long",month:"short",day:"numeric"})} aria-pressed={isSelected} className={`flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl text-xs ${isSelected?"bg-brand text-white":"text-muted hover:bg-surface-2"}`}><span className="font-semibold">{date.toLocaleDateString(undefined,{weekday:"narrow"})}</span><span className="relative h-2.5 w-2.5 rounded-full border border-current/30"><span className="absolute inset-0 rounded-full bg-current" style={{transform:`scale(${pct})`,opacity:pct}}/></span></button>;})}</nav>
-  {loading?<section className="card space-y-4 p-5"><Skeleton className="mx-auto h-24 w-48"/><Skeleton className="h-12 w-full"/><Skeleton className="h-3 w-2/3 mx-auto"/></section>:<section className="card flex flex-col items-center gap-4 p-5" aria-label="Daily progress"><div className="flex w-full items-center justify-between text-xs text-muted"><span><b className="block text-base text-foreground">{Math.round(day.kcal)}</b>eaten</span><span className="text-right"><b className="block text-base text-foreground">{goals.goal_kcal}</b>goal</span></div><Gauge value={day.kcal} goal={goals.goal_kcal} className={celebrate?"ring-pop":""}><div className="text-4xl font-black tabular-nums">{Math.round(Math.abs(left))}</div><div className={`text-sm font-semibold ${left<0?"text-[var(--fat)]":"text-muted"}`}>{left>=0?"kcal left":"kcal over"}</div></Gauge><div className="grid w-full grid-cols-3 gap-2"><MacroRing label="Protein" value={day.protein_g} goal={goals.goal_protein_g} color="var(--protein)"/><MacroRing label="Carbs" value={day.carbs_g} goal={goals.goal_carbs_g} color="var(--carbs)"/><MacroRing label="Fat" value={day.fat_g} goal={goals.goal_fat_g} color="var(--fat)"/></div><p className="text-center text-xs text-muted tabular-nums">Fiber {Math.round(day.fiber_g)} g · Sugar {Math.round(day.sugar_g)} g · Sodium {Math.round(day.sodium_mg)} mg</p></section>}
-  {error&&<p role="alert" className="text-center text-sm text-danger">{error}</p>}
-  <section className="flex flex-col gap-3" aria-label="Meals"><h2 className="text-xl font-extrabold">Meals</h2>{loading?<>{[1,2].map(n=><Skeleton key={n} className="h-24 w-full"/>)}</>:meals.length===0?<div className="card p-6 text-center"><p className="text-3xl" aria-hidden>🍽️</p><p className="mt-2 font-bold">Nothing logged yet</p><p className="text-sm text-muted">Snap your first bite 📸</p></div>:null}{!loading&&TYPES.map(type=>{const group=meals.filter(m=>m.meal_type===type);return <div key={type} className="space-y-2"><h3 className="px-1 text-xs font-bold uppercase tracking-wider text-muted">{titleCase(type)}</h3>{group.length===0?<button onClick={()=>onType(type)} className="w-full rounded-2xl border-2 border-dashed border-black/10 px-4 py-3 text-left text-sm font-semibold text-muted dark:border-white/10">＋ Add {type}</button>:group.map(m=>{const t=totals(m.meal_items);return <button key={m.id} onClick={()=>{setDetail(m);setConfirmDelete(false);}} className="card flex min-h-20 w-full items-center gap-3 p-3 text-left"><span className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-surface-2 text-2xl" style={m.photo_url?{backgroundImage:`url(${m.photo_url})`,backgroundSize:"cover",backgroundPosition:"center"}:{}} aria-label={m.photo_url?"Meal photo":"Manual meal"}>{m.photo_url?null:"🍲"}</span><span className="min-w-0 flex-1"><span className="block truncate font-bold">{m.note||m.meal_items.map(i=>i.name).join(", ")||"Meal"}</span><span className="block text-xs text-muted">{new Date(m.eaten_at).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})} · P {Math.round(t.protein_g)} · C {Math.round(t.carbs_g)} · F {Math.round(t.fat_g)}</span></span><span className="shrink-0 text-lg font-black text-brand tabular-nums">{Math.round(t.kcal)}</span></button>;})}</div>;})}</section>
-  <div className="fixed inset-x-0 bottom-[6rem] z-10 flex justify-center gap-3 px-4"><button onClick={()=>onType()} className="btn-secondary rounded-full">✍️ Type it</button><button onClick={()=>onSnap()} className="btn-primary rounded-full">📸 Snap meal</button></div>
-  <Sheet open={!!detail} onClose={()=>setDetail(null)} title={detail?.note||"Meal details"}>{detail&&<div className="max-h-[70vh] space-y-4 overflow-y-auto pb-2">{detail.photo_url&&<div className="h-44 rounded-2xl bg-cover bg-center" style={{backgroundImage:`url(${detail.photo_url})`}}/>}<p className="text-sm text-muted">{titleCase(detail.meal_type)} · {new Date(detail.eaten_at).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})}</p><div className="space-y-2">{detail.meal_items.map(i=><div key={i.id} className="flex justify-between text-sm"><span>{i.name} <span className="text-muted">{Math.round(i.grams)} g</span></span><b>{Math.round(i.kcal)} kcal</b></div>)}</div>{(()=>{const t=totals(detail.meal_items);return <div className="grid grid-cols-2 gap-2 rounded-2xl bg-surface-2 p-3 text-sm">{[["Calories",`${Math.round(t.kcal)} kcal`],["Protein",`${Math.round(t.protein_g)} g`],["Carbs",`${Math.round(t.carbs_g)} g`],["Fat",`${Math.round(t.fat_g)} g`],["Fiber",`${Math.round(t.fiber_g)} g`],["Sugar",`${Math.round(t.sugar_g)} g`],["Sodium",`${Math.round(t.sodium_mg)} mg`]].map(([label,value])=><div key={label}><span className="text-muted">{label}</span><b className="ml-1">{value}</b></div>)}</div>;})()}{confirmDelete?<div className="space-y-2"><p className="text-sm text-danger">Delete this meal and its photo?</p><div className="flex gap-2"><button className="btn-secondary flex-1" onClick={()=>setConfirmDelete(false)}>Cancel</button><button className="btn-primary flex-1 bg-danger" disabled={deleting} onClick={()=>void showDelete()}>{deleting?"Deleting…":"Delete meal"}</button></div></div>:<button className="min-h-11 w-full font-semibold text-danger" onClick={()=>setConfirmDelete(true)}>Delete meal</button>}</div>}</Sheet>
- </main>;
+const dayKey = (date: Date) =>
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+const startOfDay = (date: Date) => {
+  const d = new Date(date);
+  d.setHours(0, 0, 0, 0);
+  return d;
+};
+const prettyDate = (date: Date) =>
+  date.toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" });
+export default function Today({
+  onSnap,
+  onType,
+  celebrate,
+}: {
+  onSnap: (mealType?: MealType) => void;
+  onType: (mealType?: MealType) => void;
+  celebrate: boolean;
+}) {
+  const [selected, setSelected] = useState(() => startOfDay(new Date())),
+    [meals, setMeals] = useState<Meal[]>([]),
+    [goals, setGoals] = useState<Goals>(DEFAULT_GOALS),
+    [week, setWeek] = useState<{ date: string; kcal: number }[]>([]),
+    [streak, setStreak] = useState(0),
+    [loading, setLoading] = useState(true),
+    [error, setError] = useState(""),
+    [detail, setDetail] = useState<Meal | null>(null),
+    [confirmDelete, setConfirmDelete] = useState(false),
+    [deleting, setDeleting] = useState(false);
+  const monday = useMemo(() => {
+    const d = startOfDay(new Date());
+    d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+    return d;
+  }, []);
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const end = new Date(selected);
+      end.setDate(end.getDate() + 1);
+      const weekEnd = new Date(monday);
+      weekEnd.setDate(weekEnd.getDate() + 7);
+      const [m, g, w, s] = await Promise.all([
+        getMeals(selected, end),
+        getGoals(),
+        getWeekKcal(monday, weekEnd),
+        getStreak(),
+      ]);
+      setMeals(m);
+      setGoals(g);
+      setWeek(w);
+      setStreak(s);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't load your meals.");
+    } finally {
+      setLoading(false);
+    }
+  }, [selected, monday]);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- load selected day and dashboard data
+    void load();
+  }, [load]);
+  const day = totals(meals.flatMap((m) => m.meal_items)),
+    left = goals.goal_kcal - day.kcal;
+  const selectedIsToday = dayKey(selected) === dayKey(new Date());
+  const todayTitle = selectedIsToday ? "Today" : selected.toLocaleDateString(undefined, { weekday: "long" });
+  const showDelete = async () => {
+    if (!detail) return;
+    setDeleting(true);
+    try {
+      await deleteMeal(detail);
+      setDetail(null);
+      setConfirmDelete(false);
+      await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't delete this meal.");
+    } finally {
+      setDeleting(false);
+    }
+  };
+  return (
+    <main className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-5 px-4 pb-36 pt-6">
+      <header className="flex items-center justify-between">
+        <div>
+          <p className="text-sm text-muted">{prettyDate(selected)}</p>
+          <h1 className="text-3xl font-black tracking-tight">{todayTitle}</h1>
+        </div>
+        <div
+          className="rounded-full bg-surface px-3 py-2 text-sm font-bold"
+          aria-label={`${streak} day streak`}
+        >
+          <span aria-hidden>🔥</span> {streak}
+        </div>
+      </header>
+      <nav aria-label="This week" className="card grid grid-cols-7 gap-1 p-3">
+        {Array.from({ length: 7 }, (_, i) => {
+          const date = new Date(monday);
+          date.setDate(monday.getDate() + i);
+          const key = dayKey(date),
+            entry = week.find((d) => d.date === key),
+            pct = Math.min(1, (entry?.kcal ?? 0) / Math.max(1, goals.goal_kcal)),
+            isSelected = key === dayKey(selected);
+          return (
+            <button
+              key={key}
+              onClick={() => setSelected(startOfDay(date))}
+              aria-label={date.toLocaleDateString(undefined, {
+                weekday: "long",
+                month: "short",
+                day: "numeric",
+              })}
+              aria-pressed={isSelected}
+              className={`flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl text-xs ${isSelected ? "bg-brand text-white" : "text-muted hover:bg-surface-2"}`}
+            >
+              <span className="font-semibold">
+                {date.toLocaleDateString(undefined, { weekday: "narrow" })}
+              </span>
+              <span className="relative h-2.5 w-2.5 rounded-full border border-current/30">
+                <span
+                  className="absolute inset-0 rounded-full bg-current"
+                  style={{ transform: `scale(${pct})`, opacity: pct }}
+                />
+              </span>
+            </button>
+          );
+        })}
+      </nav>
+      {loading ? (
+        <section className="card space-y-4 p-5">
+          <Skeleton className="mx-auto h-24 w-48" />
+          <Skeleton className="h-12 w-full" />
+          <Skeleton className="h-3 w-2/3 mx-auto" />
+        </section>
+      ) : (
+        <section className="card flex flex-col items-center gap-4 p-5" aria-label="Daily progress">
+          <div className="flex w-full items-center justify-between text-xs text-muted">
+            <span>
+              <b className="block text-base text-foreground">{Math.round(day.kcal)}</b>eaten
+            </span>
+            <span className="text-right">
+              <b className="block text-base text-foreground">{goals.goal_kcal}</b>goal
+            </span>
+          </div>
+          <Gauge value={day.kcal} goal={goals.goal_kcal} className={celebrate ? "ring-pop" : ""}>
+            <div className="text-4xl font-black tabular-nums">{Math.round(Math.abs(left))}</div>
+            <div className={`text-sm font-semibold ${left < 0 ? "text-[var(--fat)]" : "text-muted"}`}>
+              {left >= 0 ? "kcal left" : "kcal over"}
+            </div>
+          </Gauge>
+          <div className="grid w-full grid-cols-3 gap-2">
+            <MacroRing
+              label="Protein"
+              value={day.protein_g}
+              goal={goals.goal_protein_g}
+              color="var(--protein)"
+            />
+            <MacroRing label="Carbs" value={day.carbs_g} goal={goals.goal_carbs_g} color="var(--carbs)" />
+            <MacroRing label="Fat" value={day.fat_g} goal={goals.goal_fat_g} color="var(--fat)" />
+          </div>
+          <p className="text-center text-xs text-muted tabular-nums">
+            Fiber {Math.round(day.fiber_g)} g · Sugar {Math.round(day.sugar_g)} g · Sodium{" "}
+            {Math.round(day.sodium_mg)} mg
+          </p>
+        </section>
+      )}
+      {error && (
+        <p role="alert" className="text-center text-sm text-danger">
+          {error}
+        </p>
+      )}
+      <section className="flex flex-col gap-3" aria-label="Meals">
+        <h2 className="text-xl font-extrabold">Meals</h2>
+        {loading ? (
+          <>
+            {[1, 2].map((n) => (
+              <Skeleton key={n} className="h-24 w-full" />
+            ))}
+          </>
+        ) : meals.length === 0 ? (
+          <div className="card p-6 text-center">
+            <p className="text-3xl" aria-hidden>
+              🍽️
+            </p>
+            <p className="mt-2 font-bold">Nothing logged yet</p>
+            <p className="text-sm text-muted">Snap your first bite 📸</p>
+          </div>
+        ) : null}
+        {!loading &&
+          TYPES.map((type) => {
+            const group = meals.filter((m) => m.meal_type === type);
+            return (
+              <div key={type} className="space-y-2">
+                <h3 className="px-1 text-xs font-bold uppercase tracking-wider text-muted">
+                  {titleCase(type)}
+                </h3>
+                {group.length === 0 ? (
+                  <button
+                    onClick={() => onType(type)}
+                    className="w-full rounded-2xl border-2 border-dashed border-black/10 px-4 py-3 text-left text-sm font-semibold text-muted dark:border-white/10"
+                  >
+                    ＋ Add {type}
+                  </button>
+                ) : (
+                  group.map((m) => {
+                    const t = totals(m.meal_items);
+                    return (
+                      <button
+                        key={m.id}
+                        onClick={() => {
+                          setDetail(m);
+                          setConfirmDelete(false);
+                        }}
+                        className="card flex min-h-20 w-full items-center gap-3 p-3 text-left"
+                      >
+                        <span
+                          className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-surface-2 text-2xl"
+                          style={
+                            m.photo_url
+                              ? {
+                                  backgroundImage: `url(${m.photo_url})`,
+                                  backgroundSize: "cover",
+                                  backgroundPosition: "center",
+                                }
+                              : {}
+                          }
+                          aria-label={m.photo_url ? "Meal photo" : "Manual meal"}
+                        >
+                          {m.photo_url ? null : "🍲"}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate font-bold">
+                            {m.note || m.meal_items.map((i) => i.name).join(", ") || "Meal"}
+                          </span>
+                          <span className="block text-xs text-muted">
+                            {new Date(m.eaten_at).toLocaleTimeString([], {
+                              hour: "numeric",
+                              minute: "2-digit",
+                            })}{" "}
+                            · P {Math.round(t.protein_g)} · C {Math.round(t.carbs_g)} · F{" "}
+                            {Math.round(t.fat_g)}
+                          </span>
+                        </span>
+                        <span className="shrink-0 text-lg font-black text-brand tabular-nums">
+                          {Math.round(t.kcal)}
+                        </span>
+                      </button>
+                    );
+                  })
+                )}
+              </div>
+            );
+          })}
+      </section>
+      <div className="fixed inset-x-0 bottom-[6rem] z-10 flex justify-center gap-3 px-4">
+        <button onClick={() => onType()} className="btn-secondary rounded-full">
+          ✍️ Type it
+        </button>
+        <button onClick={() => onSnap()} className="btn-primary rounded-full">
+          📸 Snap meal
+        </button>
+      </div>
+      <Sheet open={!!detail} onClose={() => setDetail(null)} title={detail?.note || "Meal details"}>
+        {detail && (
+          <div className="max-h-[70vh] space-y-4 overflow-y-auto pb-2">
+            {detail.photo_url && (
+              <div
+                className="h-44 rounded-2xl bg-cover bg-center"
+                style={{ backgroundImage: `url(${detail.photo_url})` }}
+              />
+            )}
+            <p className="text-sm text-muted">
+              {titleCase(detail.meal_type)} ·{" "}
+              {new Date(detail.eaten_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
+            </p>
+            <div className="space-y-2">
+              {detail.meal_items.map((i) => (
+                <div key={i.id} className="flex justify-between text-sm">
+                  <span>
+                    {i.name} <span className="text-muted">{Math.round(i.grams)} g</span>
+                  </span>
+                  <b>{Math.round(i.kcal)} kcal</b>
+                </div>
+              ))}
+            </div>
+            {(() => {
+              const t = totals(detail.meal_items);
+              return (
+                <div className="grid grid-cols-2 gap-2 rounded-2xl bg-surface-2 p-3 text-sm">
+                  {[
+                    ["Calories", `${Math.round(t.kcal)} kcal`],
+                    ["Protein", `${Math.round(t.protein_g)} g`],
+                    ["Carbs", `${Math.round(t.carbs_g)} g`],
+                    ["Fat", `${Math.round(t.fat_g)} g`],
+                    ["Fiber", `${Math.round(t.fiber_g)} g`],
+                    ["Sugar", `${Math.round(t.sugar_g)} g`],
+                    ["Sodium", `${Math.round(t.sodium_mg)} mg`],
+                  ].map(([label, value]) => (
+                    <div key={label}>
+                      <span className="text-muted">{label}</span>
+                      <b className="ml-1">{value}</b>
+                    </div>
+                  ))}
+                </div>
+              );
+            })()}
+            {confirmDelete ? (
+              <div className="space-y-2">
+                <p className="text-sm text-danger">Delete this meal and its photo?</p>
+                <div className="flex gap-2">
+                  <button className="btn-secondary flex-1" onClick={() => setConfirmDelete(false)}>
+                    Cancel
+                  </button>
+                  <button
+                    className="btn-primary flex-1 bg-danger"
+                    disabled={deleting}
+                    onClick={() => void showDelete()}
+                  >
+                    {deleting ? "Deleting…" : "Delete meal"}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <button
+                className="min-h-11 w-full font-semibold text-danger"
+                onClick={() => setConfirmDelete(true)}
+              >
+                Delete meal
+              </button>
+            )}
+          </div>
+        )}
+      </Sheet>
+    </main>
+  );
 }

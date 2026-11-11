@@ -40,7 +40,15 @@ const EXTRA_FIELDS: { key: NutrientKey; label: string; unit: string }[] = [
   { key: "sodium_mg", label: "Sodium", unit: "mg" },
 ];
 
-export default function Review({ photo, mealType: initialMealType, onClose }: { photo: Blob | null; mealType?: MealType; onClose: (saved: boolean, kcal?: number) => void }) {
+export default function Review({
+  photo,
+  mealType: initialMealType,
+  onClose,
+}: {
+  photo: Blob | null;
+  mealType?: MealType;
+  onClose: (saved: boolean, kcal?: number) => void;
+}) {
   const [items, setItems] = useState<DraftItem[]>([]);
   const [title, setTitle] = useState("");
   const [note, setNote] = useState("");
@@ -54,7 +62,12 @@ export default function Review({ photo, mealType: initialMealType, onClose }: { 
   const cardRefs = useRef<Record<string, HTMLElement | null>>({});
   const [highlight, setHighlight] = useState("");
 
-  useEffect(() => () => { if (photoUrl) URL.revokeObjectURL(photoUrl); }, [photoUrl]);
+  useEffect(
+    () => () => {
+      if (photoUrl) URL.revokeObjectURL(photoUrl);
+    },
+    [photoUrl],
+  );
 
   useEffect(() => {
     if (status !== "analyzing") return;
@@ -111,7 +124,19 @@ export default function Review({ photo, mealType: initialMealType, onClose }: { 
     setItems((prev) => [
       ...prev,
       toDraft(
-        { box: null, name: "", grams: 100, kcal: 0, protein_g: 0, carbs_g: 0, fat_g: 0, fiber_g: 0, sugar_g: 0, sodium_mg: 0, confidence: 1 },
+        {
+          box: null,
+          name: "",
+          grams: 100,
+          kcal: 0,
+          protein_g: 0,
+          carbs_g: 0,
+          fat_g: 0,
+          fiber_g: 0,
+          sugar_g: 0,
+          sodium_mg: 0,
+          confidence: 1,
+        },
         "manual",
       ),
     ]);
@@ -130,7 +155,9 @@ export default function Review({ photo, mealType: initialMealType, onClose }: { 
       let photo_path: string | null = null;
       if (photo) {
         photo_path = `${uid}/${crypto.randomUUID()}.jpg`;
-        const up = await supabase.storage.from("meal-photos").upload(photo_path, photo, { contentType: "image/jpeg" });
+        const up = await supabase.storage
+          .from("meal-photos")
+          .upload(photo_path, photo, { contentType: "image/jpeg" });
         if (up.error) throw up.error;
       }
 
@@ -173,8 +200,16 @@ export default function Review({ photo, mealType: initialMealType, onClose }: { 
   return (
     <main className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-4 px-4 pb-32 pt-4">
       <header className="flex items-center justify-between">
-        <button onClick={() => onClose(false)} className="btn-ghost" aria-label="Cancel">✕</button>
-        <input aria-label="Meal title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={photo ? "Your meal" : "Add food"} className="w-56 bg-transparent text-center text-lg font-bold outline-none" />
+        <button onClick={() => onClose(false)} className="btn-ghost" aria-label="Cancel">
+          ✕
+        </button>
+        <input
+          aria-label="Meal title"
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          placeholder={photo ? "Your meal" : "Add food"}
+          className="w-56 bg-transparent text-center text-lg font-bold outline-none"
+        />
         <span className="w-9" />
       </header>
 
@@ -182,26 +217,68 @@ export default function Review({ photo, mealType: initialMealType, onClose }: { 
         <div className="relative overflow-hidden rounded-3xl">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={photoUrl} alt="Meal photo" className="h-56 w-full object-cover" />
-          {status === "ready" && items.filter((i) => i.box).map((item, index) => {
-            const [ymin, xmin, ymax, xmax] = item.box!;
-            const emoji = foodEmoji(item.name);
-            return <button key={item.key} onClick={() => { setHighlight(item.key); cardRefs.current[item.key]?.scrollIntoView({ behavior: "smooth", block: "center" }); window.setTimeout(() => setHighlight(""), 1300); }} aria-label={`Jump to ${item.name}`} className="absolute z-10 -translate-x-1/2 -translate-y-1/2 animate-[fade-up_.35s_ease-out_both] rounded-full bg-white px-3 py-2 text-xs font-bold text-stone-900 shadow-lg" style={{ left: `${Math.min(88, Math.max(12, (xmin + xmax) / 20))}%`, top: `${Math.min(88, Math.max(12, (ymin + ymax) / 20))}%`, animationDelay: `${index * 100}ms` }}>{emoji} {Math.round(item.kcal)} kcal</button>;
-          })}
+          {status === "ready" &&
+            items
+              .filter((i) => i.box)
+              .map((item, index) => {
+                const [ymin, xmin, ymax, xmax] = item.box!;
+                const emoji = foodEmoji(item.name);
+                return (
+                  <button
+                    key={item.key}
+                    onClick={() => {
+                      setHighlight(item.key);
+                      cardRefs.current[item.key]?.scrollIntoView({ behavior: "smooth", block: "center" });
+                      window.setTimeout(() => setHighlight(""), 1300);
+                    }}
+                    aria-label={`Jump to ${item.name}`}
+                    className="absolute z-10 -translate-x-1/2 -translate-y-1/2 animate-[fade-up_.35s_ease-out_both] rounded-full bg-white px-3 py-2 text-xs font-bold text-stone-900 shadow-lg"
+                    style={{
+                      left: `${Math.min(88, Math.max(12, (xmin + xmax) / 20))}%`,
+                      top: `${Math.min(88, Math.max(12, (ymin + ymax) / 20))}%`,
+                      animationDelay: `${index * 100}ms`,
+                    }}
+                  >
+                    {emoji} {Math.round(item.kcal)} kcal
+                  </button>
+                );
+              })}
           {status === "analyzing" && (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/45 text-white">
               <div className="scan-line" aria-hidden />
-              <p className="text-lg font-semibold" aria-live="polite">{LOADING_LINES[line]}</p>
+              <p className="text-lg font-semibold" aria-live="polite">
+                {LOADING_LINES[line]}
+              </p>
             </div>
           )}
         </div>
       )}
 
-      {status === "analyzing" && <div className="space-y-3" aria-label="Analyzing meal">{[0, 1, 2].map((n) => <div key={n} className="card flex h-20 animate-pulse items-center gap-3 p-4"><div className="h-10 w-10 rounded-xl bg-surface-2" /><div className="flex-1 space-y-2"><div className="h-3 w-2/3 rounded bg-surface-2" /><div className="h-3 w-1/3 rounded bg-surface-2" /></div></div>)}</div>}
+      {status === "analyzing" && (
+        <div className="space-y-3" aria-label="Analyzing meal">
+          {[0, 1, 2].map((n) => (
+            <div key={n} className="card flex h-20 animate-pulse items-center gap-3 p-4">
+              <div className="h-10 w-10 rounded-xl bg-surface-2" />
+              <div className="flex-1 space-y-2">
+                <div className="h-3 w-2/3 rounded bg-surface-2" />
+                <div className="h-3 w-1/3 rounded bg-surface-2" />
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
 
       {status !== "analyzing" && (
         <>
           <section className="card grid grid-cols-4 gap-2 p-4 text-center" aria-label="Meal totals">
-            <div><Stat label="kcal" value={t.kcal} accent />{items.some((i) => i.source === "photo" && i.confidence < .5) && <p className="text-[10px] text-muted">{Math.round(t.kcal*.75)}–{Math.round(t.kcal*1.25)} range</p>}</div>
+            <div>
+              <Stat label="kcal" value={t.kcal} accent />
+              {items.some((i) => i.source === "photo" && i.confidence < 0.5) && (
+                <p className="text-[10px] text-muted">
+                  {Math.round(t.kcal * 0.75)}–{Math.round(t.kcal * 1.25)} range
+                </p>
+              )}
+            </div>
             <Stat label="protein" value={t.protein_g} unit="g" />
             <Stat label="carbs" value={t.carbs_g} unit="g" />
             <Stat label="fat" value={t.fat_g} unit="g" />
@@ -224,7 +301,9 @@ export default function Review({ photo, mealType: initialMealType, onClose }: { 
           {items.map((item) => (
             <ItemCard
               key={item.key}
-              setRef={(el) => { cardRefs.current[item.key] = el; }}
+              setRef={(el) => {
+                cardRefs.current[item.key] = el;
+              }}
               item={item}
               highlighted={highlight === item.key}
               onChange={(fn) => update(item.key, fn)}
@@ -232,11 +311,15 @@ export default function Review({ photo, mealType: initialMealType, onClose }: { 
             />
           ))}
 
-          <button onClick={addManual} className="btn-dashed">+ Add item by hand</button>
+          <button onClick={addManual} className="btn-dashed">
+            + Add item by hand
+          </button>
 
           {photo && (
             <div className="card flex flex-col gap-2 p-4">
-              <label htmlFor="note" className="text-sm font-semibold">Something the photo can&apos;t show?</label>
+              <label htmlFor="note" className="text-sm font-semibold">
+                Something the photo can&apos;t show?
+              </label>
               <textarea
                 id="note"
                 rows={2}
@@ -263,7 +346,11 @@ export default function Review({ photo, mealType: initialMealType, onClose }: { 
                 Retry
               </button>
             )}
-            {(analysisFailed || error.includes("No food")) && <button onClick={addManual} className="btn-secondary shrink-0 py-1.5 text-sm">Add by hand</button>}
+            {(analysisFailed || error.includes("No food")) && (
+              <button onClick={addManual} className="btn-secondary shrink-0 py-1.5 text-sm">
+                Add by hand
+              </button>
+            )}
           </div>
         )}
         <button
@@ -278,7 +365,17 @@ export default function Review({ photo, mealType: initialMealType, onClose }: { 
   );
 }
 
-function Stat({ label, value, unit = "", accent }: { label: string; value: number; unit?: string; accent?: boolean }) {
+function Stat({
+  label,
+  value,
+  unit = "",
+  accent,
+}: {
+  label: string;
+  value: number;
+  unit?: string;
+  accent?: boolean;
+}) {
   return (
     <div>
       <div className={`text-xl font-black tabular-nums ${accent ? "text-brand" : ""}`}>
@@ -319,7 +416,10 @@ function ItemCard({
   const id = item.key;
 
   return (
-    <article ref={setRef} className={`card flex flex-col gap-3 p-4 transition-shadow ${highlighted ? "ring-2 ring-brand shadow-lg" : ""}`}>
+    <article
+      ref={setRef}
+      className={`card flex flex-col gap-3 p-4 transition-shadow ${highlighted ? "ring-2 ring-brand shadow-lg" : ""}`}
+    >
       <div className="flex items-start gap-2">
         <input
           aria-label="Food name"
@@ -329,9 +429,19 @@ function ItemCard({
           className="min-w-0 flex-1 bg-transparent text-base font-semibold outline-none placeholder:text-muted"
         />
         <span className={`badge ${item.source === "manual" ? "badge-exact" : low ? "badge-low" : ""}`}>
-          {item.source === "manual" ? "exact" : low ? "rough guess" : `${Math.round(item.confidence * 100)}% sure`}
+          {item.source === "manual"
+            ? "exact"
+            : low
+              ? "rough guess"
+              : `${Math.round(item.confidence * 100)}% sure`}
         </span>
-        <button onClick={onDelete} className="btn-ghost -mr-2 -mt-1" aria-label={`Remove ${item.name || "item"}`}>🗑</button>
+        <button
+          onClick={onDelete}
+          className="btn-ghost -mr-2 -mt-1"
+          aria-label={`Remove ${item.name || "item"}`}
+        >
+          🗑
+        </button>
       </div>
 
       <div className="flex items-center gap-3">
@@ -358,13 +468,29 @@ function ItemCard({
           <span className="text-sm text-muted">g</span>
         </div>
       </div>
-      <div className="flex gap-2" aria-label="Quick portion amount">{[0.5, 1, 2].map((factor) => <button key={factor} onClick={() => onChange((i) => rescale(i, round1(i.grams * factor)))} className="chip py-1">{factor === .5 ? "½x" : `${factor}x`}</button>)}</div>
+      <div className="flex gap-2" aria-label="Quick portion amount">
+        {[0.5, 1, 2].map((factor) => (
+          <button
+            key={factor}
+            onClick={() => onChange((i) => rescale(i, round1(i.grams * factor)))}
+            className="chip py-1"
+          >
+            {factor === 0.5 ? "½x" : `${factor}x`}
+          </button>
+        ))}
+      </div>
 
       <div className="flex items-center justify-between text-sm">
         <span className="tabular-nums">
-          <b className="text-brand">{Math.round(item.kcal)} kcal</b> · P {round1(item.protein_g)} · C {round1(item.carbs_g)} · F {round1(item.fat_g)}
+          <b className="text-brand">{Math.round(item.kcal)} kcal</b> · P {round1(item.protein_g)} · C{" "}
+          {round1(item.carbs_g)} · F {round1(item.fat_g)}
         </span>
-        <button onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-controls={`${id}-detail`} className="text-brand underline-offset-2 hover:underline">
+        <button
+          onClick={() => setOpen((o) => !o)}
+          aria-expanded={open}
+          aria-controls={`${id}-detail`}
+          className="text-brand underline-offset-2 hover:underline"
+        >
           {open ? "Hide" : "Edit numbers"}
         </button>
       </div>
@@ -372,7 +498,10 @@ function ItemCard({
       {open && (
         <div id={`${id}-detail`} className="grid grid-cols-2 gap-2">
           {EXTRA_FIELDS.map((f) => (
-            <label key={f.key} className="flex items-center justify-between gap-2 rounded-xl bg-surface-2 px-3 py-2 text-sm">
+            <label
+              key={f.key}
+              className="flex items-center justify-between gap-2 rounded-xl bg-surface-2 px-3 py-2 text-sm"
+            >
               <span>{f.label}</span>
               <span className="flex items-center gap-1">
                 <input
@@ -381,7 +510,10 @@ function ItemCard({
                   min={0}
                   value={round1(item[f.key])}
                   onChange={(e) =>
-                    onChange((i) => ({ ...setNutrient(i, f.key, Math.max(0, Number(e.target.value) || 0)), source: "manual" }))
+                    onChange((i) => ({
+                      ...setNutrient(i, f.key, Math.max(0, Number(e.target.value) || 0)),
+                      source: "manual",
+                    }))
                   }
                   className="w-16 bg-transparent text-right tabular-nums outline-none"
                 />

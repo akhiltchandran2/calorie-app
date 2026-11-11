@@ -30,7 +30,7 @@ const SYSTEM = `You are a nutrition analyst. Identify every distinct food and dr
 - Account for visible cooking fat, sauces, and dressings as separate items when they are substantial.
 - Judge portion size from plate, cutlery, hands, and packaging in the frame.
 - confidence reflects both identity and portion certainty; use below 0.5 when the portion is hard to judge.
-- For each food, return box_2d as [ymin, xmin, ymax, xmax] integer coordinates normalized from 0 to 1000 around that food.
+- For each food, return box as [ymin, xmin, ymax, xmax] integer coordinates normalized from 0 to 1000 around that food.
 - If the user adds a note (for example "cooked in 1 tbsp ghee"), treat it as ground truth.
 - If there is no food, set is_food false and return no items.`;
 
@@ -81,7 +81,12 @@ export async function POST(req: Request) {
     } catch (err) {
       const isTimeout = err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError");
       lastStatus = isTimeout ? 504 : (err as { status?: number }).status;
-      console.error("Gemini API error", model, lastStatus, err instanceof Error ? err.message.slice(0, 200) : err);
+      console.error(
+        "Gemini API error",
+        model,
+        lastStatus,
+        err instanceof Error ? err.message.slice(0, 200) : err,
+      );
       if (lastStatus === undefined || !RETRYABLE.has(lastStatus)) break;
     }
   }
@@ -99,13 +104,21 @@ export async function POST(req: Request) {
   try {
     analysis = AnalysisSchema.parse(JSON.parse(text ?? ""));
   } catch {
-    return Response.json({ error: "Could not read the analysis. Try again or add items by hand." }, { status: 502 });
+    return Response.json(
+      { error: "Could not read the analysis. Try again or add items by hand." },
+      { status: 502 },
+    );
   }
 
   // Clamp model numbers into sane ranges before the client sees them.
   analysis.items = analysis.items.map((it) => ({
     ...it,
-    box: it.box.map((coordinate) => Math.min(1000, Math.max(0, Math.round(coordinate)))) as [number, number, number, number],
+    box: it.box.map((coordinate) => Math.min(1000, Math.max(0, Math.round(coordinate)))) as [
+      number,
+      number,
+      number,
+      number,
+    ],
     grams: Math.max(0, it.grams),
     kcal: Math.max(0, it.kcal),
     protein_g: Math.max(0, it.protein_g),
