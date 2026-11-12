@@ -1,5 +1,6 @@
 "use client";
 import Icon from "./Icon";
+import { feedback } from "@/lib/feedback";
 export default function TabBar({
   tab,
   onTab,
@@ -16,7 +17,10 @@ export default function TabBar({
     >
       <div className="flex h-[76px] w-full items-center justify-around px-8">
         <button
-          onClick={() => onTab("today")}
+          onClick={() => {
+            if (tab !== "today") feedback("tap", 8);
+            onTab("today");
+          }}
           aria-current={tab === "today" ? "page" : undefined}
           className={`flex min-h-11 min-w-16 flex-col items-center justify-center gap-1 text-xs font-semibold ${tab === "today" ? "text-foreground" : "text-muted"}`}
         >
@@ -28,14 +32,20 @@ export default function TabBar({
           <span>Today</span>
         </button>
         <button
-          onClick={onCamera}
+          onClick={() => {
+            feedback("pop", 10);
+            onCamera();
+          }}
           aria-label="Snap a meal"
-          className="-mt-9 flex h-16 w-16 items-center justify-center rounded-full bg-ink text-[var(--ink-fg)] shadow-lg"
+          className="-mt-9 flex h-16 w-16 items-center justify-center rounded-full bg-ink text-[var(--ink-fg)] shadow-lg transition-transform active:scale-90"
         >
-          <Icon name="camera" size={27} />
+          <Icon name="camera" size={28} filled />
         </button>
         <button
-          onClick={() => onTab("me")}
+          onClick={() => {
+            if (tab !== "me") feedback("tap", 8);
+            onTab("me");
+          }}
           aria-current={tab === "me" ? "page" : undefined}
           className={`flex min-h-11 min-w-16 flex-col items-center justify-center gap-1 text-xs font-semibold ${tab === "me" ? "text-foreground" : "text-muted"}`}
         >

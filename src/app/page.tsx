@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
 import { compressImage } from "@/lib/image";
+import { feedback } from "@/lib/feedback";
 import { useUpdateAvailable } from "@/lib/useAppUpdate";
 import Login from "@/components/Login";
 import Review from "@/components/Review";
@@ -95,7 +96,7 @@ export default function Page() {
   const logged = (kcal?: number) => {
     setRefresh((v) => v + 1);
     setToast(`Logged! ${Math.round(kcal ?? 0)} kcal`);
-    navigator.vibrate?.(15);
+    feedback("success", [12, 60, 18]);
   };
   const snap = (mealType?: MealType) => {
     mealTypeRef.current = mealType;
@@ -129,6 +130,7 @@ export default function Page() {
           if (editMeal) {
             setRefresh((v) => v + 1);
             setToast("Meal updated");
+            feedback("success", 12);
           } else logged(kcal);
         }}
       />

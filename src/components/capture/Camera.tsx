@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Icon from "@/components/ui/Icon";
+import { feedback, play } from "@/lib/feedback";
 
 export default function Camera({
   onCapture,
@@ -75,6 +76,7 @@ export default function Camera({
     canvas.getContext("2d")?.drawImage(video, 0, 0);
     const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.92));
     if (!blob) return;
+    feedback("shutter", 20);
     stopCamera();
     setPhoto(blob);
     setPhotoUrl(URL.createObjectURL(blob));
@@ -181,7 +183,10 @@ export default function Camera({
             Retake
           </button>
           <button
-            onClick={() => onCapture(photo)}
+            onClick={() => {
+              play("pop");
+              onCapture(photo);
+            }}
             className="flex min-h-14 flex-[1.6] items-center justify-center gap-2 rounded-full bg-white font-extrabold text-black shadow-lg"
           >
             <Icon name="check" size={20} />

@@ -1,6 +1,7 @@
 "use client";
 
 import { apiHeaders } from "@/lib/api";
+import { feedback } from "@/lib/feedback";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { saveMeal, saveMealWithPhoto, type Meal } from "@/lib/data";
 import { blobToBase64 } from "@/lib/image";
@@ -173,6 +174,7 @@ export default function Review({
   }
 
   function addFat(name: string, kcal: number, fat: number, sodium: number) {
+    feedback("pop", 8);
     setItems((prev) => {
       const found = prev.find((i) => i.name === name && i.source === "manual");
       if (found) return prev.map((i) => (i.key === found.key ? rescale(i, i.grams + 4.5) : i));
