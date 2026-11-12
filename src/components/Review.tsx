@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import { saveMeal, saveMealWithPhoto, type Meal } from "@/lib/data";
 import { blobToBase64 } from "@/lib/image";
 import type { MealType } from "@/components/ui/types";
 import Icon, { type IconName } from "@/components/ui/Icon";
@@ -21,6 +22,7 @@ import {
   setNutrient,
   toDraft,
   totals,
+  UNITS,
 } from "@/lib/nutrition";
 
 function guessMealType(d = new Date()): MealType {
@@ -44,20 +46,33 @@ const EXTRA_FIELDS: { key: NutrientKey; label: string; unit: string }[] = [
 export default function Review({
   photo,
   mealType: initialMealType,
+  editMeal,
+  prefill,
   onClose,
 }: {
   photo: Blob | null;
   mealType?: MealType;
+  editMeal?: Meal;
+  prefill?: { title: string; items: DraftItem[] };
   onClose: (saved: boolean, kcal?: number) => void;
 }) {
-  const [items, setItems] = useState<DraftItem[]>([]);
-  const [title, setTitle] = useState("");
-  const [note, setNote] = useState("");
-  const [mealType, setMealType] = useState<MealType>(initialMealType ?? guessMealType());
-  const [status, setStatus] = useState<"analyzing" | "ready" | "saving">(photo ? "analyzing" : "ready");
+  const [items, setItems] = useState<DraftItem[]>(() =>
+    editMeal
+      ? editMeal.meal_items.map((i) => toDraft({ ...i, box: null, confidence: 1 }, "manual"))
+      : (prefill?.items ?? []),
+  );
+  const [title, setTitle] = useState(editMeal?.title ?? prefill?.title ?? "");
+  const [note, setNote] = useState(editMeal?.note ?? "");
+  const [mealType, setMealType] = useState<MealType>(
+    editMeal?.meal_type ?? initialMealType ?? guessMealType(),
+  );
+  const [status, setStatus] = useState<"analyzing" | "ready" | "saving">(
+    photo && !editMeal && !prefill ? "analyzing" : "ready",
+  );
   const [error, setError] = useState("");
   const [analysisFailed, setAnalysisFailed] = useState(false);
-  const photoUrl = useMemo(() => (photo ? URL.createObjectURL(photo) : null), [photo]);
+  const uploadedPhotoUrl = useMemo(() => (photo ? URL.createObjectURL(photo) : null), [photo]);
+  const photoUrl = uploadedPhotoUrl ?? editMeal?.photo_url ?? null;
   const started = useRef(false);
   const cardRefs = useRef<Record<string, HTMLElement | null>>({});
   const [highlight, setHighlight] = useState("");
@@ -68,9 +83,9 @@ export default function Review({
 
   useEffect(
     () => () => {
-      if (photoUrl) URL.revokeObjectURL(photoUrl);
+      if (uploadedPhotoUrl) URL.revokeObjectURL(uploadedPhotoUrl);
     },
-    [photoUrl],
+    [uploadedPhotoUrl],
   );
 
   // The photo view is a fixed full-screen layout: stop the page behind it scrolling.
@@ -129,7 +144,7 @@ export default function Review({
   }
 
   useEffect(() => {
-    if (photo && !started.current) {
+    if (photo && !editMeal && !prefill && !started.current) {
       started.current = true;
       void analyze("");
     }
@@ -161,35 +176,45 @@ export default function Review({
     setExpandedItem(item.key);
   }
 
+  function addFat(name: string, kcal: number, fat: number, sodium: number) {
+    setItems((prev) => {
+      const found = prev.find((i) => i.name === name && i.source === "manual");
+      if (found) return prev.map((i) => (i.key === found.key ? rescale(i, i.grams + 4.5) : i));
+      const item = toDraft(
+        {
+          box: null,
+          name,
+          grams: 4.5,
+          kcal: kcal * 0.045,
+          protein_g: 0,
+          carbs_g: 0,
+          fat_g: fat * 0.045,
+          fiber_g: 0,
+          sugar_g: 0,
+          sodium_mg: sodium * 0.045,
+          confidence: 1,
+        },
+        "manual",
+      );
+      item.pieceGrams = 4.5;
+      setExpandedItem(item.key);
+      return [...prev, item];
+    });
+  }
+
   async function save() {
     const valid = items.filter((i) => i.name.trim());
     if (valid.length === 0) return setError("Add at least one named item.");
     setStatus("saving");
     setError("");
     try {
-      const { data: auth } = await supabase.auth.getUser();
-      const uid = auth.user?.id;
-      if (!uid) throw new Error("Session expired. Sign in again.");
-
-      let photo_path: string | null = null;
-      if (photo) {
-        photo_path = `${uid}/${crypto.randomUUID()}.jpg`;
-        const up = await supabase.storage
-          .from("meal-photos")
-          .upload(photo_path, photo, { contentType: "image/jpeg" });
-        if (up.error) throw up.error;
-      }
-
-      const { data: meal, error: mealErr } = await supabase
-        .from("meals")
-        .insert({ meal_type: mealType, photo_path, note: title || null })
-        .select("id")
-        .single();
-      if (mealErr) throw mealErr;
-
-      const { error: itemsErr } = await supabase.from("meal_items").insert(
-        valid.map((i) => ({
-          meal_id: meal.id,
+      const mealInput = {
+        meal_type: mealType,
+        eaten_at: editMeal?.eaten_at,
+        photo_path: editMeal?.photo_path,
+        title: title || null,
+        note: note || null,
+        items: valid.map((i) => ({
           name: i.name.trim(),
           grams: round1(i.grams),
           kcal: round1(i.kcal),
@@ -202,11 +227,9 @@ export default function Review({
           confidence: i.source === "manual" ? null : round1(i.confidence * 10) / 10,
           source: i.source,
         })),
-      );
-      if (itemsErr) {
-        await supabase.from("meals").delete().eq("id", meal.id); // no half-saved meals
-        throw itemsErr;
-      }
+      };
+      if (editMeal) await saveMeal(editMeal.id, mealInput);
+      else await saveMealWithPhoto(photo, mealInput);
       onClose(true, Math.round(t.kcal));
     } catch (e) {
       setError(e instanceof Error ? e.message : "Save failed");
@@ -248,6 +271,25 @@ export default function Review({
         ))}
       </div>
 
+      <div className="flex items-center gap-2 overflow-x-auto" aria-label="Cooked with">
+        <span className="shrink-0 text-sm text-muted">Cooked with</span>
+        {[
+          ["Oil", 900, 100, 0],
+          ["Ghee", 900, 100, 0],
+          ["Coconut oil", 884, 100, 0],
+          ["Butter", 717, 81, 11],
+        ].map(([label, kcal, fat, sodium]) => (
+          <button
+            key={label}
+            type="button"
+            className="chip"
+            onClick={() => addFat(String(label), Number(kcal), Number(fat), Number(sodium))}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
       {items.map((item) => (
         <ItemCard
           key={item.key}
@@ -270,27 +312,27 @@ export default function Review({
         </span>
       </button>
 
-      {photo && (
-        <details className="card p-3">
-          <summary className="cursor-pointer text-sm font-semibold">Add a note</summary>
-          <div className="mt-3 flex flex-col gap-2">
-            <label htmlFor="note" className="text-sm font-semibold">
-              Something the photo can&apos;t show?
-            </label>
-            <textarea
-              id="note"
-              rows={2}
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              placeholder="cooked in 1 tbsp ghee, rice was 1 cup"
-              className="field"
-            />
+      <details className="card p-3">
+        <summary className="cursor-pointer text-sm font-semibold">Add a note</summary>
+        <div className="mt-3 flex flex-col gap-2">
+          <label htmlFor="note" className="text-sm font-semibold">
+            {photoUrl ? "Something the photo can’t show?" : "Anything else about this meal?"}
+          </label>
+          <textarea
+            id="note"
+            rows={2}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            placeholder="cooked in 1 tbsp ghee, rice was 1 cup"
+            className="field"
+          />
+          {photo && (
             <button onClick={() => analyze(note)} disabled={!note.trim()} className="btn-secondary">
               Re-analyze with note
             </button>
-          </div>
-        </details>
-      )}
+          )}
+        </div>
+      </details>
     </>
   );
 
@@ -317,7 +359,9 @@ export default function Review({
         disabled={status !== "ready" || items.length === 0}
         className="btn-primary mx-auto block w-full max-w-lg py-4 text-lg"
       >
-        {status === "saving" ? "Saving…" : `Log it · ${Math.round(t.kcal)} kcal`}
+        {status === "saving"
+          ? "Saving…"
+          : `${editMeal ? "Save changes" : "Log it"} · ${Math.round(t.kcal)} kcal`}
       </button>
     </>
   );
@@ -449,6 +493,7 @@ function ItemCard({
 }) {
   const open = expanded;
   const [numbersOpen, setNumbersOpen] = useState(false);
+  const [unit, setUnit] = useState<keyof typeof UNITS | "g">("g");
   const low = item.source === "photo" && item.confidence < 0.5;
   // Range from the fixed reference portion, not the live grams: a max that
   // follows the value lets a drag push it up without limit.
@@ -508,9 +553,29 @@ function ItemCard({
       {open && (
         <>
           {item.pieceGrams ? (
-            <PieceStepper item={item} onChange={onChange} />
+            <PieceStepper
+              item={item}
+              onChange={onChange}
+              unitLabel={/^(oil|ghee|coconut oil|butter)$/i.test(item.name) ? "tsp" : "piece"}
+            />
           ) : (
             <>
+              <div className="flex gap-1 overflow-x-auto" aria-label="Portion unit">
+                {(["g", "katori", "ladle", "cup", "tbsp"] as const).map((u) => (
+                  <button
+                    key={u}
+                    type="button"
+                    aria-pressed={unit === u}
+                    onClick={() => setUnit(u)}
+                    className={`chip py-1 ${unit === u ? "chip-on" : ""}`}
+                  >
+                    {u}
+                  </button>
+                ))}
+              </div>
+              {unit !== "g" && (
+                <PieceStepper item={item} onChange={onChange} unitLabel={unit} gramsPerUnit={UNITS[unit]} />
+              )}
               <div className="flex items-center gap-3">
                 <input
                   type="range"
@@ -624,20 +689,24 @@ const formatPieces = (count: number) => {
 function PieceStepper({
   item,
   onChange,
+  unitLabel = "piece",
+  gramsPerUnit,
 }: {
   item: DraftItem;
   onChange: (fn: (i: DraftItem) => DraftItem) => void;
+  unitLabel?: string;
+  gramsPerUnit?: number;
 }) {
-  const per = item.pieceGrams ?? 1;
+  const per = gramsPerUnit ?? item.pieceGrams ?? 1;
   const count = Math.round((item.grams / per) * 2) / 2;
-  const setCount = (n: number) => onChange((i) => rescale(i, Math.max(0.5, n) * (i.pieceGrams ?? 1)));
+  const setCount = (n: number) => onChange((i) => rescale(i, Math.max(0, n) * per));
   const button =
     "flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface-2 disabled:opacity-40";
   return (
     <div className="flex items-center gap-3">
       <button
         type="button"
-        aria-label="One piece less"
+        aria-label={`One ${unitLabel} less`}
         disabled={count <= 0.5}
         onClick={() => setCount(count >= 1.5 ? count - 1 : 0.5)}
         className={button}
@@ -646,11 +715,11 @@ function PieceStepper({
       </button>
       <span className="min-w-20 text-center" aria-live="polite">
         <span className="block text-2xl font-light tabular-nums">{count}</span>
-        <span className="block text-xs text-muted">{count === 1 ? "piece" : "pieces"}</span>
+        <span className="block text-xs text-muted">{count === 1 ? unitLabel : `${unitLabel}s`}</span>
       </span>
       <button
         type="button"
-        aria-label="One piece more"
+        aria-label={`One ${unitLabel} more`}
         onClick={() => setCount(count < 1 ? 1 : count + 1)}
         className={button}
       >
@@ -659,22 +728,24 @@ function PieceStepper({
       <button type="button" onClick={() => setCount(count + 0.5)} className="chip py-1 text-sm">
         +½
       </button>
-      <label className="ml-auto flex items-center gap-1 text-sm text-muted">
-        <input
-          type="number"
-          inputMode="numeric"
-          aria-label="Grams per piece"
-          min={1}
-          max={1000}
-          value={per}
-          onChange={(e) => {
-            const g = Math.min(1000, Math.max(1, Math.round(Number(e.target.value) || 1)));
-            onChange((i) => rescale({ ...i, pieceGrams: g }, count * g));
-          }}
-          className="field w-16 px-2 text-right tabular-nums"
-        />
-        g each
-      </label>
+      {unitLabel === "piece" && (
+        <label className="ml-auto flex items-center gap-1 text-sm text-muted">
+          <input
+            type="number"
+            inputMode="numeric"
+            aria-label="Grams per piece"
+            min={1}
+            max={1000}
+            value={per}
+            onChange={(e) => {
+              const g = Math.min(1000, Math.max(1, Math.round(Number(e.target.value) || 1)));
+              onChange((i) => rescale({ ...i, pieceGrams: g }, count * g));
+            }}
+            className="field w-16 px-2 text-right tabular-nums"
+          />
+          g each
+        </label>
+      )}
     </div>
   );
 }
