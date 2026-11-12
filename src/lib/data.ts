@@ -1,5 +1,6 @@
 import { supabase } from "@/lib/supabase";
 import type { FoodSuggestion } from "@/lib/foods";
+import type { ItemSource } from "@/lib/nutrition";
 
 export type Goals = { goal_kcal: number; goal_protein_g: number; goal_carbs_g: number; goal_fat_g: number };
 export type MealItem = {
@@ -20,9 +21,28 @@ export type Meal = {
   meal_type: "breakfast" | "lunch" | "dinner" | "snack";
   photo_path: string | null;
   photo_url: string | null;
-  note: string | null;
+  title: string | null; // AI or user title, e.g. "Kerala lunch plate"
+  note: string | null; // the user's own note
   meal_items: MealItem[];
 };
+// One item as saved: nutrition for the logged portion.
+export type ItemInput = Omit<MealItem, "id"> & { confidence: number | null; source: ItemSource };
+export type MealInput = {
+  meal_type: Meal["meal_type"];
+  eaten_at?: string; // ISO; defaults to now on create, unchanged on edit
+  photo_path?: string | null; // create only
+  title: string | null;
+  note: string | null;
+  items: ItemInput[];
+};
+export type SavedMeal = {
+  id: string;
+  name: string;
+  meal_type: Meal["meal_type"];
+  items: ItemInput[];
+  created_at: string;
+};
+export type Weight = { measured_on: string; kg: number };
 export type DayKcal = { date: string; kcal: number };
 export const DEFAULT_GOALS: Goals = {
   goal_kcal: 2000,
@@ -53,7 +73,7 @@ export async function getMeals(start: Date, end: Date): Promise<Meal[]> {
   const { data, error } = await supabase
     .from("meals")
     .select(
-      "id,eaten_at,meal_type,photo_path,note,meal_items(id,name,grams,kcal,protein_g,carbs_g,fat_g,fiber_g,sugar_g,sodium_mg)",
+      "id,eaten_at,meal_type,photo_path,title,note,meal_items(id,name,grams,kcal,protein_g,carbs_g,fat_g,fiber_g,sugar_g,sodium_mg)",
     )
     .gte("eaten_at", start.toISOString())
     .lt("eaten_at", end.toISOString())
@@ -72,43 +92,226 @@ export async function getMeals(start: Date, end: Date): Promise<Meal[]> {
   return meals;
 }
 export async function deleteMeal(meal: Meal) {
-  const { error } = await supabase.from("meals").delete().eq("id", meal.id);
-  if (error) throw error;
+  // Photo first: if that fails the meal stays, so the delete can be retried.
   if (meal.photo_path) {
     const { error: photoError } = await supabase.storage.from("meal-photos").remove([meal.photo_path]);
     if (photoError) throw photoError;
   }
+  const { error } = await supabase.from("meals").delete().eq("id", meal.id);
+  if (error) throw error;
 }
+
+const round1 = (n: number) => Math.round(Number(n || 0) * 10) / 10;
+const cleanItem = (i: ItemInput): ItemInput => ({
+  name: i.name.trim().slice(0, 200),
+  grams: round1(i.grams),
+  kcal: round1(i.kcal),
+  protein_g: round1(i.protein_g),
+  carbs_g: round1(i.carbs_g),
+  fat_g: round1(i.fat_g),
+  fiber_g: round1(i.fiber_g),
+  sugar_g: round1(i.sugar_g),
+  sodium_mg: round1(i.sodium_mg),
+  confidence: i.confidence == null ? null : Math.min(1, Math.max(0, Math.round(i.confidence * 100) / 100)),
+  source: i.source,
+});
+
+// Create (id null) or replace a meal and all its items in one transaction
+// (the save_meal database function). Returns the meal id.
+export async function saveMeal(id: string | null, meal: MealInput): Promise<string> {
+  const items = meal.items.filter((i) => i.name.trim()).map(cleanItem);
+  if (!items.length) throw new Error("Add at least one named item.");
+  const { data, error } = await supabase.rpc("save_meal", {
+    p_meal_id: id,
+    p_meal: {
+      meal_type: meal.meal_type,
+      eaten_at: meal.eaten_at ?? null,
+      photo_path: meal.photo_path ?? null,
+      title: meal.title?.trim() || null,
+      note: meal.note?.trim() || null,
+    },
+    p_items: items,
+  });
+  if (error) throw error;
+  return data as string;
+}
+
+// Upload a meal photo, then save the meal. If the save fails, the uploaded
+// photo is removed so no orphan file is left behind.
+export async function saveMealWithPhoto(photo: Blob | null, meal: MealInput): Promise<string> {
+  let photo_path: string | null = null;
+  if (photo) {
+    const { data: auth } = await supabase.auth.getUser();
+    const uid = auth.user?.id;
+    if (!uid) throw new Error("Session expired. Sign in again.");
+    photo_path = `${uid}/${crypto.randomUUID()}.jpg`;
+    const up = await supabase.storage
+      .from("meal-photos")
+      .upload(photo_path, photo, { contentType: "image/jpeg" });
+    if (up.error) throw up.error;
+  }
+  try {
+    return await saveMeal(null, { ...meal, photo_path });
+  } catch (e) {
+    if (photo_path) await supabase.storage.from("meal-photos").remove([photo_path]);
+    throw e;
+  }
+}
+
+const toInput = ({ id: _id, ...item }: MealItem): ItemInput => ({
+  ...item,
+  confidence: null,
+  source: "manual",
+});
+
 // Copy a meal and its items to now. The photo is not shared: deleting either
 // meal removes its photo file, which would break the other one.
 export async function logAgain(meal: Meal) {
-  const { data: copy, error } = await supabase
-    .from("meals")
-    .insert({ meal_type: meal.meal_type, note: meal.note })
-    .select("id")
-    .single();
-  if (error) throw error;
-  const { error: itemsError } = await supabase.from("meal_items").insert(
-    meal.meal_items.map((item) => ({
-      meal_id: copy.id,
-      source: "manual",
-      name: item.name,
-      grams: item.grams,
-      kcal: item.kcal,
-      protein_g: item.protein_g,
-      carbs_g: item.carbs_g,
-      fat_g: item.fat_g,
-      fiber_g: item.fiber_g,
-      sugar_g: item.sugar_g,
-      sodium_mg: item.sodium_mg,
-    })),
-  );
-  if (itemsError) {
-    await supabase.from("meals").delete().eq("id", copy.id); // no half-saved copies
-    throw itemsError;
-  }
+  await saveMeal(null, {
+    meal_type: meal.meal_type,
+    title: meal.title,
+    note: null,
+    items: meal.meal_items.map(toInput),
+  });
   return meal.meal_items.reduce((n, item) => n + Number(item.kcal || 0), 0);
 }
+
+// Saved meals (favourites) -----------------------------------------------------
+export async function getSavedMeals(): Promise<SavedMeal[]> {
+  const { data, error } = await supabase
+    .from("saved_meals")
+    .select("id,name,meal_type,items,created_at")
+    .order("created_at", { ascending: false });
+  if (error) throw error;
+  return (data ?? []) as SavedMeal[];
+}
+export async function saveFavorite(meal: Meal, name?: string) {
+  const { error } = await supabase.from("saved_meals").insert({
+    name: (name || meal.title || meal.meal_items.map((i) => i.name).join(", ")).slice(0, 120),
+    meal_type: meal.meal_type,
+    items: meal.meal_items.map((item) => cleanItem(toInput(item))),
+  });
+  if (error) throw error;
+}
+export async function deleteSavedMeal(id: string) {
+  const { error } = await supabase.from("saved_meals").delete().eq("id", id);
+  if (error) throw error;
+}
+export async function logSavedMeal(saved: SavedMeal, mealType = saved.meal_type) {
+  await saveMeal(null, { meal_type: mealType, title: saved.name, note: null, items: saved.items });
+  return saved.items.reduce((n, item) => n + Number(item.kcal || 0), 0);
+}
+
+// Weights ---------------------------------------------------------------------
+export async function getWeights(days = 180): Promise<Weight[]> {
+  const since = new Date();
+  since.setDate(since.getDate() - days);
+  const { data, error } = await supabase
+    .from("weights")
+    .select("measured_on,kg")
+    .gte("measured_on", since.toLocaleDateString("en-CA"))
+    .order("measured_on", { ascending: true });
+  if (error) throw error;
+  return (data ?? []).map((w) => ({ measured_on: w.measured_on, kg: Number(w.kg) }));
+}
+// One entry per day: saving again on the same day replaces it.
+export async function saveWeight(kg: number, measuredOn = new Date().toLocaleDateString("en-CA")) {
+  if (!(kg > 0 && kg < 500)) throw new Error("Enter a weight between 1 and 500 kg.");
+  const { error } = await supabase
+    .from("weights")
+    .upsert(
+      { measured_on: measuredOn, kg: Math.round(kg * 100) / 100 },
+      { onConflict: "user_id,measured_on" },
+    );
+  if (error) throw error;
+}
+export async function deleteWeight(measuredOn: string) {
+  const { error } = await supabase.from("weights").delete().eq("measured_on", measuredOn);
+  if (error) throw error;
+}
+
+// Nutrition per local day over a range (for history, insights, export).
+export type DayTotals = {
+  date: string; // YYYY-MM-DD local
+  meals: number;
+  kcal: number;
+  protein_g: number;
+  carbs_g: number;
+  fat_g: number;
+  fiber_g: number;
+  sugar_g: number;
+  sodium_mg: number;
+};
+export async function getDayTotals(start: Date, end: Date): Promise<DayTotals[]> {
+  const { data, error } = await supabase
+    .from("meals")
+    .select("eaten_at,meal_items(kcal,protein_g,carbs_g,fat_g,fiber_g,sugar_g,sodium_mg)")
+    .gte("eaten_at", start.toISOString())
+    .lt("eaten_at", end.toISOString());
+  if (error) throw error;
+  const days = new Map<string, DayTotals>();
+  for (let d = new Date(start); d < end; d.setDate(d.getDate() + 1)) {
+    const date = d.toLocaleDateString("en-CA");
+    days.set(date, {
+      date,
+      meals: 0,
+      kcal: 0,
+      protein_g: 0,
+      carbs_g: 0,
+      fat_g: 0,
+      fiber_g: 0,
+      sugar_g: 0,
+      sodium_mg: 0,
+    });
+  }
+  type Row = { eaten_at: string; meal_items: Omit<MealItem, "id" | "name" | "grams">[] };
+  for (const meal of (data ?? []) as unknown as Row[]) {
+    const day = days.get(new Date(meal.eaten_at).toLocaleDateString("en-CA"));
+    if (!day) continue;
+    day.meals++;
+    for (const item of meal.meal_items)
+      for (const k of ["kcal", "protein_g", "carbs_g", "fat_g", "fiber_g", "sugar_g", "sodium_mg"] as const)
+        day[k] += Number(item[k] || 0);
+  }
+  return [...days.values()];
+}
+
+// Every logged item, oldest first, for CSV export.
+export async function getAllItemsForExport() {
+  const { data, error } = await supabase
+    .from("meals")
+    .select(
+      "eaten_at,meal_type,title,note,meal_items(name,grams,kcal,protein_g,carbs_g,fat_g,fiber_g,sugar_g,sodium_mg,source)",
+    )
+    .order("eaten_at", { ascending: true })
+    .limit(10000);
+  if (error) throw error;
+  return (data ?? []) as unknown as {
+    eaten_at: string;
+    meal_type: string;
+    title: string | null;
+    note: string | null;
+    meal_items: (Omit<MealItem, "id"> & { source: string })[];
+  }[];
+}
+
+// Reminder settings (profiles columns).
+export type ReminderSettings = { reminders_enabled: boolean; reminder_times: string[]; time_zone: string };
+export async function getReminderSettings(): Promise<ReminderSettings> {
+  const { data, error } = await supabase
+    .from("profiles")
+    .select("reminders_enabled,reminder_times,time_zone")
+    .maybeSingle();
+  if (error) throw error;
+  return data ?? { reminders_enabled: false, reminder_times: [], time_zone: "Asia/Kolkata" };
+}
+export async function updateReminderSettings(settings: ReminderSettings) {
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth.user) throw new Error("Sign in to save reminders.");
+  const { error } = await supabase.from("profiles").upsert({ id: auth.user.id, ...settings });
+  if (error) throw error;
+}
+
 export async function getStreak(today = new Date()): Promise<number> {
   const start = new Date(today);
   start.setHours(0, 0, 0, 0);

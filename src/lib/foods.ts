@@ -16,7 +16,7 @@ export type Per100 = z.infer<typeof Per100Schema>;
 // One row in the food name suggestions.
 export type FoodSuggestion = {
   name: string;
-  source: "history" | "usda" | "ai";
+  source: "history" | "usda" | "ai" | "barcode";
   detail?: string; // e.g. "USDA" or "Logged before"
   per100: Per100;
   typicalGrams?: number; // last portion logged, for history items
