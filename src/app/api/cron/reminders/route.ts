@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import webpush from "web-push";
+import { vapidPublicKey } from "@/lib/vapid";
 
 type Profile = { id: string; reminders_enabled: boolean; reminder_times: string[]; time_zone: string };
 type Subscription = { id: string; user_id: string; endpoint: string; p256dh: string; auth: string };
@@ -10,7 +11,7 @@ function requiredEnv(): PushEnv | null {
   const values = {
     url: process.env.NEXT_PUBLIC_SUPABASE_URL,
     key: process.env.SUPABASE_SECRET_KEY,
-    publicKey: process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY,
+    publicKey: vapidPublicKey(),
     privateKey: process.env.VAPID_PRIVATE_KEY,
     subject: process.env.VAPID_SUBJECT,
   };

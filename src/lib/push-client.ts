@@ -9,8 +9,19 @@ function urlBase64ToUint8Array(value: string) {
   return Uint8Array.from(raw, (char) => char.charCodeAt(0));
 }
 
-export function pushSupport(): PushSupport {
-  if (!process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY) return "no-key";
+let keyPromise: Promise<string | null> | null = null;
+function publicKey() {
+  keyPromise ??= fetch("/api/push/key", { cache: "no-store" })
+    .then((r) => r.json())
+    .then((j: { key: string | null }) => j.key)
+    .catch(() => {
+      keyPromise = null; // retry next time
+      return null;
+    });
+  return keyPromise;
+}
+
+export async function pushSupport(): Promise<PushSupport> {
   if (
     typeof window === "undefined" ||
     !("serviceWorker" in navigator) ||
@@ -23,17 +34,18 @@ export function pushSupport(): PushSupport {
     window.matchMedia("(display-mode: standalone)").matches ||
     (navigator as Navigator & { standalone?: boolean }).standalone === true;
   if (/iPad|iPhone|iPod/.test(navigator.userAgent) && !standalone) return "needs-install";
-  return "ok";
+  return (await publicKey()) ? "ok" : "no-key";
 }
 
 export async function enablePush() {
-  if (pushSupport() !== "ok") throw new Error("Push notifications are unavailable in this browser.");
+  if ((await pushSupport()) !== "ok") throw new Error("Push notifications are unavailable in this browser.");
+  const key = (await publicKey())!;
   const permission = await Notification.requestPermission();
   if (permission !== "granted") throw new Error("Allow notifications to enable meal reminders.");
   const registration = await navigator.serviceWorker.register("/sw.js");
   const subscription = await registration.pushManager.subscribe({
     userVisibleOnly: true,
-    applicationServerKey: urlBase64ToUint8Array(process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY!),
+    applicationServerKey: urlBase64ToUint8Array(key),
   });
   const json = subscription.toJSON();
   if (!json.endpoint || !json.keys?.p256dh || !json.keys.auth)

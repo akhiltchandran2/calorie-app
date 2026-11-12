@@ -14,12 +14,12 @@ export default function Reminders() {
     reminder_times: DEFAULT_TIMES,
     time_zone: "Asia/Kolkata",
   });
-  const [support, setSupport] = useState<ReturnType<typeof pushSupport>>("unsupported");
+  const [support, setSupport] = useState<Awaited<ReturnType<typeof pushSupport>>>("unsupported");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    void Promise.resolve().then(() => setSupport(pushSupport()));
+    void pushSupport().then(setSupport);
     void getReminderSettings()
       .then((value) => {
         setSettings({

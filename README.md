@@ -25,7 +25,7 @@ Stack: Next.js 16 (PWA), Supabase (Postgres, Auth, Storage), Gemini vision API, 
 
 ### Meal reminders
 
-1. Generate Web Push keys with `npx web-push generate-vapid-keys`. Add the public key as `NEXT_PUBLIC_VAPID_PUBLIC_KEY` and the private key as `VAPID_PRIVATE_KEY` in local `.env.local` and Vercel. Set `VAPID_SUBJECT` to a contact such as `mailto:you@example.com`.
+1. Generate Web Push keys with `npx web-push generate-vapid-keys`. Add the public key as `VAPID_PUBLIC_KEY` and the private key as `VAPID_PRIVATE_KEY` in local `.env.local` and Vercel. Set `VAPID_SUBJECT` to a contact such as `mailto:you@example.com`.
 2. Add `SUPABASE_SECRET_KEY` from Supabase **Project Settings > API Keys** and a random `CRON_SECRET` to local `.env.local` and Vercel. These are server-only values; never prefix them with `NEXT_PUBLIC_`.
 3. After running `supabase/migrations/002_features.sql`, enable the **pg_cron** and **pg_net** extensions, then run the reminder schedule SQL block at the end of that migration. Replace `YOUR-APP.vercel.app` and `YOUR_CRON_SECRET` in the block with your deployed URL and the same `CRON_SECRET` value.
 4. On iPhone or iPad, open the deployed app in Safari and use **Share > Add to Home Screen** before enabling reminders. Android and desktop can enable them in a supported browser.
