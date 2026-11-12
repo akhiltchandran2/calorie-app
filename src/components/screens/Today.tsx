@@ -318,15 +318,19 @@ export default function Today({
     if (!strip) return;
     const center = strip.getBoundingClientRect().left + strip.clientWidth / 2;
     const buttons = Array.from(strip.querySelectorAll<HTMLElement>("[data-date]"));
-    const nearest = buttons.reduce<HTMLElement | null>(
-      (best, button) =>
-        !best ||
-        Math.abs(button.getBoundingClientRect().left + button.clientWidth / 2 - center) <
-          Math.abs(best.getBoundingClientRect().left + best.clientWidth / 2 - center)
-          ? button
-          : best,
-      null,
-    );
+    // At the right end the last days can't reach the centre: that end is today.
+    const atEnd = strip.scrollLeft >= strip.scrollWidth - strip.clientWidth - 4;
+    const nearest = atEnd
+      ? (buttons.at(-1) ?? null)
+      : buttons.reduce<HTMLElement | null>(
+          (best, button) =>
+            !best ||
+            Math.abs(button.getBoundingClientRect().left + button.clientWidth / 2 - center) <
+              Math.abs(best.getBoundingClientRect().left + best.clientWidth / 2 - center)
+              ? button
+              : best,
+          null,
+        );
     if (!nearest) return;
     const key = nearest.dataset.date ?? "";
     if (key && key !== lastCrossedRef.current) {
@@ -340,7 +344,8 @@ export default function Today({
     const strip = stripRef.current;
     const button = strip?.querySelector<HTMLElement>(`[data-date="${dayKey(date)}"]`);
     if (!strip || !button) return;
-    const left = button.offsetLeft - (strip.clientWidth - button.offsetWidth) / 2;
+    const max = strip.scrollWidth - strip.clientWidth;
+    const left = Math.min(max, Math.max(0, button.offsetLeft - (strip.clientWidth - button.offsetWidth) / 2));
     if (Math.abs(strip.scrollLeft - left) < 2) return;
     // Jump on first show; glide afterwards.
     const smooth = motionEnabled() && !firstScrollRef.current;
@@ -442,9 +447,9 @@ export default function Today({
       <nav
         ref={stripRef}
         aria-label="Choose a day"
-        // Side padding of half the strip lets the first and last day (today)
-        // reach the centre, so scrolling can always land on them.
-        className="card flex snap-x snap-mandatory gap-1 overflow-x-auto px-[calc(50%-27px)] py-2 [scrollbar-width:none] md:col-span-2 [&::-webkit-scrollbar]:hidden"
+        // Left padding lets the oldest day reach the centre. Today sits flush
+        // at the right end; scrolled fully right always means today.
+        className="card flex snap-x snap-mandatory gap-1 overflow-x-auto py-2 pl-[calc(50%-27px)] pr-2 [scrollbar-width:none] md:col-span-2 [&::-webkit-scrollbar]:hidden"
         onScroll={() => {
           if (autoScrollRef.current) return;
           const key = centerDay();
