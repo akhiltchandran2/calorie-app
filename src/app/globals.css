@@ -18,6 +18,7 @@
   --protein: #34c759;
   --carbs: #ffc107;
   --fat: #ff5a6e;
+  --water: #2f8cff;
   --danger: #c92a2a;
 }
 /* Dark theme: <html data-theme="dark"> is set by the inline script in
@@ -37,6 +38,7 @@
   --protein: #34c759;
   --carbs: #ffc107;
   --fat: #ff5a6e;
+  --water: #2f8cff;
   --danger: #ff6b6b;
 }
 /* Minimal style: flat surfaces, light-weight type, one accent color

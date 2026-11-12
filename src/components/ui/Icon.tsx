@@ -38,6 +38,7 @@ import {
   WarningCircle,
   Info,
   Sparkle,
+  Drop,
 } from "@phosphor-icons/react";
 
 // App icon names mapped to Phosphor icons (phosphoricons.com). Screens use
@@ -75,6 +76,7 @@ const icons = {
   warning: WarningCircle,
   info: Info,
   sparkle: Sparkle,
+  water: Drop,
   // food types for item rows and photo tags
   "food-grain": BowlSteam,
   "food-protein": Egg,

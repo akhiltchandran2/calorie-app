@@ -433,3 +433,32 @@ export async function removeAvatar() {
   const { error } = await supabase.storage.from("meal-photos").remove([`${await uid()}/${AVATAR}`]);
   if (error) throw error;
 }
+
+// Water ----------------------------------------------------------------------
+export const DEFAULT_WATER_GOAL = 2500;
+export type WaterDay = { ml: number; goal: number };
+// Water drunk on a local day (YYYY-MM-DD) and the daily goal, in ml.
+export async function getWater(day: string): Promise<WaterDay> {
+  const [water, profile] = await Promise.all([
+    supabase.from("water").select("ml").eq("logged_on", day).maybeSingle(),
+    supabase.from("profiles").select("goal_water_ml").maybeSingle(),
+  ]);
+  if (water.error) throw water.error;
+  if (profile.error) throw profile.error;
+  return { ml: water.data?.ml ?? 0, goal: profile.data?.goal_water_ml ?? DEFAULT_WATER_GOAL };
+}
+// Adds (or removes, if negative) water for a day. Returns the new total.
+export async function addWater(day: string, ml: number): Promise<number> {
+  const { data, error } = await supabase.rpc("add_water", { p_day: day, p_ml: Math.round(ml) });
+  if (error) throw error;
+  return Number(data);
+}
+export async function updateWaterGoal(ml: number) {
+  if (!(ml >= 250 && ml <= 10000)) throw new Error("Pick a goal between 250 and 10,000 ml.");
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth.user) throw new Error("Sign in to save your water goal.");
+  const { error } = await supabase
+    .from("profiles")
+    .upsert({ id: auth.user.id, goal_water_ml: Math.round(ml) });
+  if (error) throw error;
+}
