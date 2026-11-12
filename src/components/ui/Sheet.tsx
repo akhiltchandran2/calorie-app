@@ -63,7 +63,7 @@ export default function Sheet({
         role="dialog"
         aria-modal="true"
         aria-labelledby="sheet-title"
-        className="fade-up w-full max-w-lg rounded-t-[2rem] bg-background px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-4 shadow-2xl"
+        className="fade-up w-full max-w-lg rounded-t-[2rem] bg-background md:mb-6 md:rounded-[2rem] px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-4 shadow-2xl"
       >
         <div className="mx-auto mb-5 h-1 w-10 rounded-full bg-muted/30" />
         <header className="mb-4 flex items-center justify-between">

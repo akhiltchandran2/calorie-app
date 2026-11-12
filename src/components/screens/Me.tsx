@@ -200,275 +200,288 @@ export default function Me() {
   };
 
   return (
-    <main className="appear mx-auto flex w-full max-w-lg flex-1 flex-col gap-5 px-4 pb-32 pt-8">
-      <header className="flex items-center justify-between">
+    // Phone: one column. iPad and wider: profile, goals, weight and reminders
+    // on the left; settings on the right.
+    <main className="appear mx-auto flex w-full max-w-lg flex-1 flex-col gap-5 px-4 pb-32 pt-8 md:grid md:max-w-5xl md:grid-cols-2 md:content-start md:items-start md:gap-x-8 md:px-8">
+      <header className="flex items-center justify-between md:col-span-2">
         <h1 className="text-[34px] font-black leading-tight tracking-tight">Me</h1>
         <button type="button" onClick={openEditor} aria-label="Edit goals" className="icon-btn">
           <Icon name="settings" size={21} />
         </button>
       </header>
 
-      <section aria-label="Profile" className="card flex min-h-[92px] flex-wrap items-center gap-4 p-4">
-        <input
-          ref={fileInput}
-          type="file"
-          accept="image/*"
-          className="sr-only"
-          onChange={(e) => changeAvatar(e.target.files?.[0])}
-        />
-        <button
-          type="button"
-          onClick={() => fileInput.current?.click()}
-          disabled={avatarBusy}
-          aria-label="Change photo"
-          className="relative flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-full bg-brand/15 text-xl font-black text-brand"
-        >
-          {avatarUrl ? <img src={avatarUrl} alt="" className="size-full object-cover" /> : avatar}
-          {avatarBusy && (
-            <span
-              aria-label="Uploading photo"
-              className="absolute inset-0 flex items-center justify-center bg-black/40 text-white"
-            >
-              <span className="size-6 animate-spin rounded-full border-2 border-current border-r-transparent" />
-            </span>
-          )}
-        </button>
-        <div className="min-w-0">
-          <p className="truncate font-bold">{email || "Your account"}</p>
+      <div className="appear flex min-w-0 flex-col gap-5">
+        <section aria-label="Profile" className="card flex min-h-[92px] flex-wrap items-center gap-4 p-4">
+          <input
+            ref={fileInput}
+            type="file"
+            accept="image/*"
+            className="sr-only"
+            onChange={(e) => changeAvatar(e.target.files?.[0])}
+          />
           <button
             type="button"
             onClick={() => fileInput.current?.click()}
             disabled={avatarBusy}
-            className="mt-0.5 min-h-11 text-left text-sm text-muted"
+            aria-label="Change photo"
+            className="relative flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-full bg-brand/15 text-xl font-black text-brand"
           >
-            Change photo
+            {avatarUrl ? <img src={avatarUrl} alt="" className="size-full object-cover" /> : avatar}
+            {avatarBusy && (
+              <span
+                aria-label="Uploading photo"
+                className="absolute inset-0 flex items-center justify-center bg-black/40 text-white"
+              >
+                <span className="size-6 animate-spin rounded-full border-2 border-current border-r-transparent" />
+              </span>
+            )}
           </button>
-        </div>
-        {avatarUrl && (
-          <button
-            type="button"
-            onClick={() => void deleteAvatar()}
-            disabled={avatarBusy}
-            className="ml-auto min-h-11 px-1 text-sm text-muted"
-          >
-            Remove photo
-          </button>
-        )}
-      </section>
+          <div className="min-w-0">
+            <p className="truncate font-bold">{email || "Your account"}</p>
+            <button
+              type="button"
+              onClick={() => fileInput.current?.click()}
+              disabled={avatarBusy}
+              className="mt-0.5 min-h-11 text-left text-sm text-muted"
+            >
+              Change photo
+            </button>
+          </div>
+          {avatarUrl && (
+            <button
+              type="button"
+              onClick={() => void deleteAvatar()}
+              disabled={avatarBusy}
+              className="ml-auto min-h-11 px-1 text-sm text-muted"
+            >
+              Remove photo
+            </button>
+          )}
+        </section>
 
-      <section aria-label="Daily goal summary" className="card space-y-4 p-5">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <p className="text-sm font-semibold text-muted">Daily calorie goal</p>
-            {loading ? (
-              <Skeleton className="mt-2 h-10 w-36" />
-            ) : (
-              <p className="mt-1 text-4xl font-black tracking-tight tabular-nums">
-                {goals.goal_kcal.toLocaleString()}{" "}
-                <span className="text-base font-bold text-muted">kcal</span>
-              </p>
+        <section aria-label="Daily goal summary" className="card space-y-4 p-5">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="text-sm font-semibold text-muted">Daily calorie goal</p>
+              {loading ? (
+                <Skeleton className="mt-2 h-10 w-36" />
+              ) : (
+                <p className="mt-1 text-4xl font-black tracking-tight tabular-nums">
+                  {goals.goal_kcal.toLocaleString()}{" "}
+                  <span className="text-base font-bold text-muted">kcal</span>
+                </p>
+              )}
+            </div>
+            {!loading && (
+              <button onClick={openEditor} className="btn-outline min-h-11 shrink-0 gap-2 px-3 text-sm">
+                <Icon name="pencil" size={18} /> Edit goals
+              </button>
             )}
           </div>
           {!loading && (
-            <button onClick={openEditor} className="btn-outline min-h-11 shrink-0 gap-2 px-3 text-sm">
-              <Icon name="pencil" size={18} /> Edit goals
-            </button>
+            <div
+              className="flex h-2.5 overflow-hidden rounded-full bg-surface-2"
+              role="img"
+              aria-label={`Macro calorie split: ${MACROS.map((macro) => {
+                const grams = goals[macro.key];
+                const percent = macroCalories
+                  ? Math.round((grams * macro.kcalPerGram * 100) / macroCalories)
+                  : 0;
+                return `${macro.label} ${percent}%`;
+              }).join(", ")}`}
+            >
+              {MACROS.map((macro) => {
+                const grams = goals[macro.key];
+                const percent = macroCalories ? (grams * macro.kcalPerGram * 100) / macroCalories : 0;
+                return (
+                  <span key={macro.key} style={{ width: `${percent}%`, backgroundColor: macro.color }} />
+                );
+              })}
+            </div>
           )}
-        </div>
-        {!loading && (
-          <div
-            className="flex h-2.5 overflow-hidden rounded-full bg-surface-2"
-            role="img"
-            aria-label={`Macro calorie split: ${MACROS.map((macro) => {
+          <div className="grid grid-cols-3 gap-2">
+            {MACROS.map((macro) => {
               const grams = goals[macro.key];
               const percent = macroCalories
                 ? Math.round((grams * macro.kcalPerGram * 100) / macroCalories)
                 : 0;
-              return `${macro.label} ${percent}%`;
-            }).join(", ")}`}
-          >
-            {MACROS.map((macro) => {
-              const grams = goals[macro.key];
-              const percent = macroCalories ? (grams * macro.kcalPerGram * 100) / macroCalories : 0;
-              return <span key={macro.key} style={{ width: `${percent}%`, backgroundColor: macro.color }} />;
+              return (
+                <div key={macro.key} className="min-w-0 rounded-2xl bg-surface-2 px-2 py-3">
+                  <p className="flex items-center justify-center gap-1.5 text-xs font-bold">
+                    <span
+                      aria-hidden="true"
+                      className="size-2 shrink-0 rounded-full"
+                      style={{ backgroundColor: macro.color }}
+                    />
+                    {macro.label}
+                  </p>
+                  {loading ? (
+                    <Skeleton className="mx-auto mt-2 h-6 w-14" />
+                  ) : (
+                    <>
+                      <p className="mt-2 text-center text-xl font-extrabold tabular-nums">{grams} g</p>
+                      <p className="text-center text-xs font-semibold text-muted tabular-nums">
+                        {percent}% kcal
+                      </p>
+                    </>
+                  )}
+                </div>
+              );
             })}
           </div>
-        )}
-        <div className="grid grid-cols-3 gap-2">
-          {MACROS.map((macro) => {
-            const grams = goals[macro.key];
-            const percent = macroCalories ? Math.round((grams * macro.kcalPerGram * 100) / macroCalories) : 0;
-            return (
-              <div key={macro.key} className="min-w-0 rounded-2xl bg-surface-2 px-2 py-3">
-                <p className="flex items-center justify-center gap-1.5 text-xs font-bold">
-                  <span
-                    aria-hidden="true"
-                    className="size-2 shrink-0 rounded-full"
-                    style={{ backgroundColor: macro.color }}
-                  />
-                  {macro.label}
-                </p>
-                {loading ? (
-                  <Skeleton className="mx-auto mt-2 h-6 w-14" />
-                ) : (
-                  <>
-                    <p className="mt-2 text-center text-xl font-extrabold tabular-nums">{grams} g</p>
-                    <p className="text-center text-xs font-semibold text-muted tabular-nums">
-                      {percent}% kcal
-                    </p>
-                  </>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </section>
+        </section>
 
-      <WeightCard />
-      <Reminders />
-
-      <SettingsGroup title="Goals">
-        <SettingsRow
-          icon="target"
-          title="Edit goals"
-          detail="Daily calories and macros"
-          onClick={openEditor}
-        />
-      </SettingsGroup>
-
-      <SettingsGroup title="Appearance">
-        <div className="space-y-4 px-4 py-4">
-          <Segmented label="Style" value={style} options={STYLE_OPTIONS} onChange={setStyle} />
-          {style === "minimal" && (
-            <div>
-              <p className="mb-1.5 px-1 text-sm font-semibold">Accent</p>
-              <div role="radiogroup" aria-label="Accent color" className="flex gap-3 px-1">
-                {ACCENTS.map((name) => (
-                  <button
-                    key={name}
-                    type="button"
-                    role="radio"
-                    aria-checked={accent === name}
-                    aria-label={name.charAt(0).toUpperCase() + name.slice(1)}
-                    onClick={() => setAccent(name)}
-                    className={`flex h-11 w-11 items-center justify-center rounded-full ring-offset-2 ring-offset-surface transition ${
-                      accent === name ? "ring-2 ring-foreground" : ""
-                    }`}
-                    style={{ background: ACCENT_SWATCH[name] }}
-                  >
-                    {accent === name && <Icon name="check" size={18} className="text-white" />}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-          <Segmented label="Mode" value={theme} options={THEME_OPTIONS} onChange={setTheme} />
-          <p className="px-1 text-xs text-muted">System follows your phone&apos;s light or dark setting.</p>
-        </div>
-      </SettingsGroup>
-
-      <SettingsGroup title="Settings">
-        <SettingSwitch title="Sounds" value={sounds} onChange={(value) => togglePref("sounds", value)} />
-        {sounds && (
-          <SettingSwitch
-            title="Play in silent mode"
-            value={soundInSilent}
-            detail="iPhone: plays even with the silent switch on, briefly lowering music"
-            onChange={(value) => togglePref("soundInSilent", value)}
+        <WeightCard />
+        <Reminders />
+      </div>
+      <div className="appear flex min-w-0 flex-col gap-5">
+        <SettingsGroup title="Goals">
+          <SettingsRow
+            icon="target"
+            title="Edit goals"
+            detail="Daily calories and macros"
+            onClick={openEditor}
           />
-        )}
-        <SettingSwitch
-          title="Haptics"
-          value={haptics}
-          detail="iPhone: needs iOS 18 or later"
-          onChange={(value) => togglePref("haptics", value)}
-        />
-        <SettingSwitch
-          title="Animations"
-          value={motion}
-          detail="Counts and appear effects"
-          onChange={(value) => togglePref("motion", value)}
-        />
-        <button
-          type="button"
-          onClick={() => setModelOpen(true)}
-          className="flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left"
-        >
-          <span className="min-w-0 flex-1">
-            <span className="block font-semibold">AI model</span>
-            <span className="mt-0.5 block text-sm text-muted">
-              {AI_MODELS.find((m) => m.id === aiModel)?.label}
-            </span>
-          </span>
-          <Icon name="chevron" size={18} />
-        </button>
-        <p className="px-4 pb-4 text-sm text-muted">
-          Used for photo analysis, describing meals, estimates and tips. Falls back to Auto if the chosen
-          model is busy.
-        </p>
-      </SettingsGroup>
+        </SettingsGroup>
 
-      <SettingsGroup title="About">
-        <button
-          type="button"
-          onClick={() => void exportData()}
-          disabled={exporting}
-          className="flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left disabled:opacity-60"
-        >
-          <span className="text-muted">
-            <Icon name="bars" size={20} />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block font-semibold">Export my data (CSV)</span>
-            <span className="mt-0.5 block text-sm text-muted">
-              {exporting ? "Preparing your export…" : "Download all logged food items"}
-            </span>
-          </span>
-          {exporting ? (
-            <span className="text-sm text-muted">Working…</span>
-          ) : (
-            <Icon name="chevron" size={18} />
-          )}
-        </button>
-        <div className="flex items-start gap-3 px-4 py-4">
-          <span className="mt-0.5 text-muted">
-            <Icon name="shield" size={20} />
-          </span>
-          <div>
-            <p className="font-semibold">Privacy</p>
-            <p className="mt-1 text-sm leading-relaxed text-muted">
-              Photos are analyzed by Google Gemini on the free tier. Free-tier data may be used by Google to
-              improve its products.
-            </p>
+        <SettingsGroup title="Appearance">
+          <div className="space-y-4 px-4 py-4">
+            <Segmented label="Style" value={style} options={STYLE_OPTIONS} onChange={setStyle} />
+            {style === "minimal" && (
+              <div>
+                <p className="mb-1.5 px-1 text-sm font-semibold">Accent</p>
+                <div role="radiogroup" aria-label="Accent color" className="flex gap-3 px-1">
+                  {ACCENTS.map((name) => (
+                    <button
+                      key={name}
+                      type="button"
+                      role="radio"
+                      aria-checked={accent === name}
+                      aria-label={name.charAt(0).toUpperCase() + name.slice(1)}
+                      onClick={() => setAccent(name)}
+                      className={`flex h-11 w-11 items-center justify-center rounded-full ring-offset-2 ring-offset-surface transition ${
+                        accent === name ? "ring-2 ring-foreground" : ""
+                      }`}
+                      style={{ background: ACCENT_SWATCH[name] }}
+                    >
+                      {accent === name && <Icon name="check" size={18} className="text-white" />}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            <Segmented label="Mode" value={theme} options={THEME_OPTIONS} onChange={setTheme} />
+            <p className="px-1 text-xs text-muted">System follows your phone&apos;s light or dark setting.</p>
           </div>
-        </div>
-        <div className="flex min-h-14 items-center justify-between px-4 py-3 text-sm">
-          <span className="font-semibold">Version</span>
-          <span className="text-muted">{version}</span>
-        </div>
-      </SettingsGroup>
+        </SettingsGroup>
 
-      <SettingsGroup title="Account">
-        {!confirmSignOut ? (
-          <SettingsRow icon="refresh" title="Sign out" destructive onClick={() => setConfirmSignOut(true)} />
-        ) : (
-          <div className="space-y-3 p-4">
-            <p className="font-semibold">Sign out of your account?</p>
-            <div className="flex gap-2">
-              <button onClick={() => setConfirmSignOut(false)} className="btn-secondary min-h-11 flex-1">
-                Cancel
-              </button>
-              <button
-                onClick={() => void supabase.auth.signOut()}
-                className="btn-primary min-h-11 flex-1 bg-danger"
-              >
-                Sign out
-              </button>
+        <SettingsGroup title="Settings">
+          <SettingSwitch title="Sounds" value={sounds} onChange={(value) => togglePref("sounds", value)} />
+          {sounds && (
+            <SettingSwitch
+              title="Play in silent mode"
+              value={soundInSilent}
+              detail="iPhone: plays even with the silent switch on, briefly lowering music"
+              onChange={(value) => togglePref("soundInSilent", value)}
+            />
+          )}
+          <SettingSwitch
+            title="Haptics"
+            value={haptics}
+            detail="iPhone: needs iOS 18 or later"
+            onChange={(value) => togglePref("haptics", value)}
+          />
+          <SettingSwitch
+            title="Animations"
+            value={motion}
+            detail="Counts and appear effects"
+            onChange={(value) => togglePref("motion", value)}
+          />
+          <button
+            type="button"
+            onClick={() => setModelOpen(true)}
+            className="flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left"
+          >
+            <span className="min-w-0 flex-1">
+              <span className="block font-semibold">AI model</span>
+              <span className="mt-0.5 block text-sm text-muted">
+                {AI_MODELS.find((m) => m.id === aiModel)?.label}
+              </span>
+            </span>
+            <Icon name="chevron" size={18} />
+          </button>
+          <p className="px-4 pb-4 text-sm text-muted">
+            Used for photo analysis, describing meals, estimates and tips. Falls back to Auto if the chosen
+            model is busy.
+          </p>
+        </SettingsGroup>
+
+        <SettingsGroup title="About">
+          <button
+            type="button"
+            onClick={() => void exportData()}
+            disabled={exporting}
+            className="flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left disabled:opacity-60"
+          >
+            <span className="text-muted">
+              <Icon name="bars" size={20} />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-semibold">Export my data (CSV)</span>
+              <span className="mt-0.5 block text-sm text-muted">
+                {exporting ? "Preparing your export…" : "Download all logged food items"}
+              </span>
+            </span>
+            {exporting ? (
+              <span className="text-sm text-muted">Working…</span>
+            ) : (
+              <Icon name="chevron" size={18} />
+            )}
+          </button>
+          <div className="flex items-start gap-3 px-4 py-4">
+            <span className="mt-0.5 text-muted">
+              <Icon name="shield" size={20} />
+            </span>
+            <div>
+              <p className="font-semibold">Privacy</p>
+              <p className="mt-1 text-sm leading-relaxed text-muted">
+                Photos are analyzed by Google Gemini on the free tier. Free-tier data may be used by Google to
+                improve its products.
+              </p>
             </div>
           </div>
-        )}
-      </SettingsGroup>
+          <div className="flex min-h-14 items-center justify-between px-4 py-3 text-sm">
+            <span className="font-semibold">Version</span>
+            <span className="text-muted">{version}</span>
+          </div>
+        </SettingsGroup>
 
+        <SettingsGroup title="Account">
+          {!confirmSignOut ? (
+            <SettingsRow
+              icon="refresh"
+              title="Sign out"
+              destructive
+              onClick={() => setConfirmSignOut(true)}
+            />
+          ) : (
+            <div className="space-y-3 p-4">
+              <p className="font-semibold">Sign out of your account?</p>
+              <div className="flex gap-2">
+                <button onClick={() => setConfirmSignOut(false)} className="btn-secondary min-h-11 flex-1">
+                  Cancel
+                </button>
+                <button
+                  onClick={() => void supabase.auth.signOut()}
+                  className="btn-primary min-h-11 flex-1 bg-danger"
+                >
+                  Sign out
+                </button>
+              </div>
+            </div>
+          )}
+        </SettingsGroup>
+      </div>
       <Sheet open={editorOpen} onClose={() => setEditorOpen(false)} title="Edit daily goals">
         <form onSubmit={save} className="space-y-5 pb-2">
           <div className="rounded-2xl bg-surface-2 p-4">

@@ -361,7 +361,11 @@ export default function Review({
 
   // Photo meals: full-screen photo with food pins, details in a bottom sheet.
   if (photoUrl) {
-    const area = { w: view.w, h: Math.max(160, view.h - sheet.height + 8) };
+    // Wide screens (iPad landscape): photo on the left, details in a side panel.
+    const side = view.w >= 900;
+    const area = side
+      ? { w: view.w - 452, h: view.h + 8 }
+      : { w: view.w, h: Math.max(160, view.h - sheet.height + 8) };
     return (
       <div className="fixed inset-0 overflow-hidden bg-black">
         <PhotoStage
@@ -374,7 +378,10 @@ export default function Review({
           active={expandedItem}
           onPin={focusItem}
         />
-        <header className="fixed inset-x-0 top-0 z-10 mx-auto flex max-w-lg items-center gap-3 px-4 pt-[max(0.75rem,env(safe-area-inset-top))]">
+        <header
+          className="fixed left-0 top-0 z-10 flex items-center gap-3 px-4 pt-[max(0.75rem,env(safe-area-inset-top))]"
+          style={{ width: side ? area.w : "100%" }}
+        >
           <button
             onClick={() => onClose(false)}
             aria-label="Cancel"
@@ -393,6 +400,7 @@ export default function Review({
         </header>
         {status !== "analyzing" && (
           <BottomSheet
+            side={side}
             height={sheet.height}
             dragging={sheet.dragging}
             handlers={sheet.handlers}

@@ -15,7 +15,7 @@ export default function TabBar({
       aria-label="Main navigation"
       className="fixed inset-x-0 bottom-0 z-30 flex justify-center border-t border-black/5 bg-surface pb-[max(0.5rem,env(safe-area-inset-bottom))] dark:border-white/10"
     >
-      <div className="flex h-[76px] w-full items-center justify-around px-8">
+      <div className="flex h-[76px] w-full max-w-md items-center justify-around px-8">
         <button
           onClick={() => {
             if (tab !== "today") feedback("tap", 8);

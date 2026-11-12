@@ -398,8 +398,10 @@ export default function Today({
     }
   };
   return (
-    <main className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-4 px-4 pb-28 pt-5">
-      <header className="flex items-center justify-between">
+    // Phone: one column. iPad and wider: header and date strip across the
+    // top, today's numbers on the left, meals and insights on the right.
+    <main className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-4 px-4 pb-28 pt-5 md:grid md:max-w-5xl md:grid-cols-2 md:content-start md:items-start md:gap-x-8 md:gap-y-5 md:px-8 md:pt-8">
+      <header className="flex items-center justify-between md:col-span-2">
         <button
           aria-label="Open profile"
           onClick={onOpenMe}
@@ -422,7 +424,7 @@ export default function Today({
           <Icon name="calendar" />
         </button>
       </header>
-      <div>
+      <div className="md:col-span-2">
         <p className="text-sm text-muted">
           {prettyDate(selected)}
           {streak > 0 && (
@@ -440,7 +442,9 @@ export default function Today({
       <nav
         ref={stripRef}
         aria-label="Choose a day"
-        className="card flex snap-x snap-mandatory gap-1 overflow-x-auto p-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        // Side padding of half the strip lets the first and last day (today)
+        // reach the centre, so scrolling can always land on them.
+        className="card flex snap-x snap-mandatory gap-1 overflow-x-auto px-[calc(50%-27px)] py-2 [scrollbar-width:none] md:col-span-2 [&::-webkit-scrollbar]:hidden"
         onScroll={() => {
           if (autoScrollRef.current) return;
           const key = centerDay();
@@ -495,230 +499,234 @@ export default function Today({
           );
         })}
       </nav>
-      {loading ? (
-        <>
-          <section className="only-classic card space-y-4 p-5" aria-busy="true">
-            <Skeleton className="mx-auto h-24 w-48" />
-            <Skeleton className="h-12 w-full" />
-            <Skeleton className="h-3 w-2/3 mx-auto" />
-          </section>
-          {/* Same shapes as the Minimal hero: status line, big number, progress bar, bento tiles. */}
-          <section className="only-minimal w-full" aria-busy="true" aria-label="Loading your day">
-            <Skeleton className="h-3 w-24" />
-            <Skeleton className="mt-2 h-3 w-36" />
-            <Skeleton className="mt-6 h-20 w-56 rounded-2xl" />
-            <Skeleton className="mt-3 h-3 w-20" />
-            <Skeleton className="mt-4 h-1.5 w-full rounded-full" />
-            <div className="mt-5 grid grid-cols-2 gap-2.5">
-              <Skeleton className="col-span-2 h-28 rounded-3xl" />
-              <Skeleton className="row-span-2 h-[12.5rem] rounded-3xl" />
-              <Skeleton className="h-24 rounded-3xl" />
-              <Skeleton className="h-24 rounded-3xl" />
-            </div>
-          </section>
-        </>
-      ) : (
-        <section
-          key={dayKey(selected)}
-          className="appear flex flex-col items-center gap-4"
-          aria-label="Daily progress"
-        >
-          <MinimalHero
-            kcal={day.kcal}
-            left={left}
-            goals={goals}
-            protein={day.protein_g}
-            carbs={day.carbs_g}
-            fat={day.fat_g}
-            streak={streak}
-            showEaten={showEaten}
-            onFlip={() => setShowEaten((v) => !v)}
-            animatedKcal={animatedKcal}
-          />
-          <button
-            onClick={() => setShowEaten((v) => !v)}
-            aria-pressed={showEaten}
-            aria-label={`Show ${showEaten ? "calories left" : "calories eaten"}`}
-            className="only-classic rounded-3xl"
-          >
-            <Gauge value={day.kcal} goal={goals.goal_kcal} className={celebrate ? "ring-pop" : ""}>
-              <div className="text-[56px] font-black leading-none tabular-nums">
-                {Math.round(showEaten ? animatedKcal : Math.abs(goals.goal_kcal - animatedKcal))}
-              </div>
-              <div
-                className={`text-sm font-semibold ${!showEaten && left < 0 ? "text-[var(--fat)]" : "text-muted"}`}
-              >
-                {showEaten ? "kcal eaten" : left >= 0 ? "kcal left" : "kcal over"}
-              </div>
-              <div className="mt-1 text-xs font-semibold text-muted">
-                Budget: {goals.goal_kcal.toLocaleString()} kcal
-              </div>
-            </Gauge>
-          </button>
-          <div className="only-classic grid w-full grid-cols-3 gap-2">
-            <div className="card p-3">
-              <MacroRing
-                label="Protein"
-                value={day.protein_g}
-                goal={goals.goal_protein_g}
-                color="var(--protein)"
-              />
-            </div>
-            <div className="card p-3">
-              <MacroRing label="Carbs" value={day.carbs_g} goal={goals.goal_carbs_g} color="var(--carbs)" />
-            </div>
-            <div className="card p-3">
-              <MacroRing label="Fat" value={day.fat_g} goal={goals.goal_fat_g} color="var(--fat)" />
-            </div>
-          </div>
-          <div className="card w-full p-3">
-            <button
-              type="button"
-              aria-expanded={showMoreNutrients}
-              onClick={() => {
-                play("toggle");
-                setShowMoreNutrients((value) => !value);
-              }}
-              className="flex min-h-8 w-full items-center gap-2 text-sm font-semibold"
-            >
-              <Icon name="bars" />
-              <span className="flex-1 text-left">More nutrients</span>
-              <Icon
-                name="chevron-down"
-                size={18}
-                className={`transition-transform ${showMoreNutrients ? "rotate-180" : ""}`}
-              />
-            </button>
-            {showMoreNutrients && (
-              <div className="grid grid-cols-3 gap-2 pt-3 text-center text-xs text-muted tabular-nums">
-                <span>
-                  Fiber
-                  <br />
-                  <b className="text-foreground">{Math.round(day.fiber_g)} g</b>
-                </span>
-                <span>
-                  Sugar
-                  <br />
-                  <b className="text-foreground">{Math.round(day.sugar_g)} g</b>
-                </span>
-                <span>
-                  Sodium
-                  <br />
-                  <b className="text-foreground">{Math.round(day.sodium_mg)} mg</b>
-                </span>
-              </div>
-            )}
-          </div>
-        </section>
-      )}
-      <button
-        className="btn-primary flex min-h-14 w-full items-center justify-center gap-2 rounded-full text-base"
-        onClick={onAddMeal}
-      >
-        <Icon name="plus" size={20} />
-        Add a meal
-      </button>
-      <section key={`meals-${dayKey(selected)}`} className="appear flex flex-col gap-3" aria-label="Meals">
-        <h2 className="text-xl font-extrabold">Meals</h2>
+      <div className="flex min-w-0 flex-col gap-4">
         {loading ? (
           <>
-            {[1, 2].map((n) => (
-              <Skeleton key={n} className="h-20 w-full rounded-3xl" />
-            ))}
-          </>
-        ) : meals.length === 0 ? (
-          <div className="card p-6 text-center">
-            <Icon name="meal" size={32} className="mx-auto text-muted" />
-            <p className="mt-2 font-bold">A fresh start for today</p>
-          </div>
-        ) : null}
-        {!loading &&
-          TYPES.filter((type) => loggedTypes.has(type)).map((type) => {
-            const group = meals.filter((m) => m.meal_type === type);
-            return (
-              <div key={type} className="space-y-2">
-                <h3 className="px-1 text-xs font-bold uppercase tracking-wider text-muted">
-                  {titleCase(type)}
-                </h3>
-                {group.length > 0 &&
-                  group.map((m) => {
-                    const t = totals(m.meal_items);
-                    return (
-                      <button
-                        key={m.id}
-                        onClick={() => {
-                          setDetail(m);
-                          setConfirmDelete(false);
-                        }}
-                        className="card flex min-h-20 w-full items-center gap-3 p-3 text-left"
-                      >
-                        <span
-                          className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-surface-2 text-2xl"
-                          style={
-                            m.photo_url
-                              ? {
-                                  backgroundImage: `url(${m.photo_url})`,
-                                  backgroundSize: "cover",
-                                  backgroundPosition: "center",
-                                }
-                              : {}
-                          }
-                          aria-label={m.photo_url ? "Meal photo" : "Manual meal"}
-                        >
-                          {m.photo_url ? null : <Icon name="meal" size={24} className="text-muted" />}
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate font-bold">
-                            {m.title || m.meal_items.map((i) => i.name).join(", ") || "Meal"}
-                          </span>
-                          <span className="block text-xs text-muted">
-                            {new Date(m.eaten_at).toLocaleTimeString([], {
-                              hour: "numeric",
-                              minute: "2-digit",
-                            })}
-                          </span>
-                          <span className="mt-1 flex gap-1.5 text-[11px] font-bold tabular-nums">
-                            <MacroPill label="P" grams={t.protein_g} color="var(--protein)" />
-                            <MacroPill label="C" grams={t.carbs_g} color="var(--carbs)" />
-                            <MacroPill label="F" grams={t.fat_g} color="var(--fat)" />
-                          </span>
-                        </span>
-                        <span className="shrink-0 text-lg font-black text-brand tabular-nums">
-                          {Math.round(t.kcal)}
-                        </span>
-                      </button>
-                    );
-                  })}
+            <section className="only-classic card space-y-4 p-5" aria-busy="true">
+              <Skeleton className="mx-auto h-24 w-48" />
+              <Skeleton className="h-12 w-full" />
+              <Skeleton className="h-3 w-2/3 mx-auto" />
+            </section>
+            {/* Same shapes as the Minimal hero: status line, big number, progress bar, bento tiles. */}
+            <section className="only-minimal w-full" aria-busy="true" aria-label="Loading your day">
+              <Skeleton className="h-3 w-24" />
+              <Skeleton className="mt-2 h-3 w-36" />
+              <Skeleton className="mt-6 h-20 w-56 rounded-2xl" />
+              <Skeleton className="mt-3 h-3 w-20" />
+              <Skeleton className="mt-4 h-1.5 w-full rounded-full" />
+              <div className="mt-5 grid grid-cols-2 gap-2.5">
+                <Skeleton className="col-span-2 h-28 rounded-3xl" />
+                <Skeleton className="row-span-2 h-[12.5rem] rounded-3xl" />
+                <Skeleton className="h-24 rounded-3xl" />
+                <Skeleton className="h-24 rounded-3xl" />
               </div>
-            );
-          })}
-      </section>
-      {!loading && (
-        <div key={`insights-${dayKey(selected)}`} className="appear">
-          <Insights days={insightDays} goals={goals} />
-        </div>
-      )}
-      {!loading && suggestedType && (
-        <section className="card flex items-center justify-between gap-3 p-4" aria-label="Meal suggestion">
-          <p className="font-bold">Time for {suggestedType}?</p>
-          <div className="flex shrink-0 gap-2">
+            </section>
+          </>
+        ) : (
+          <section
+            key={dayKey(selected)}
+            className="appear flex flex-col items-center gap-4"
+            aria-label="Daily progress"
+          >
+            <MinimalHero
+              kcal={day.kcal}
+              left={left}
+              goals={goals}
+              protein={day.protein_g}
+              carbs={day.carbs_g}
+              fat={day.fat_g}
+              streak={streak}
+              showEaten={showEaten}
+              onFlip={() => setShowEaten((v) => !v)}
+              animatedKcal={animatedKcal}
+            />
             <button
-              onClick={() => onSnap(suggestedType)}
-              className="btn-primary inline-flex min-h-11 items-center gap-1.5 px-3 text-sm"
+              onClick={() => setShowEaten((v) => !v)}
+              aria-pressed={showEaten}
+              aria-label={`Show ${showEaten ? "calories left" : "calories eaten"}`}
+              className="only-classic rounded-3xl"
             >
-              <Icon name="camera" size={18} />
-              Snap it
+              <Gauge value={day.kcal} goal={goals.goal_kcal} className={celebrate ? "ring-pop" : ""}>
+                <div className="text-[56px] font-black leading-none tabular-nums">
+                  {Math.round(showEaten ? animatedKcal : Math.abs(goals.goal_kcal - animatedKcal))}
+                </div>
+                <div
+                  className={`text-sm font-semibold ${!showEaten && left < 0 ? "text-[var(--fat)]" : "text-muted"}`}
+                >
+                  {showEaten ? "kcal eaten" : left >= 0 ? "kcal left" : "kcal over"}
+                </div>
+                <div className="mt-1 text-xs font-semibold text-muted">
+                  Budget: {goals.goal_kcal.toLocaleString()} kcal
+                </div>
+              </Gauge>
             </button>
-            <button
-              onClick={() => onType(suggestedType)}
-              className="btn-secondary inline-flex min-h-11 items-center gap-1.5 px-3 text-sm"
-            >
-              <Icon name="pencil" size={18} />
-              Type
-            </button>
-          </div>
+            <div className="only-classic grid w-full grid-cols-3 gap-2">
+              <div className="card p-3">
+                <MacroRing
+                  label="Protein"
+                  value={day.protein_g}
+                  goal={goals.goal_protein_g}
+                  color="var(--protein)"
+                />
+              </div>
+              <div className="card p-3">
+                <MacroRing label="Carbs" value={day.carbs_g} goal={goals.goal_carbs_g} color="var(--carbs)" />
+              </div>
+              <div className="card p-3">
+                <MacroRing label="Fat" value={day.fat_g} goal={goals.goal_fat_g} color="var(--fat)" />
+              </div>
+            </div>
+            <div className="card w-full p-3">
+              <button
+                type="button"
+                aria-expanded={showMoreNutrients}
+                onClick={() => {
+                  play("toggle");
+                  setShowMoreNutrients((value) => !value);
+                }}
+                className="flex min-h-8 w-full items-center gap-2 text-sm font-semibold"
+              >
+                <Icon name="bars" />
+                <span className="flex-1 text-left">More nutrients</span>
+                <Icon
+                  name="chevron-down"
+                  size={18}
+                  className={`transition-transform ${showMoreNutrients ? "rotate-180" : ""}`}
+                />
+              </button>
+              {showMoreNutrients && (
+                <div className="grid grid-cols-3 gap-2 pt-3 text-center text-xs text-muted tabular-nums">
+                  <span>
+                    Fiber
+                    <br />
+                    <b className="text-foreground">{Math.round(day.fiber_g)} g</b>
+                  </span>
+                  <span>
+                    Sugar
+                    <br />
+                    <b className="text-foreground">{Math.round(day.sugar_g)} g</b>
+                  </span>
+                  <span>
+                    Sodium
+                    <br />
+                    <b className="text-foreground">{Math.round(day.sodium_mg)} mg</b>
+                  </span>
+                </div>
+              )}
+            </div>
+          </section>
+        )}
+      </div>
+      <div className="flex min-w-0 flex-col gap-4">
+        <button
+          className="btn-primary flex min-h-14 w-full items-center justify-center gap-2 rounded-full text-base"
+          onClick={onAddMeal}
+        >
+          <Icon name="plus" size={20} />
+          Add a meal
+        </button>
+        <section key={`meals-${dayKey(selected)}`} className="appear flex flex-col gap-3" aria-label="Meals">
+          <h2 className="text-xl font-extrabold">Meals</h2>
+          {loading ? (
+            <>
+              {[1, 2].map((n) => (
+                <Skeleton key={n} className="h-20 w-full rounded-3xl" />
+              ))}
+            </>
+          ) : meals.length === 0 ? (
+            <div className="card p-6 text-center">
+              <Icon name="meal" size={32} className="mx-auto text-muted" />
+              <p className="mt-2 font-bold">A fresh start for today</p>
+            </div>
+          ) : null}
+          {!loading &&
+            TYPES.filter((type) => loggedTypes.has(type)).map((type) => {
+              const group = meals.filter((m) => m.meal_type === type);
+              return (
+                <div key={type} className="space-y-2">
+                  <h3 className="px-1 text-xs font-bold uppercase tracking-wider text-muted">
+                    {titleCase(type)}
+                  </h3>
+                  {group.length > 0 &&
+                    group.map((m) => {
+                      const t = totals(m.meal_items);
+                      return (
+                        <button
+                          key={m.id}
+                          onClick={() => {
+                            setDetail(m);
+                            setConfirmDelete(false);
+                          }}
+                          className="card flex min-h-20 w-full items-center gap-3 p-3 text-left"
+                        >
+                          <span
+                            className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-surface-2 text-2xl"
+                            style={
+                              m.photo_url
+                                ? {
+                                    backgroundImage: `url(${m.photo_url})`,
+                                    backgroundSize: "cover",
+                                    backgroundPosition: "center",
+                                  }
+                                : {}
+                            }
+                            aria-label={m.photo_url ? "Meal photo" : "Manual meal"}
+                          >
+                            {m.photo_url ? null : <Icon name="meal" size={24} className="text-muted" />}
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate font-bold">
+                              {m.title || m.meal_items.map((i) => i.name).join(", ") || "Meal"}
+                            </span>
+                            <span className="block text-xs text-muted">
+                              {new Date(m.eaten_at).toLocaleTimeString([], {
+                                hour: "numeric",
+                                minute: "2-digit",
+                              })}
+                            </span>
+                            <span className="mt-1 flex gap-1.5 text-[11px] font-bold tabular-nums">
+                              <MacroPill label="P" grams={t.protein_g} color="var(--protein)" />
+                              <MacroPill label="C" grams={t.carbs_g} color="var(--carbs)" />
+                              <MacroPill label="F" grams={t.fat_g} color="var(--fat)" />
+                            </span>
+                          </span>
+                          <span className="shrink-0 text-lg font-black text-brand tabular-nums">
+                            {Math.round(t.kcal)}
+                          </span>
+                        </button>
+                      );
+                    })}
+                </div>
+              );
+            })}
         </section>
-      )}
+        {!loading && (
+          <div key={`insights-${dayKey(selected)}`} className="appear">
+            <Insights days={insightDays} goals={goals} />
+          </div>
+        )}
+        {!loading && suggestedType && (
+          <section className="card flex items-center justify-between gap-3 p-4" aria-label="Meal suggestion">
+            <p className="font-bold">Time for {suggestedType}?</p>
+            <div className="flex shrink-0 gap-2">
+              <button
+                onClick={() => onSnap(suggestedType)}
+                className="btn-primary inline-flex min-h-11 items-center gap-1.5 px-3 text-sm"
+              >
+                <Icon name="camera" size={18} />
+                Snap it
+              </button>
+              <button
+                onClick={() => onType(suggestedType)}
+                className="btn-secondary inline-flex min-h-11 items-center gap-1.5 px-3 text-sm"
+              >
+                <Icon name="pencil" size={18} />
+                Type
+              </button>
+            </div>
+          </section>
+        )}
+      </div>
       <Sheet
         open={!!detail}
         onClose={() => setDetail(null)}

@@ -84,7 +84,9 @@ export function BottomSheet({
   header,
   footer,
   children,
+  side = false,
 }: {
+  side?: boolean; // wide screens: a fixed panel on the right instead of a draggable sheet
   height: number;
   dragging: boolean;
   handlers: ReturnType<typeof useSheet>["handlers"];
@@ -96,23 +98,32 @@ export function BottomSheet({
 }) {
   return (
     <section
-      className={`sheet-panel fixed inset-x-0 bottom-0 z-20 mx-auto flex max-w-lg flex-col rounded-t-[28px] bg-background shadow-[0_-10px_40px_rgb(0_0_0/0.35)] ${
-        dragging ? "" : "transition-[height] duration-300 ease-out motion-reduce:transition-none"
-      }`}
-      style={{ height }}
+      className={
+        side
+          ? "sheet-panel fixed bottom-4 right-4 top-4 z-20 flex w-[420px] flex-col rounded-[28px] bg-background pt-3 shadow-[0_10px_40px_rgb(0_0_0/0.35)]"
+          : `sheet-panel fixed inset-x-0 bottom-0 z-20 mx-auto flex max-w-lg flex-col rounded-t-[28px] bg-background shadow-[0_-10px_40px_rgb(0_0_0/0.35)] ${
+              dragging ? "" : "transition-[height] duration-300 ease-out motion-reduce:transition-none"
+            }`
+      }
+      style={side ? undefined : { height }}
       aria-label="Meal details"
     >
-      <div className="shrink-0 cursor-grab touch-none select-none px-4 pt-2" {...handlers}>
-        <button
-          type="button"
-          data-drag
-          onClick={onToggle}
-          aria-label={snap === "peek" ? "Expand details" : "Collapse details"}
-          aria-expanded={snap !== "peek"}
-          className="mx-auto mb-2 block h-5 w-16"
-        >
-          <span className="mx-auto block h-1.5 w-10 rounded-full bg-muted/40" />
-        </button>
+      <div
+        className={side ? "shrink-0 px-4 pt-2" : "shrink-0 cursor-grab touch-none select-none px-4 pt-2"}
+        {...(side ? {} : handlers)}
+      >
+        {!side && (
+          <button
+            type="button"
+            data-drag
+            onClick={onToggle}
+            aria-label={snap === "peek" ? "Expand details" : "Collapse details"}
+            aria-expanded={snap !== "peek"}
+            className="mx-auto mb-2 block h-5 w-16"
+          >
+            <span className="mx-auto block h-1.5 w-10 rounded-full bg-muted/40" />
+          </button>
+        )}
         {header}
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain px-4 pb-4 pt-3">
@@ -178,8 +189,8 @@ export function PhotoStage({
         className="fixed inset-0 h-full w-full scale-110 object-cover opacity-60 blur-2xl"
       />
       <div
-        className="fixed inset-x-0 transition-[height] duration-300 ease-out motion-reduce:transition-none"
-        style={{ top: offsetTop, height: area.h }}
+        className="fixed left-0 transition-[height] duration-300 ease-out motion-reduce:transition-none"
+        style={{ top: offsetTop, height: area.h, width: area.w || "100%" }}
       >
         <div className="absolute" style={box ?? { left: 0, top: 0, width: "100%", height: "100%" }}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
