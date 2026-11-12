@@ -7,6 +7,9 @@ import Icon from "@/components/ui/Icon";
 import Sheet from "@/components/ui/Sheet";
 import Skeleton from "@/components/ui/Skeleton";
 import Toast from "@/components/ui/Toast";
+import WeightCard from "@/components/WeightCard";
+import Reminders from "@/components/Reminders";
+import { exportCsv } from "@/lib/export";
 
 const FIELDS: { key: keyof Goals; label: string; min: number; max: number }[] = [
   { key: "goal_kcal", label: "Daily calories", min: 500, max: 10000 },
@@ -62,6 +65,7 @@ export default function Me() {
   const [draft, setDraft] = useState<Goals>(DEFAULT_GOALS);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [editorOpen, setEditorOpen] = useState(false);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -118,6 +122,17 @@ export default function Me() {
   };
   const version = process.env.NEXT_PUBLIC_BUILD_ID?.slice(0, 7) || "dev";
   const avatar = email.trim().charAt(0).toUpperCase() || "U";
+  const exportData = async () => {
+    setExporting(true);
+    try {
+      await exportCsv();
+      setToast("Your CSV export is ready.");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't export your data.");
+    } finally {
+      setExporting(false);
+    }
+  };
 
   return (
     <main className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-5 px-4 pb-32 pt-8">
@@ -212,6 +227,9 @@ export default function Me() {
         )}
       </section>
 
+      <WeightCard />
+      <Reminders />
+
       <SettingsGroup title="Goals">
         <SettingsRow
           icon="target"
@@ -253,6 +271,27 @@ export default function Me() {
       </SettingsGroup>
 
       <SettingsGroup title="About">
+        <button
+          type="button"
+          onClick={() => void exportData()}
+          disabled={exporting}
+          className="flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left disabled:opacity-60"
+        >
+          <span className="text-muted">
+            <Icon name="bars" size={20} />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-semibold">Export my data (CSV)</span>
+            <span className="mt-0.5 block text-sm text-muted">
+              {exporting ? "Preparing your export…" : "Download all logged food items"}
+            </span>
+          </span>
+          {exporting ? (
+            <span className="text-sm text-muted">Working…</span>
+          ) : (
+            <Icon name="chevron" size={18} />
+          )}
+        </button>
         <div className="flex items-start gap-3 px-4 py-4">
           <span className="mt-0.5 text-muted">
             <Icon name="shield" size={20} />
