@@ -9,7 +9,7 @@ import {
   uploadAvatar,
   type Goals,
 } from "@/lib/data";
-import { squareAvatar } from "@/lib/image";
+import AvatarCropper from "@/components/AvatarCropper";
 import { AI_MODELS } from "@/lib/models";
 import { usePref, setPref } from "@/lib/prefs";
 import { haptic, play } from "@/lib/feedback";
@@ -160,12 +160,18 @@ export default function Me() {
       setExporting(false);
     }
   };
-  const changeAvatar = async (file?: File) => {
-    if (!file) return;
+  // Picking a photo opens the square cropper; saving it uploads the crop.
+  const [cropFile, setCropFile] = useState<File | null>(null);
+  const changeAvatar = (file?: File) => {
+    if (file) setCropFile(file);
+    if (fileInput.current) fileInput.current.value = "";
+  };
+  const saveAvatar = async (photo: Blob) => {
+    setCropFile(null);
     setAvatarError("");
     setAvatarBusy(true);
     try {
-      await uploadAvatar(await squareAvatar(file));
+      await uploadAvatar(photo);
       setAvatarUrl(await getAvatarUrl());
     } catch (e) {
       setAvatarError(e instanceof Error ? e.message : "Couldn't upload your photo.");
@@ -207,7 +213,7 @@ export default function Me() {
           type="file"
           accept="image/*"
           className="sr-only"
-          onChange={(e) => void changeAvatar(e.target.files?.[0])}
+          onChange={(e) => changeAvatar(e.target.files?.[0])}
         />
         <button
           type="button"
@@ -574,6 +580,13 @@ export default function Me() {
           ))}
         </div>
       </Sheet>
+      {cropFile && (
+        <AvatarCropper
+          file={cropFile}
+          onCancel={() => setCropFile(null)}
+          onSave={(p) => void saveAvatar(p)}
+        />
+      )}
     </main>
   );
 }

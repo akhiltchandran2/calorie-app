@@ -66,7 +66,7 @@ function noise(dur: number, gain: number) {
   src.start();
 }
 
-export type Sound = "tick" | "tap" | "pop" | "success" | "shutter" | "toggle";
+export type Sound = "tick" | "tap" | "pop" | "success" | "shutter" | "toggle" | "whoosh" | "refreshed";
 const SOUNDS: Record<Sound, () => void> = {
   tick: () => tone(2400, 0, 0.018, "square", 0.04),
   tap: () => tone(900, 0, 0.05, "sine", 0.08, 600),
@@ -76,6 +76,16 @@ const SOUNDS: Record<Sound, () => void> = {
     tone(784, 0, 0.14, "sine", 0.12); // G5
     tone(1047, 0.09, 0.22, "sine", 0.12); // C6
     tone(1568, 0.18, 0.3, "sine", 0.07); // G6
+  },
+  // Pull-to-refresh release: a soft rising sweep.
+  whoosh: () => {
+    noise(0.16, 0.12);
+    tone(260, 0, 0.22, "sine", 0.08, 720);
+  },
+  // Refresh finished: two quick bright notes.
+  refreshed: () => {
+    tone(1320, 0, 0.08, "sine", 0.09);
+    tone(1760, 0.07, 0.14, "sine", 0.08);
   },
   shutter: () => {
     noise(0.06, 0.25);
@@ -87,6 +97,16 @@ export function play(sound: Sound) {
   if (!getPref("sounds")) return;
   try {
     SOUNDS[sound]();
+  } catch {
+    // audio unavailable
+  }
+}
+
+// Pull-to-refresh stretch: clicks that rise in pitch as the pull grows (0-1).
+export function pullTick(progress: number) {
+  if (!getPref("sounds")) return;
+  try {
+    tone(500 + progress * 1100, 0, 0.03, "triangle", 0.05);
   } catch {
     // audio unavailable
   }

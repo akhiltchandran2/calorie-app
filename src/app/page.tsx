@@ -11,6 +11,7 @@ import Today from "@/components/screens/Today";
 import Me from "@/components/screens/Me";
 import TabBar from "@/components/ui/TabBar";
 import Snackbar from "@/components/ui/Snackbar";
+import PullToRefresh from "@/components/PullToRefresh";
 import { snack, snackError } from "@/lib/snackbar";
 import Sheet from "@/components/ui/Sheet";
 import Icon from "@/components/ui/Icon";
@@ -43,7 +44,8 @@ export default function Page() {
     [captureMenuOpen, setCaptureMenuOpen] = useState(false),
     [overlay, setOverlay] = useState<Overlay>(null),
     [queued, setQueued] = useState<QueuedPhoto[]>([]),
-    [refresh, setRefresh] = useState(0);
+    [refresh, setRefresh] = useState(0),
+    [pulls, setPulls] = useState(0);
   const fileRef = useRef<HTMLInputElement>(null),
     galleryRef = useRef<HTMLInputElement>(null),
     mealTypeRef = useRef<MealType | undefined>(undefined);
@@ -183,19 +185,27 @@ export default function Page() {
         aria-hidden="true"
         tabIndex={-1}
       />
-      {tab === "today" ? (
-        <Today
-          key={refresh}
-          onSnap={snap}
-          onType={(mealType) => setReview({ photo: null, mealType })}
-          onAddMeal={() => setCaptureMenuOpen(true)}
-          onOpenMe={() => setTab("me")}
-          onEditMeal={(meal) => setReview({ photo: null, editMeal: meal })}
-          celebrate={refresh > 0}
-        />
-      ) : (
-        <Me />
-      )}
+      <PullToRefresh
+        onRefresh={async () => {
+          // Remount the screen so it reloads everything (and replays its count-up).
+          setPulls((n) => n + 1);
+          setQueued(await getQueued());
+        }}
+      >
+        {tab === "today" ? (
+          <Today
+            key={`${refresh}-${pulls}`}
+            onSnap={snap}
+            onType={(mealType) => setReview({ photo: null, mealType })}
+            onAddMeal={() => setCaptureMenuOpen(true)}
+            onOpenMe={() => setTab("me")}
+            onEditMeal={(meal) => setReview({ photo: null, editMeal: meal })}
+            celebrate={refresh > 0}
+          />
+        ) : (
+          <Me key={pulls} />
+        )}
+      </PullToRefresh>
       {queued.length > 0 && !cameraOpen && (
         <button
           onClick={() => {

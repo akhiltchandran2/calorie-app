@@ -561,6 +561,15 @@ body {
   }
 }
 
+/* Pull-to-refresh spinner (PullToRefresh.tsx). */
+.ptr-spin {
+  animation: spin 0.8s linear infinite;
+}
+/* The app handles its own pull-down; stop the browser's bounce competing. */
+html {
+  overscroll-behavior-y: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
