@@ -1,7 +1,7 @@
 "use client";
 
+import { apiHeaders } from "@/lib/api";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { supabase } from "@/lib/supabase";
 import { saveMeal, saveMealWithPhoto, type Meal } from "@/lib/data";
 import { blobToBase64 } from "@/lib/image";
 import type { MealType } from "@/components/ui/types";
@@ -116,13 +116,9 @@ export default function Review({
     setError("");
     setAnalysisFailed(false);
     try {
-      const { data } = await supabase.auth.getSession();
       const res = await fetch("/api/analyze", {
         method: "POST",
-        headers: {
-          "content-type": "application/json",
-          authorization: `Bearer ${data.session?.access_token ?? ""}`,
-        },
+        headers: await apiHeaders(),
         body: JSON.stringify({ image: await blobToBase64(photo), note: withNote }),
       });
       const json = await res.json();

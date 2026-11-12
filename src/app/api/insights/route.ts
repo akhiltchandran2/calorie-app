@@ -23,7 +23,7 @@ export async function POST(req: Request) {
   }
   const parsed = Input.safeParse(body);
   if (!parsed.success) return Response.json({ error: "Invalid weekly summary" }, { status: 400 });
-  const result = await geminiJson([{ text: JSON.stringify(parsed.data) }], SYSTEM, Output);
+  const result = await geminiJson([{ text: JSON.stringify(parsed.data) }], SYSTEM, Output, undefined, req);
   if ("response" in result) return result.response;
   return Response.json(result.data);
 }

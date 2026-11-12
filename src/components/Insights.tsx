@@ -1,7 +1,8 @@
 "use client";
+
+import { apiHeaders } from "@/lib/api";
 import { useState } from "react";
 import type { DayTotals, Goals } from "@/lib/data";
-import { supabase } from "@/lib/supabase";
 
 export default function Insights({ days, goals }: { days: DayTotals[]; goals: Goals }) {
   const recent = days.slice(-7),
@@ -23,12 +24,9 @@ export default function Insights({ days, goals }: { days: DayTotals[]; goals: Go
     setBusy(true);
     setError("");
     try {
-      const { data } = await supabase.auth.getSession();
-      const token = data.session?.access_token;
-      if (!token) throw new Error("Sign in to get an AI tip.");
       const response = await fetch("/api/insights", {
         method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        headers: await apiHeaders(),
         body: JSON.stringify({
           loggedDays: logged.length,
           averages: {

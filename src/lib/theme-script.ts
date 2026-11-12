@@ -16,6 +16,7 @@ function get(k,f){try{return localStorage.getItem(k)||f}catch(e){return f}}
 function apply(){var p=get("${THEME_KEY}","system");d.dataset.theme=p==="dark"||(p!=="light"&&m.matches)?"dark":"light"}
 d.dataset.style=get("${STYLE_KEY}","minimal")==="classic"?"classic":"minimal";
 d.dataset.accent=get("${ACCENT_KEY}","green");
+try{d.dataset.motion=JSON.parse(localStorage.getItem("prefs")||"{}").motion===false?"off":"on"}catch(e){d.dataset.motion="on"}
 apply();
 m.addEventListener("change",apply);
 })()`;

@@ -44,7 +44,7 @@ export async function POST(req: Request) {
         { text: text ? `Additional meal details: ${text}` : "Analyze the spoken meal description." },
       ]
     : [{ text: `Meal description: ${text}` }];
-  const result = await geminiJson(parts, SYSTEM, AnalysisSchema);
+  const result = await geminiJson(parts, SYSTEM, AnalysisSchema, undefined, req);
   if ("response" in result) return result.response;
   const analysis = result.data;
   analysis.items = analysis.items.map((it) => ({

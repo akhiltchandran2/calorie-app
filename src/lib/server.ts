@@ -3,6 +3,7 @@
 import { GoogleGenAI, type Part } from "@google/genai";
 import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
+import { MODEL_HEADER, isModelId } from "@/lib/models";
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -61,7 +62,11 @@ export async function geminiJson<T>(
   system: string,
   schema: z.ZodType<T>,
   timeoutMs = 25_000,
+  req?: Request, // reads the model picked in Settings from its header
 ): Promise<{ data: T } | { response: Response }> {
+  // A chosen model goes first; the default list still backs it up when busy.
+  const picked = req?.headers.get(MODEL_HEADER);
+  const models = isModelId(picked) && picked !== "auto" ? [picked, ...MODELS] : MODELS;
   const jsonSchema: Record<string, unknown> = { ...z.toJSONSchema(schema) };
   delete jsonSchema.$schema;
 
@@ -69,7 +74,7 @@ export async function geminiJson<T>(
   let lastStatus: number | undefined;
   let lastError: unknown;
   let quotaRetryAfter: number | undefined;
-  for (const model of MODELS) {
+  for (const model of models) {
     try {
       // generateContent measured ~5s per photo; the Interactions API took ~40s.
       const result = await gemini.models.generateContent({

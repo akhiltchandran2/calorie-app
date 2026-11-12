@@ -402,3 +402,34 @@ export async function searchFoodHistory(query: string): Promise<FoodSuggestion[]
   }
   return foods;
 }
+
+// Profile photo: one file per user at "<uid>/avatar.jpg" in the private
+// photo bucket. The bucket allows insert and delete (not update), so a new
+// photo replaces the old one by deleting it first.
+const AVATAR = "avatar.jpg";
+async function uid() {
+  const { data } = await supabase.auth.getUser();
+  if (!data.user) throw new Error("Sign in to change your photo.");
+  return data.user.id;
+}
+export async function getAvatarUrl(): Promise<string | null> {
+  const id = await uid();
+  const { data: files } = await supabase.storage.from("meal-photos").list(id, { search: AVATAR });
+  const file = files?.find((f) => f.name === AVATAR);
+  if (!file) return null;
+  const { data } = await supabase.storage.from("meal-photos").createSignedUrl(`${id}/${AVATAR}`, 3600);
+  // The update time busts the browser cache after a new upload.
+  return data?.signedUrl ? `${data.signedUrl}&v=${encodeURIComponent(file.updated_at ?? "")}` : null;
+}
+export async function uploadAvatar(photo: Blob) {
+  const path = `${await uid()}/${AVATAR}`;
+  await supabase.storage.from("meal-photos").remove([path]);
+  const { error } = await supabase.storage
+    .from("meal-photos")
+    .upload(path, photo, { contentType: "image/jpeg" });
+  if (error) throw error;
+}
+export async function removeAvatar() {
+  const { error } = await supabase.storage.from("meal-photos").remove([`${await uid()}/${AVATAR}`]);
+  if (error) throw error;
+}

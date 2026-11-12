@@ -1,0 +1,128 @@
+"use client";
+
+import { getPref } from "@/lib/prefs";
+
+// Small synthesized sounds (Web Audio, no files) and haptic taps. Both follow
+// the Sounds and Haptics settings and fail silently where unsupported.
+
+let ctx: AudioContext | null = null;
+function audio(): AudioContext | null {
+  if (typeof window === "undefined") return null;
+  try {
+    ctx ??= new AudioContext();
+    if (ctx.state === "suspended") void ctx.resume();
+    return ctx;
+  } catch {
+    return null;
+  }
+}
+// iOS only lets audio start inside a user gesture: unlock on the first touch.
+if (typeof window !== "undefined") {
+  const unlock = () => {
+    audio();
+    window.removeEventListener("pointerdown", unlock);
+  };
+  window.addEventListener("pointerdown", unlock, { passive: true });
+}
+
+function tone(
+  freq: number,
+  start: number,
+  dur: number,
+  type: OscillatorType,
+  gain: number,
+  endFreq?: number,
+) {
+  const a = audio();
+  if (!a) return;
+  const t = a.currentTime + start;
+  const osc = a.createOscillator();
+  const g = a.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, t);
+  if (endFreq) osc.frequency.exponentialRampToValueAtTime(endFreq, t + dur);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(gain, t + 0.005);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  osc.connect(g).connect(a.destination);
+  osc.start(t);
+  osc.stop(t + dur + 0.02);
+}
+
+function noise(dur: number, gain: number) {
+  const a = audio();
+  if (!a) return;
+  const buffer = a.createBuffer(1, Math.floor(a.sampleRate * dur), a.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length) ** 2;
+  const src = a.createBufferSource();
+  const g = a.createGain();
+  const filter = a.createBiquadFilter();
+  filter.type = "highpass";
+  filter.frequency.value = 1500;
+  g.gain.value = gain;
+  src.buffer = buffer;
+  src.connect(filter).connect(g).connect(a.destination);
+  src.start();
+}
+
+export type Sound = "tick" | "tap" | "pop" | "success" | "shutter" | "toggle";
+const SOUNDS: Record<Sound, () => void> = {
+  tick: () => tone(2400, 0, 0.018, "square", 0.04),
+  tap: () => tone(900, 0, 0.05, "sine", 0.08, 600),
+  pop: () => tone(420, 0, 0.12, "sine", 0.14, 900),
+  toggle: () => tone(1200, 0, 0.06, "triangle", 0.08, 1600),
+  success: () => {
+    tone(784, 0, 0.14, "sine", 0.12); // G5
+    tone(1047, 0.09, 0.22, "sine", 0.12); // C6
+    tone(1568, 0.18, 0.3, "sine", 0.07); // G6
+  },
+  shutter: () => {
+    noise(0.06, 0.25);
+    setTimeout(() => noise(0.05, 0.18), 70);
+  },
+};
+
+export function play(sound: Sound) {
+  if (!getPref("sounds")) return;
+  try {
+    SOUNDS[sound]();
+  } catch {
+    // audio unavailable
+  }
+}
+
+// iOS Safari has no navigator.vibrate, but toggling an <input switch>
+// (iOS 18+) plays the system haptic. Only works during a user gesture.
+let switchLabel: HTMLLabelElement | null = null;
+function iosHaptic() {
+  if (!switchLabel) {
+    switchLabel = document.createElement("label");
+    switchLabel.ariaHidden = "true";
+    switchLabel.style.cssText =
+      "position:fixed;left:-9999px;width:1px;height:1px;opacity:0;pointer-events:none";
+    const input = document.createElement("input");
+    input.type = "checkbox";
+    input.setAttribute("switch", "");
+    input.tabIndex = -1;
+    switchLabel.appendChild(input);
+    document.body.appendChild(switchLabel);
+  }
+  switchLabel.click();
+}
+
+export function haptic(pattern: number | number[] = 10) {
+  if (!getPref("haptics") || typeof navigator === "undefined") return;
+  try {
+    if ("vibrate" in navigator) navigator.vibrate(pattern);
+    else iosHaptic();
+  } catch {
+    // unsupported
+  }
+}
+
+// Sound plus haptic for the common case.
+export function feedback(sound: Sound, pattern?: number | number[]) {
+  play(sound);
+  haptic(pattern);
+}

@@ -24,7 +24,7 @@ export async function POST(req: Request) {
   }
   if (name.length < 2) return Response.json({ error: "Type a food name first" }, { status: 400 });
 
-  const result = await geminiJson([{ text: `Food: ${name}` }], SYSTEM, EstimateSchema, 15_000);
+  const result = await geminiJson([{ text: `Food: ${name}` }], SYSTEM, EstimateSchema, 15_000, req);
   if ("response" in result) return result.response;
 
   const p = result.data;

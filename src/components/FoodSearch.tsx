@@ -1,15 +1,12 @@
 "use client";
 
+import { apiHeaders } from "@/lib/api";
 import { useEffect, useId, useRef, useState } from "react";
-import { supabase } from "@/lib/supabase";
 import { searchFoodHistory } from "@/lib/data";
 import type { FoodSuggestion } from "@/lib/foods";
 import Icon from "@/components/ui/Icon";
 
-async function authHeader(): Promise<Record<string, string>> {
-  const { data } = await supabase.auth.getSession();
-  return { authorization: `Bearer ${data.session?.access_token ?? ""}` };
-}
+const authHeader = () => apiHeaders(false);
 
 // Food name field with suggestions: your past foods, then USDA matches, then
 // an "Estimate with AI" row for anything else. Picking one fills the nutrients.

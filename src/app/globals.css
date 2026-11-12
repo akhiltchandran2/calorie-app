@@ -497,6 +497,45 @@ body {
   }
 }
 
+/* Appear animations: direct children of .appear fade up one after another.
+   Off when Settings > Animations is off (html[data-motion="off"]). */
+:root:not([data-motion="off"]) .appear > * {
+  animation: fade-up 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+:root:not([data-motion="off"]) .appear > :nth-child(2) {
+  animation-delay: 45ms;
+}
+:root:not([data-motion="off"]) .appear > :nth-child(3) {
+  animation-delay: 90ms;
+}
+:root:not([data-motion="off"]) .appear > :nth-child(4) {
+  animation-delay: 135ms;
+}
+:root:not([data-motion="off"]) .appear > :nth-child(5) {
+  animation-delay: 180ms;
+}
+:root:not([data-motion="off"]) .appear > :nth-child(6) {
+  animation-delay: 225ms;
+}
+:root:not([data-motion="off"]) .appear > :nth-child(7) {
+  animation-delay: 270ms;
+}
+:root:not([data-motion="off"]) .appear > :nth-child(8) {
+  animation-delay: 315ms;
+}
+:root:not([data-motion="off"]) .appear > :nth-child(9) {
+  animation-delay: 360ms;
+}
+:root:not([data-motion="off"]) .appear > :nth-child(10) {
+  animation-delay: 405ms;
+}
+:root:not([data-motion="off"]) .appear > :nth-child(11) {
+  animation-delay: 450ms;
+}
+:root:not([data-motion="off"]) .appear > :nth-child(12) {
+  animation-delay: 495ms;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

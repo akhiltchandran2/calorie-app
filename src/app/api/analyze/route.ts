@@ -38,6 +38,8 @@ export async function POST(req: Request) {
     ],
     SYSTEM,
     AnalysisSchema,
+    undefined,
+    req,
   );
   if ("response" in result) return result.response;
   const analysis = result.data;

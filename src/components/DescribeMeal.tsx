@@ -1,9 +1,9 @@
 "use client";
 
+import { apiHeaders } from "@/lib/api";
 import { useEffect, useRef, useState } from "react";
 import Sheet from "@/components/ui/Sheet";
 import Icon from "@/components/ui/Icon";
-import { supabase } from "@/lib/supabase";
 import { toDraft, type DraftItem } from "@/lib/nutrition";
 
 export default function DescribeMeal({
@@ -36,16 +36,12 @@ export default function DescribeMeal({
     setLoading(true);
     setError("");
     try {
-      const { data } = await supabase.auth.getSession();
       const body = audio
         ? { text: text.trim(), audio: { data: await blobBase64(audio), mimeType: audio.type } }
         : { text: text.trim() };
       const response = await fetch("/api/describe", {
         method: "POST",
-        headers: {
-          "content-type": "application/json",
-          authorization: `Bearer ${data.session?.access_token ?? ""}`,
-        },
+        headers: await apiHeaders(),
         body: JSON.stringify(body),
       });
       const json = await response.json();
