@@ -22,6 +22,7 @@ import WeightCard from "@/components/WeightCard";
 import Reminders from "@/components/Reminders";
 import { exportCsv } from "@/lib/export";
 import { snack, useSnackError } from "@/lib/snackbar";
+import Avatar from "@/components/ui/Avatar";
 
 const FIELDS: { key: keyof Goals; label: string; min: number; max: number }[] = [
   { key: "goal_kcal", label: "Daily calories", min: 500, max: 10000 },
@@ -87,7 +88,7 @@ export default function Me() {
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const [error, setError] = useState("");
   useSnackError(error);
-  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+  const [avatarUrl, setAvatarUrl] = useState<string | null | undefined>(undefined); // undefined: loading
   const [avatarBusy, setAvatarBusy] = useState(false);
   const [avatarError, setAvatarError] = useState("");
   useSnackError(avatarError);
@@ -116,7 +117,10 @@ export default function Me() {
   useEffect(() => {
     void getAvatarUrl()
       .then(setAvatarUrl)
-      .catch(() => setAvatarError("Couldn't load your photo."));
+      .catch(() => {
+        setAvatarUrl(null);
+        setAvatarError("Couldn't load your photo.");
+      });
   }, []);
 
   const macroCalories = goals.goal_protein_g * 4 + goals.goal_carbs_g * 4 + goals.goal_fat_g * 9;
@@ -226,7 +230,7 @@ export default function Me() {
             aria-label="Change photo"
             className="relative flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-full bg-brand/15 text-xl font-black text-brand"
           >
-            {avatarUrl ? <img src={avatarUrl} alt="" className="size-full object-cover" /> : avatar}
+            <Avatar url={avatarUrl} initial={avatar} />
             {avatarBusy && (
               <span
                 aria-label="Uploading photo"

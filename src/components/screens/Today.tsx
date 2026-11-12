@@ -25,11 +25,11 @@ import { supabase } from "@/lib/supabase";
 import Icon from "@/components/ui/Icon";
 import History from "@/components/History";
 import Insights from "@/components/Insights";
-import Image from "next/image";
 import { motionEnabled } from "@/lib/prefs";
 import { feedback, haptic, play } from "@/lib/feedback";
 import { snack, useSnackError } from "@/lib/snackbar";
 import CountUp from "@/components/ui/CountUp";
+import Avatar from "@/components/ui/Avatar";
 
 const TYPES: MealType[] = ["breakfast", "lunch", "dinner", "snack"];
 const titleCase = (value: string) => value[0].toUpperCase() + value.slice(1);
@@ -210,7 +210,7 @@ export default function Today({
   const [historyOpen, setHistoryOpen] = useState(false);
   const [insightDays, setInsightDays] = useState<DayTotals[]>([]);
   const [email, setEmail] = useState("");
-  const [avatar, setAvatar] = useState<string | null>(null);
+  const [avatar, setAvatar] = useState<string | null | undefined>(undefined); // undefined: loading
   const [animatedKcal, setAnimatedKcal] = useState(0);
   const stripRef = useRef<HTMLElement>(null);
   const settleRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -412,18 +412,7 @@ export default function Today({
           onClick={onOpenMe}
           className="h-11 w-11 overflow-hidden rounded-full bg-[#FDE8DC] text-lg font-bold text-[#F26B1D]"
         >
-          {avatar ? (
-            <Image
-              src={avatar}
-              alt=""
-              width={44}
-              height={44}
-              unoptimized
-              className="h-full w-full object-cover"
-            />
-          ) : (
-            email.slice(0, 1).toUpperCase() || "•"
-          )}
+          <Avatar url={avatar} initial={email.slice(0, 1).toUpperCase() || "•"} />
         </button>
         <button aria-label="Browse history" className="icon-btn" onClick={() => setHistoryOpen(true)}>
           <Icon name="calendar" />

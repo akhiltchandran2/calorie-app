@@ -570,6 +570,11 @@ html {
   overscroll-behavior-y: none;
 }
 
+/* Profile photo loader ring (ui/Avatar.tsx). */
+.avatar-spin {
+  animation: spin 0.9s linear infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
