@@ -104,13 +104,33 @@
   --accent: #e0457b;
   --accent-fg: #1a070e;
 }
-/* Minimal: flat cards and lighter type. Screens use font-black/font-extrabold
-   for emphasis; Minimal maps those to a medium weight. */
+/* Minimal: flat cards. */
 [data-style="minimal"] .card {
   box-shadow: none;
 }
-[data-style="minimal"] :is(.font-black, .font-extrabold) {
+/* Minimal type scale, matching the hero: 300 for display numbers
+   (font-light), 400 for body, 500 for every kind of emphasis. Screens use
+   semibold to black and the components below set 650-800; Minimal maps all
+   of them to 500 so no element is heavier than the hero's labels. */
+[data-style="minimal"]
+  :is(
+    .font-semibold,
+    .font-bold,
+    .font-extrabold,
+    .font-black,
+    b,
+    strong,
+    .btn-primary,
+    .btn-secondary,
+    .btn-outline,
+    .btn-dashed,
+    .chip,
+    .badge,
+    .section-label
+  ) {
   font-weight: 500;
+}
+[data-style="minimal"] :is(.font-black, .font-extrabold) {
   letter-spacing: -0.02em;
 }
 /* Blocks that exist in only one style. */
