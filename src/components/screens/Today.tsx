@@ -210,6 +210,10 @@ export default function Today({
   const stripRef = useRef<HTMLElement>(null);
   const settleRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastCrossedRef = useRef("");
+  // True while code (not the finger) scrolls the strip, so those scroll
+  // events neither tick nor change the selected day.
+  const autoScrollRef = useRef(false);
+  const firstScrollRef = useRef(true);
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => setEmail(data.user?.email ?? ""));
     getAvatarUrl()
@@ -329,13 +333,18 @@ export default function Today({
     return key;
   }, []);
   const scrollToDate = useCallback((date: Date) => {
-    const key = dayKey(date);
-    const button = stripRef.current?.querySelector<HTMLElement>(`[data-date="${key}"]`);
-    button?.scrollIntoView({
-      behavior: motionEnabled() ? "smooth" : "auto",
-      block: "nearest",
-      inline: "center",
-    });
+    const strip = stripRef.current;
+    const button = strip?.querySelector<HTMLElement>(`[data-date="${dayKey(date)}"]`);
+    if (!strip || !button) return;
+    const left = button.offsetLeft - (strip.clientWidth - button.offsetWidth) / 2;
+    if (Math.abs(strip.scrollLeft - left) < 2) return;
+    // Jump on first show; glide afterwards.
+    const smooth = motionEnabled() && !firstScrollRef.current;
+    firstScrollRef.current = false;
+    autoScrollRef.current = true;
+    lastCrossedRef.current = dayKey(date);
+    strip.scrollTo({ left, behavior: smooth ? "smooth" : "instant" });
+    window.setTimeout(() => (autoScrollRef.current = false), smooth ? 700 : 80);
   }, []);
   useEffect(() => {
     scrollToDate(selected);
@@ -428,13 +437,15 @@ export default function Today({
       <nav
         ref={stripRef}
         aria-label="Choose a day"
-        className="card flex snap-x snap-mandatory gap-1 overflow-x-auto scroll-smooth p-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="card flex snap-x snap-mandatory gap-1 overflow-x-auto p-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         onScroll={() => {
+          if (autoScrollRef.current) return;
           const key = centerDay();
           if (settleRef.current) clearTimeout(settleRef.current);
           settleRef.current = setTimeout(() => {
+            if (autoScrollRef.current) return;
             const settledKey = centerDay() ?? key;
-            if (settledKey) {
+            if (settledKey && settledKey !== dayKey(selected)) {
               const [year, month, date] = settledKey.split("-").map(Number);
               setSelected(new Date(year, month - 1, date));
             }
