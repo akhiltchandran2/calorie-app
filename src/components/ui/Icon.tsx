@@ -32,6 +32,9 @@ import {
   CaretUp,
   Carrot,
   type Icon as PhosphorIcon,
+  Microphone,
+  Barcode,
+  Star,
 } from "@phosphor-icons/react";
 
 // App icon names mapped to Phosphor icons (phosphoricons.com). Screens use
@@ -63,6 +66,9 @@ const icons = {
   "arrow-up": ArrowUp,
   mail: EnvelopeSimple,
   meal: ForkKnife,
+  mic: Microphone,
+  barcode: Barcode,
+  star: Star,
   // food types for item rows and photo tags
   "food-grain": BowlSteam,
   "food-protein": Egg,

@@ -13,9 +13,25 @@ import Toast from "@/components/ui/Toast";
 import Sheet from "@/components/ui/Sheet";
 import Icon from "@/components/ui/Icon";
 import Camera from "@/components/capture/Camera";
+import DescribeMeal from "@/components/DescribeMeal";
+import BarcodeScanner from "@/components/BarcodeScanner";
+import SavedMeals from "@/components/SavedMeals";
 import type { MealType } from "@/components/ui/types";
+import type { Meal } from "@/lib/data";
+import { applyFood } from "@/lib/foods";
+import { toDraft, type DraftItem } from "@/lib/nutrition";
+import { getQueued, queuePhoto, removeQueued, type QueuedPhoto } from "@/lib/offline";
 
-type ReviewState = { photo: Blob | null; mealType?: MealType };
+type ReviewState = {
+  photo: Blob | null;
+  mealType?: MealType;
+  editMeal?: Meal;
+  prefill?: { title: string; items: DraftItem[] };
+  queuedId?: string; // offline photo to drop from the queue once logged
+};
+type Overlay = "describe" | "barcode" | "saved" | null;
+
+const MENU_BUTTON = "flex min-h-[60px] items-center gap-4 rounded-2xl bg-surface-2 px-4 text-left font-bold";
 
 export default function Page() {
   const [session, setSession] = useState<Session | null | undefined>(undefined),
@@ -24,6 +40,8 @@ export default function Page() {
     [cameraOpen, setCameraOpen] = useState(false),
     [captureMenuOpen, setCaptureMenuOpen] = useState(false),
     [toast, setToast] = useState<string | null>(null),
+    [overlay, setOverlay] = useState<Overlay>(null),
+    [queued, setQueued] = useState<QueuedPhoto[]>([]),
     [refresh, setRefresh] = useState(0);
   const fileRef = useRef<HTMLInputElement>(null),
     galleryRef = useRef<HTMLInputElement>(null),
@@ -40,22 +58,45 @@ export default function Page() {
     if (!splash) return;
     splash.dataset.done = ""; // hidden via CSS; React owns the node, so it stays in the DOM
   }, [session]);
+  // Photos taken offline wait in IndexedDB; check again whenever we come online.
+  useEffect(() => {
+    if (!session) return;
+    const load = () => void getQueued().then(setQueued);
+    load();
+    window.addEventListener("online", load);
+    return () => window.removeEventListener("online", load);
+  }, [session, refresh]);
   // Reload into a new deploy automatically, but never while a meal is being
   // reviewed: that would throw away an unsaved photo and edits.
   const updateAvailable = useUpdateAvailable();
   useEffect(() => {
     if (updateAvailable && !review) window.location.reload();
   }, [updateAvailable, review]);
+  // Offline: keep the photo for later instead of failing the analysis.
+  async function reviewPhoto(photo: Blob) {
+    if (!navigator.onLine) {
+      await queuePhoto(photo, mealTypeRef.current);
+      setQueued(await getQueued());
+      setToast("You're offline. Photo saved; analyse it when you're back online.");
+      return;
+    }
+    setReview({ photo, mealType: mealTypeRef.current });
+  }
   async function onPhoto(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
     try {
-      setReview({ photo: await compressImage(file), mealType: mealTypeRef.current });
+      await reviewPhoto(await compressImage(file));
     } catch {
       setToast("Could not read that photo. Try another.");
     }
   }
+  const logged = (kcal?: number) => {
+    setRefresh((v) => v + 1);
+    setToast(`Logged! ${Math.round(kcal ?? 0)} kcal`);
+    navigator.vibrate?.(15);
+  };
   const snap = (mealType?: MealType) => {
     mealTypeRef.current = mealType;
     setCameraOpen(true);
@@ -63,10 +104,9 @@ export default function Page() {
   const onCameraPhoto = async (photo: Blob) => {
     setCameraOpen(false);
     try {
-      setReview({
-        photo: await compressImage(new File([photo], "meal-photo.jpg", { type: photo.type || "image/jpeg" })),
-        mealType: mealTypeRef.current,
-      });
+      await reviewPhoto(
+        await compressImage(new File([photo], "meal-photo.jpg", { type: photo.type || "image/jpeg" })),
+      );
     } catch {
       setToast("Could not read that photo. Try another.");
     }
@@ -79,13 +119,17 @@ export default function Page() {
       <Review
         photo={review.photo}
         mealType={review.mealType}
+        editMeal={review.editMeal}
+        prefill={review.prefill}
         onClose={(saved, kcal) => {
+          const { queuedId, editMeal } = review;
           setReview(null);
-          if (saved) {
+          if (!saved) return;
+          if (queuedId) void removeQueued(queuedId);
+          if (editMeal) {
             setRefresh((v) => v + 1);
-            setToast(`Logged! ${Math.round(kcal ?? 0)} kcal`);
-            navigator.vibrate?.(15);
-          }
+            setToast("Meal updated");
+          } else logged(kcal);
         }}
       />
     );
@@ -117,16 +161,33 @@ export default function Page() {
           onType={(mealType) => setReview({ photo: null, mealType })}
           onAddMeal={() => setCaptureMenuOpen(true)}
           onOpenMe={() => setTab("me")}
+          onEditMeal={(meal) => setReview({ photo: null, editMeal: meal })}
           celebrate={refresh > 0}
         />
       ) : (
         <Me />
       )}
+      {queued.length > 0 && !cameraOpen && (
+        <button
+          onClick={() => {
+            const next = queued[0];
+            mealTypeRef.current = next.mealType as MealType | undefined;
+            setReview({ photo: next.blob, mealType: mealTypeRef.current, queuedId: next.id });
+          }}
+          className="fixed inset-x-4 bottom-28 z-30 mx-auto flex max-w-md items-center gap-3 rounded-2xl bg-ink px-4 py-3 text-left text-[var(--ink-fg)] shadow-lg"
+        >
+          <Icon name="image" />
+          <span className="flex-1 text-sm">
+            {queued.length === 1 ? "1 photo" : `${queued.length} photos`} waiting to be analysed
+          </span>
+          <span className="text-sm font-semibold">Review</span>
+        </button>
+      )}
       {!cameraOpen && <TabBar tab={tab} onTab={setTab} onCamera={() => setCaptureMenuOpen(true)} />}
       <Sheet open={captureMenuOpen} onClose={() => setCaptureMenuOpen(false)} title="Add a meal">
         <div className="grid gap-2">
           <button
-            className="flex min-h-[60px] items-center gap-4 rounded-2xl bg-surface-2 px-4 text-left font-bold"
+            className={MENU_BUTTON}
             onClick={() => {
               setCaptureMenuOpen(false);
               snap();
@@ -136,7 +197,7 @@ export default function Page() {
             Take photo
           </button>
           <button
-            className="flex min-h-[60px] items-center gap-4 rounded-2xl bg-surface-2 px-4 text-left font-bold"
+            className={MENU_BUTTON}
             onClick={() => {
               setCaptureMenuOpen(false);
               mealTypeRef.current = undefined; // don't reuse a meal type from an earlier snap
@@ -147,7 +208,7 @@ export default function Page() {
             Choose from gallery
           </button>
           <button
-            className="flex min-h-[60px] items-center gap-4 rounded-2xl bg-surface-2 px-4 text-left font-bold"
+            className={MENU_BUTTON}
             onClick={() => {
               setCaptureMenuOpen(false);
               setReview({ photo: null });
@@ -156,8 +217,79 @@ export default function Page() {
             <Icon name="pencil" />
             Type it
           </button>
+          <button
+            className={MENU_BUTTON}
+            onClick={() => {
+              setCaptureMenuOpen(false);
+              setOverlay("describe");
+            }}
+          >
+            <Icon name="mic" />
+            Describe or say it
+          </button>
+          <button
+            className={MENU_BUTTON}
+            onClick={() => {
+              setCaptureMenuOpen(false);
+              setOverlay("barcode");
+            }}
+          >
+            <Icon name="barcode" />
+            Scan a barcode
+          </button>
+          <button
+            className={MENU_BUTTON}
+            onClick={() => {
+              setCaptureMenuOpen(false);
+              setOverlay("saved");
+            }}
+          >
+            <Icon name="star" />
+            Saved meals
+          </button>
         </div>
       </Sheet>
+      <DescribeMeal
+        open={overlay === "describe"}
+        onClose={() => setOverlay(null)}
+        onResult={(prefill) => {
+          setOverlay(null);
+          setReview({ photo: null, prefill });
+        }}
+      />
+      <SavedMeals
+        open={overlay === "saved"}
+        onClose={() => setOverlay(null)}
+        onLogged={(kcal) => {
+          setOverlay(null);
+          logged(kcal);
+        }}
+      />
+      {overlay === "barcode" && (
+        <BarcodeScanner
+          onClose={() => setOverlay(null)}
+          onFound={(food) => {
+            setOverlay(null);
+            const blank = toDraft(
+              {
+                box: null,
+                name: "",
+                grams: 100,
+                kcal: 0,
+                protein_g: 0,
+                carbs_g: 0,
+                fat_g: 0,
+                fiber_g: 0,
+                sugar_g: 0,
+                sodium_mg: 0,
+                confidence: 1,
+              },
+              "barcode",
+            );
+            setReview({ photo: null, prefill: { title: food.name, items: [applyFood(blank, food)] } });
+          }}
+        />
+      )}
       {cameraOpen && (
         <Camera
           onClose={() => setCameraOpen(false)}
