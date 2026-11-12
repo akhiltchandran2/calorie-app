@@ -86,7 +86,7 @@ function MinimalHero({
         </p>
         {streak > 0 && (
           <p className="text-right text-sm text-muted">
-            <span aria-hidden>↑</span>
+            <Icon name="arrow-up" size={14} className="ml-auto" />
             <br />
             {streak} day streak
           </p>
@@ -105,6 +105,28 @@ function MinimalHero({
           {showEaten ? "kcal eaten" : left >= 0 ? "kcal left" : "kcal over"}
         </span>
       </button>
+      <div className="mt-3">
+        <div
+          className="h-1.5 overflow-hidden rounded-full bg-surface-2"
+          role="progressbar"
+          aria-label="Calories eaten"
+          aria-valuemin={0}
+          aria-valuemax={goals.goal_kcal}
+          aria-valuenow={Math.round(kcal)}
+        >
+          <div
+            className="h-full rounded-full transition-[width] duration-700 motion-reduce:transition-none"
+            style={{
+              width: `${Math.min(100, (kcal / Math.max(1, goals.goal_kcal)) * 100)}%`,
+              background: left < 0 ? "var(--fat)" : "var(--brand)",
+            }}
+          />
+        </div>
+        <div className="mt-1.5 flex justify-between text-xs text-muted tabular-nums">
+          <span>{Math.round(kcal).toLocaleString()} eaten</span>
+          <span>{Math.round((kcal / Math.max(1, goals.goal_kcal)) * 100)}% of budget</span>
+        </div>
+      </div>
       <div className="mt-5 grid grid-cols-2 gap-2.5">
         <div className="col-span-2 flex items-start justify-between rounded-3xl bg-tile-1 p-4 text-tile-1-fg">
           <div>
@@ -276,10 +298,11 @@ export default function Today({
           {prettyDate(selected)}
           {streak > 0 && (
             <span
-              className="ml-2 rounded-full bg-surface px-2 py-1 text-xs font-bold"
+              className="ml-2 inline-flex items-center gap-1 rounded-full bg-surface px-2 py-1 text-xs font-bold"
               aria-label={`${streak} day streak`}
             >
-              🔥 {streak}
+              <Icon name="flame" size={14} filled className="text-brand" />
+              {streak}
             </span>
           )}
         </p>
@@ -303,10 +326,13 @@ export default function Today({
                 day: "numeric",
               })}
               aria-pressed={isSelected}
-              className={`flex min-h-[60px] flex-col items-center justify-center gap-1 rounded-xl text-xs ${isSelected ? "bg-[#1C1C1E] text-white" : "text-muted hover:bg-surface-2"}`}
+              className={`flex min-h-[68px] flex-col items-center justify-center gap-0.5 rounded-xl text-xs ${isSelected ? "bg-ink text-[var(--ink-fg)]" : "text-muted hover:bg-surface-2"}`}
             >
               <span className="font-semibold">
                 {date.toLocaleDateString(undefined, { weekday: "narrow" })}
+              </span>
+              <span className={`text-base tabular-nums ${isSelected ? "" : "text-foreground"}`}>
+                {date.getDate()}
               </span>
               <span
                 className={`h-2 w-2 rounded-full ${pct > 0 ? "bg-current" : "border border-current/40"}`}
@@ -379,7 +405,11 @@ export default function Today({
             >
               <Icon name="bars" />
               <span className="flex-1 text-left">More nutrients</span>
-              <span className={`transition-transform ${showMoreNutrients ? "rotate-180" : ""}`}>⌄</span>
+              <Icon
+                name="chevron-down"
+                size={18}
+                className={`transition-transform ${showMoreNutrients ? "rotate-180" : ""}`}
+              />
             </button>
             {showMoreNutrients && (
               <div className="grid grid-cols-3 gap-2 pt-3 text-center text-xs text-muted tabular-nums">
@@ -403,8 +433,12 @@ export default function Today({
           </div>
         </section>
       )}
-      <button className="btn-primary min-h-14 w-full rounded-full text-base" onClick={onAddMeal}>
-        + Add a meal
+      <button
+        className="btn-primary flex min-h-14 w-full items-center justify-center gap-2 rounded-full text-base"
+        onClick={onAddMeal}
+      >
+        <Icon name="plus" size={20} />
+        Add a meal
       </button>
       {error && (
         <p role="alert" className="text-center text-sm text-danger">
@@ -421,9 +455,7 @@ export default function Today({
           </>
         ) : meals.length === 0 ? (
           <div className="card p-6 text-center">
-            <p className="text-3xl" aria-hidden>
-              🍽️
-            </p>
+            <Icon name="meal" size={32} className="mx-auto text-muted" />
             <p className="mt-2 font-bold">A fresh start for today</p>
           </div>
         ) : null}
@@ -460,7 +492,7 @@ export default function Today({
                           }
                           aria-label={m.photo_url ? "Meal photo" : "Manual meal"}
                         >
-                          {m.photo_url ? null : "🍲"}
+                          {m.photo_url ? null : <Icon name="meal" size={24} className="text-muted" />}
                         </span>
                         <span className="min-w-0 flex-1">
                           <span className="block truncate font-bold">
@@ -492,11 +524,19 @@ export default function Today({
         <section className="card flex items-center justify-between gap-3 p-4" aria-label="Meal suggestion">
           <p className="font-bold">Time for {suggestedType}?</p>
           <div className="flex shrink-0 gap-2">
-            <button onClick={() => onSnap(suggestedType)} className="btn-primary min-h-11 px-3 text-sm">
-              📸 Snap it
+            <button
+              onClick={() => onSnap(suggestedType)}
+              className="btn-primary inline-flex min-h-11 items-center gap-1.5 px-3 text-sm"
+            >
+              <Icon name="camera" size={18} />
+              Snap it
             </button>
-            <button onClick={() => onType(suggestedType)} className="btn-secondary min-h-11 px-3 text-sm">
-              ✍️ Type
+            <button
+              onClick={() => onType(suggestedType)}
+              className="btn-secondary inline-flex min-h-11 items-center gap-1.5 px-3 text-sm"
+            >
+              <Icon name="pencil" size={18} />
+              Type
             </button>
           </div>
         </section>
@@ -545,8 +585,13 @@ export default function Today({
                 </div>
               );
             })()}
-            <button className="btn-secondary w-full" disabled={relogging} onClick={() => void relog()}>
-              {relogging ? "Logging…" : "↻ Log again today"}
+            <button
+              className="btn-secondary flex w-full items-center justify-center gap-2"
+              disabled={relogging}
+              onClick={() => void relog()}
+            >
+              <Icon name="refresh" size={18} />
+              {relogging ? "Logging…" : "Log again today"}
             </button>
             {confirmDelete ? (
               <div className="space-y-2">

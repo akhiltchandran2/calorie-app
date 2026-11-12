@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { blobToBase64 } from "@/lib/image";
 import type { MealType } from "@/components/ui/types";
+import Icon, { type IconName } from "@/components/ui/Icon";
 import {
   type Analysis,
   type DraftItem,
@@ -209,7 +210,7 @@ export default function Review({
     <main className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-4 px-4 pb-32 pt-4">
       <header className="flex items-center justify-between">
         <button onClick={() => onClose(false)} className="btn-ghost" aria-label="Cancel">
-          ✕
+          <Icon name="close" />
         </button>
         <input
           aria-label="Meal title"
@@ -369,7 +370,10 @@ export default function Review({
           ))}
 
           <button onClick={addManual} className="btn-dashed">
-            + Add item by hand
+            <span className="inline-flex items-center gap-1.5">
+              <Icon name="plus" size={18} />
+              Add item by hand
+            </span>
           </button>
 
           {photo && (
@@ -447,14 +451,15 @@ function Stat({
   );
 }
 
-function foodEmoji(name: string) {
+function foodIcon(name: string): IconName {
   const n = name.toLowerCase();
-  if (/rice|biryani|pasta|noodle/.test(n)) return "🍚";
-  if (/chicken|meat|fish|egg/.test(n)) return "🍗";
-  if (/salad|vegetable|broccoli/.test(n)) return "🥗";
-  if (/bread|toast|sandwich/.test(n)) return "🍞";
-  if (/fruit|apple|banana/.test(n)) return "🍎";
-  return "🍽️";
+  if (/rice|biryani|pasta|noodle|oat|quinoa/.test(n)) return "food-grain";
+  if (/chicken|meat|fish|egg|paneer|tofu|beef|pork/.test(n)) return "food-protein";
+  if (/salad|vegetable|broccoli|carrot|spinach/.test(n)) return "food-veg";
+  if (/bread|toast|sandwich|roti|naan|tortilla|wrap/.test(n)) return "food-bread";
+  if (/fruit|apple|banana|orange|berr|mango/.test(n)) return "food-fruit";
+  if (/cookie|cake|chocolate|chip|biscuit/.test(n)) return "food-snack";
+  return "meal";
 }
 
 function ItemCard({
@@ -487,21 +492,19 @@ function ItemCard({
     >
       {!open && (
         <button onClick={onExpand} className="flex w-full items-center gap-2 text-left" aria-expanded={false}>
-          <span aria-hidden>{foodEmoji(item.name)}</span>
+          <Icon name={foodIcon(item.name)} size={20} className="shrink-0 text-muted" />
           <span className="min-w-0 flex-1 truncate font-semibold">{item.name || "Food name"}</span>
           <span className="text-sm tabular-nums text-muted">{Math.round(item.grams)} g</span>
           <span className="text-sm font-bold tabular-nums text-brand">{Math.round(item.kcal)} kcal</span>
           <span className={`badge ${item.source === "manual" ? "badge-exact" : low ? "badge-low" : ""}`}>
             {item.source === "manual" ? "exact" : low ? "rough" : `${Math.round(item.confidence * 100)}%`}
           </span>
-          <span aria-hidden className="text-muted">
-            ⌄
-          </span>
+          <Icon name="chevron-down" size={18} className="text-muted" />
         </button>
       )}
       {open && (
         <div className="flex items-center gap-2">
-          {foodEmoji(item.name)}
+          <Icon name={foodIcon(item.name)} size={20} className="shrink-0 text-muted" />
           <div className="flex items-start gap-2">
             <input
               aria-label="Food name"
@@ -522,11 +525,11 @@ function ItemCard({
               className="btn-ghost -mr-2 -mt-1"
               aria-label={`Remove ${item.name || "item"}`}
             >
-              🗑
+              <Icon name="trash" size={20} />
             </button>
           </div>
           <button onClick={onExpand} aria-label="Collapse item" className="ml-auto text-muted">
-            ⌃
+            <Icon name="chevron-up" size={18} />
           </button>
         </div>
       )}

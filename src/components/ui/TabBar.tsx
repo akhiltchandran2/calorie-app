@@ -30,7 +30,7 @@ export default function TabBar({
         <button
           onClick={onCamera}
           aria-label="Snap a meal"
-          className="-mt-9 flex h-16 w-16 items-center justify-center rounded-full bg-ink text-white shadow-lg"
+          className="-mt-9 flex h-16 w-16 items-center justify-center rounded-full bg-ink text-[var(--ink-fg)] shadow-lg"
         >
           <Icon name="camera" size={27} />
         </button>

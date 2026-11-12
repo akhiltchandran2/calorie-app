@@ -67,8 +67,8 @@ export default function Page() {
   if (session === undefined)
     return (
       <main className="flex flex-1 items-center justify-center text-4xl" aria-busy="true">
-        <span className="fade-up" aria-label="Loading">
-          🍽️
+        <span className="fade-up text-muted" aria-label="Loading">
+          <Icon name="meal" size={40} />
         </span>
       </main>
     );

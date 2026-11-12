@@ -62,9 +62,7 @@ export default function Login() {
       {state === "sent" ? (
         <section className="card w-full max-w-sm p-6 text-center">
           <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-surface-2 text-brand">
-            <span className="text-2xl" aria-hidden>
-              ✉
-            </span>
+            <Icon name="mail" size={24} />
           </div>
           <h2 className="text-lg font-extrabold">Check your email</h2>
           <p className="mt-2 text-sm text-muted">
