@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { NUTRIENT_KEYS, rescale, type DraftItem, type NutrientKey } from "@/lib/nutrition";
+import { NUTRIENT_KEYS, defaultPieceGrams, rescale, type DraftItem, type NutrientKey } from "@/lib/nutrition";
 
 // Nutrition for 100 g of a food, in the same units as meal_items.
 export const Per100Schema = z.object({
@@ -20,6 +20,7 @@ export type FoodSuggestion = {
   detail?: string; // e.g. "USDA" or "Logged before"
   per100: Per100;
   typicalGrams?: number; // last portion logged, for history items
+  pieceGrams?: number | null; // grams per piece when the food is countable
 };
 
 // Fill an item's name and nutrients from a suggestion, keeping its grams
@@ -29,6 +30,12 @@ export function applyFood(item: DraftItem, food: FoodSuggestion): DraftItem {
     NutrientKey,
     number
   >;
-  const grams = food.typicalGrams && item.kcal === 0 ? food.typicalGrams : item.grams;
-  return rescale({ ...item, name: food.name, perGram }, grams);
+  const pieceGrams = food.pieceGrams || defaultPieceGrams(food.name);
+  // A fresh placeholder takes the food's own portion: last logged, or one piece.
+  const fresh = item.kcal === 0;
+  const grams = fresh ? (food.typicalGrams ?? pieceGrams ?? item.grams) : item.grams;
+  return rescale(
+    { ...item, name: food.name, perGram, pieceGrams, baseGrams: grams > 0 ? grams : 100 },
+    grams,
+  );
 }

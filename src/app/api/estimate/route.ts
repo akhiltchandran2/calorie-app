@@ -1,9 +1,15 @@
+import { z } from "zod";
 import { Per100Schema, type FoodSuggestion } from "@/lib/foods";
 import { geminiJson, requireUser } from "@/lib/server";
 
 // AI nutrition estimate for a typed food name, per 100 g. Used for dishes a
 // database won't match, e.g. "chia seeds with oats" or "masala dosa".
-const SYSTEM = `You are a nutrition analyst. Given a food or dish name, return typical nutrition per 100 g as eaten (cooked where that is usual), using standard food-composition values (USDA-style). For mixed dishes assume a typical home recipe. Return only the numbers.`;
+const SYSTEM = `You are a nutrition analyst. Given a food or dish name, return typical nutrition per 100 g as eaten (cooked where that is usual), using standard food-composition values (USDA-style). For mixed dishes assume a typical home recipe.
+piece_grams: if this food is usually counted in pieces (for example porotta, chapati, dosa, idli, egg, banana), the weight in grams of one typical piece; otherwise 0. Return only the numbers.`;
+
+const EstimateSchema = Per100Schema.extend({
+  piece_grams: z.number().describe("Grams per typical piece, or 0 if not counted in pieces"),
+});
 
 export async function POST(req: Request) {
   const denied = await requireUser(req);
@@ -18,7 +24,7 @@ export async function POST(req: Request) {
   }
   if (name.length < 2) return Response.json({ error: "Type a food name first" }, { status: 400 });
 
-  const result = await geminiJson([{ text: `Food: ${name}` }], SYSTEM, Per100Schema, 15_000);
+  const result = await geminiJson([{ text: `Food: ${name}` }], SYSTEM, EstimateSchema, 15_000);
   if ("response" in result) return result.response;
 
   const p = result.data;
@@ -27,6 +33,7 @@ export async function POST(req: Request) {
     name,
     source: "ai",
     detail: "AI estimate · per 100 g",
+    pieceGrams: p.piece_grams >= 5 && p.piece_grams <= 1000 ? Math.round(p.piece_grams) : null,
     per100: {
       kcal: clamp(p.kcal, 900),
       protein_g: clamp(p.protein_g, 100),

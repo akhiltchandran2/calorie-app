@@ -12,6 +12,8 @@ import {
   type DraftItem,
   type NutrientKey,
   rescale,
+  MAX_GRAMS,
+  defaultPieceGrams,
   round1,
   setNutrient,
   toDraft,
@@ -484,7 +486,9 @@ function ItemCard({
   const open = expanded;
   const [numbersOpen, setNumbersOpen] = useState(false);
   const low = item.source === "photo" && item.confidence < 0.5;
-  const sliderMax = Math.max(50, Math.ceil((item.grams * 2.5) / 10) * 10);
+  // Range from the fixed reference portion, not the live grams: a max that
+  // follows the value lets a drag push it up without limit.
+  const sliderMax = Math.max(50, Math.ceil((item.baseGrams * 3) / 10) * 10);
   const id = item.key;
 
   return (
@@ -496,7 +500,9 @@ function ItemCard({
         <button onClick={onExpand} className="flex w-full items-center gap-2 text-left" aria-expanded={false}>
           <Icon name={foodIcon(item.name)} size={20} className="shrink-0 text-muted" />
           <span className="min-w-0 flex-1 truncate font-semibold">{item.name || "Food name"}</span>
-          <span className="text-sm tabular-nums text-muted">{Math.round(item.grams)} g</span>
+          <span className="text-sm tabular-nums text-muted">
+            {item.pieceGrams ? formatPieces(item.grams / item.pieceGrams) : `${Math.round(item.grams)} g`}
+          </span>
           <span className="text-sm font-bold tabular-nums text-brand">{Math.round(item.kcal)} kcal</span>
           <span className={`badge ${item.source === "manual" ? "badge-exact" : low ? "badge-low" : ""}`}>
             {item.source === "manual" ? "exact" : low ? "rough" : `${Math.round(item.confidence * 100)}%`}
@@ -537,42 +543,63 @@ function ItemCard({
 
       {open && (
         <>
-          <div className="flex items-center gap-3">
-            <input
-              type="range"
-              aria-label="Portion in grams"
-              aria-valuetext={`${Math.round(item.grams)} g, ${Math.round(item.kcal)} kcal`}
-              min={0}
-              max={sliderMax}
-              step={5}
-              value={item.grams}
-              onChange={(e) => onChange((i) => rescale(i, Number(e.target.value)))}
-              className="flex-1 accent-[var(--brand)]"
-            />
-            <div className="flex items-center gap-1">
-              <input
-                type="number"
-                inputMode="decimal"
-                aria-label="Exact grams"
-                min={0}
-                value={item.grams}
-                onChange={(e) => onChange((i) => rescale(i, Math.max(0, Number(e.target.value) || 0)))}
-                className="field w-20 text-right tabular-nums"
-              />
-              <span className="text-sm text-muted">g</span>
-            </div>
-          </div>
-          <div className="flex gap-2" aria-label="Quick portion amount">
-            {[0.5, 1, 2].map((factor) => (
-              <button
-                key={factor}
-                onClick={() => onChange((i) => rescale(i, round1(i.grams * factor)))}
-                className="chip py-1"
-              >
-                {factor === 0.5 ? "½x" : `${factor}x`}
-              </button>
-            ))}
-          </div>
+          {item.pieceGrams ? (
+            <PieceStepper item={item} onChange={onChange} />
+          ) : (
+            <>
+              <div className="flex items-center gap-3">
+                <input
+                  type="range"
+                  aria-label="Portion in grams"
+                  aria-valuetext={`${Math.round(item.grams)} g, ${Math.round(item.kcal)} kcal`}
+                  min={0}
+                  max={sliderMax}
+                  step={5}
+                  value={Math.min(item.grams, sliderMax)}
+                  onChange={(e) => onChange((i) => rescale(i, Number(e.target.value)))}
+                  className="flex-1 accent-[var(--brand)]"
+                />
+                <div className="flex items-center gap-1">
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    aria-label="Exact grams"
+                    min={0}
+                    max={MAX_GRAMS}
+                    value={item.grams}
+                    onChange={(e) => onChange((i) => rescale(i, Number(e.target.value) || 0))}
+                    className="field w-20 text-right tabular-nums"
+                  />
+                  <span className="text-sm text-muted">g</span>
+                </div>
+              </div>
+              <div className="flex gap-2" aria-label="Quick portion amount">
+                {[0.5, 1, 2].map((factor) => (
+                  <button
+                    key={factor}
+                    aria-pressed={item.grams === round1(item.baseGrams * factor)}
+                    onClick={() => onChange((i) => rescale(i, i.baseGrams * factor))}
+                    className={`chip py-1 ${item.grams === round1(item.baseGrams * factor) ? "chip-on" : ""}`}
+                  >
+                    {factor === 0.5 ? "½x" : `${factor}x`}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+          <button
+            type="button"
+            onClick={() =>
+              onChange((i) =>
+                i.pieceGrams
+                  ? { ...i, pieceGrams: null }
+                  : { ...i, pieceGrams: defaultPieceGrams(i.name) ?? Math.max(1, Math.round(i.grams)) },
+              )
+            }
+            className="self-start text-sm text-brand underline-offset-2 hover:underline"
+          >
+            {item.pieceGrams ? "Use grams instead" : "Count in pieces"}
+          </button>
 
           <div className="flex items-center justify-between text-sm">
             <span className="tabular-nums">
@@ -620,5 +647,70 @@ function ItemCard({
         </>
       )}
     </article>
+  );
+}
+
+const formatPieces = (count: number) => {
+  const n = Math.round(count * 2) / 2;
+  return `${n} ${n === 1 ? "piece" : "pieces"}`;
+};
+
+// Portion as a piece count for countable foods (porotta, chapati, eggs...).
+// Grams stay the saved value: grams = pieces x grams per piece.
+function PieceStepper({
+  item,
+  onChange,
+}: {
+  item: DraftItem;
+  onChange: (fn: (i: DraftItem) => DraftItem) => void;
+}) {
+  const per = item.pieceGrams ?? 1;
+  const count = Math.round((item.grams / per) * 2) / 2;
+  const setCount = (n: number) => onChange((i) => rescale(i, Math.max(0.5, n) * (i.pieceGrams ?? 1)));
+  const button =
+    "flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface-2 disabled:opacity-40";
+  return (
+    <div className="flex items-center gap-3">
+      <button
+        type="button"
+        aria-label="One piece less"
+        disabled={count <= 0.5}
+        onClick={() => setCount(count >= 1.5 ? count - 1 : 0.5)}
+        className={button}
+      >
+        <Icon name="minus" size={18} />
+      </button>
+      <span className="min-w-20 text-center" aria-live="polite">
+        <span className="block text-2xl font-light tabular-nums">{count}</span>
+        <span className="block text-xs text-muted">{count === 1 ? "piece" : "pieces"}</span>
+      </span>
+      <button
+        type="button"
+        aria-label="One piece more"
+        onClick={() => setCount(count < 1 ? 1 : count + 1)}
+        className={button}
+      >
+        <Icon name="plus" size={18} />
+      </button>
+      <button type="button" onClick={() => setCount(count + 0.5)} className="chip py-1 text-sm">
+        +½
+      </button>
+      <label className="ml-auto flex items-center gap-1 text-sm text-muted">
+        <input
+          type="number"
+          inputMode="numeric"
+          aria-label="Grams per piece"
+          min={1}
+          max={1000}
+          value={per}
+          onChange={(e) => {
+            const g = Math.min(1000, Math.max(1, Math.round(Number(e.target.value) || 1)));
+            onChange((i) => rescale({ ...i, pieceGrams: g }, count * g));
+          }}
+          className="field w-16 px-2 text-right tabular-nums"
+        />
+        g each
+      </label>
+    </div>
   );
 }

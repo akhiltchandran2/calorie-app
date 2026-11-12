@@ -48,7 +48,45 @@ export type DraftItem = Omit<DetectedItem, "box"> & { box: [number, number, numb
   // Nutrients per gram at the time of detection/entry, so a grams change
   // rescales every nutrient proportionally.
   perGram: Record<NutrientKey, number>;
+  // Fixed reference portion (as detected, picked, or added). The slider range
+  // and the ½x/1x/2x buttons use it, never the live grams, so they can't feed
+  // back into themselves.
+  baseGrams: number;
+  // Grams per piece for countable foods (bread, eggs...). When set, the
+  // portion is edited as a piece count; grams = pieces x pieceGrams.
+  pieceGrams: number | null;
 };
+
+export const MAX_GRAMS = 5000;
+
+// Typical weight of one piece of common countable foods, in grams.
+const PIECE_GRAMS: [RegExp, number][] = [
+  [/\b(?:p(a|o)rott?a|parotta|lachha)s?\b/i, 90],
+  [/\b(?:chapp?at(h)?i|roti|phulka)s?\b/i, 40],
+  [/\b(?:naan)s?\b/i, 90],
+  [/\b(?:paratha)s?\b/i, 80],
+  [/\b(?:puri|poori)s?\b/i, 25],
+  [/\b(?:dosa)s?\b/i, 80],
+  [/\b(?:idli|idly)s?\b/i, 40],
+  [/\b(?:appam)s?\b/i, 50],
+  [/\b(?:vada|vadai)s?\b/i, 50],
+  [/\b(?:samosa)s?\b/i, 60],
+  [/\b(?:tortilla)s?\b/i, 45],
+  [/\b(?:bread slice|slice of bread|toast)s?\b/i, 30],
+  [/\b(?:bagel)s?\b/i, 100],
+  [/\b(?:egg)s?\b/i, 50],
+  [/\b(?:banana)s?\b/i, 120],
+  [/\b(?:apple)s?\b/i, 180],
+  [/\b(?:orange)s?\b/i, 140],
+  [/\b(?:cookie|biscuit)s?\b/i, 15],
+];
+
+export function defaultPieceGrams(name: string): number | null {
+  for (const [pattern, grams] of PIECE_GRAMS) if (pattern.test(name)) return grams;
+  return null;
+}
+
+const finite = (v: number, fallback: number) => (Number.isFinite(v) ? v : fallback);
 
 export function toDraft(
   item: DetectedItem | (Omit<DetectedItem, "box"> & { box?: null }),
@@ -60,10 +98,19 @@ export function toDraft(
     number
   >;
   const box = item.box?.length === 4 ? (item.box as [number, number, number, number]) : null;
-  return { ...item, box, key: crypto.randomUUID(), source, perGram };
+  return {
+    ...item,
+    box,
+    key: crypto.randomUUID(),
+    source,
+    perGram,
+    baseGrams: item.grams > 0 ? item.grams : 100,
+    pieceGrams: defaultPieceGrams(item.name),
+  };
 }
 
 export function rescale(item: DraftItem, grams: number): DraftItem {
+  grams = Math.min(MAX_GRAMS, Math.max(0, round1(finite(grams, item.grams))));
   const next = { ...item, grams };
   for (const k of NUTRIENT_KEYS) next[k] = round1(item.perGram[k] * grams);
   return next;
@@ -72,6 +119,7 @@ export function rescale(item: DraftItem, grams: number): DraftItem {
 // Manual override of one nutrient keeps grams fixed and updates the ratio.
 export function setNutrient(item: DraftItem, k: NutrientKey, value: number): DraftItem {
   const g = item.grams > 0 ? item.grams : 1;
+  value = Math.max(0, finite(value, 0));
   return { ...item, [k]: value, perGram: { ...item.perGram, [k]: value / g } };
 }
 
