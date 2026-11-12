@@ -1,6 +1,18 @@
 "use client";
-import { useEffect, useState } from "react";
-import { DEFAULT_GOALS, getGoals, updateGoals, type Goals } from "@/lib/data";
+import { useEffect, useRef, useState } from "react";
+import {
+  DEFAULT_GOALS,
+  getGoals,
+  getAvatarUrl,
+  removeAvatar,
+  updateGoals,
+  uploadAvatar,
+  type Goals,
+} from "@/lib/data";
+import { squareAvatar } from "@/lib/image";
+import { AI_MODELS } from "@/lib/models";
+import { usePref, setPref } from "@/lib/prefs";
+import { haptic, play } from "@/lib/feedback";
 import { supabase } from "@/lib/supabase";
 import { ACCENTS, useAccent, useStyle, useTheme, type StylePref, type ThemePref } from "@/lib/theme";
 import Icon from "@/components/ui/Icon";
@@ -57,6 +69,10 @@ const THEME_OPTIONS: { value: ThemePref; label: string }[] = [
 ];
 
 export default function Me() {
+  const sounds = usePref("sounds");
+  const haptics = usePref("haptics");
+  const motion = usePref("motion");
+  const aiModel = usePref("aiModel");
   const [theme, setTheme] = useTheme();
   const [style, setStyle] = useStyle();
   const [accent, setAccent] = useAccent();
@@ -70,6 +86,11 @@ export default function Me() {
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+  const [avatarBusy, setAvatarBusy] = useState(false);
+  const [avatarError, setAvatarError] = useState("");
+  const [modelOpen, setModelOpen] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
   useEffect(() => {
     let active = true;
     void Promise.all([supabase.auth.getUser(), getGoals()])
@@ -89,6 +110,11 @@ export default function Me() {
     return () => {
       active = false;
     };
+  }, []);
+  useEffect(() => {
+    void getAvatarUrl()
+      .then(setAvatarUrl)
+      .catch(() => setAvatarError("Couldn't load your photo."));
   }, []);
 
   const macroCalories = goals.goal_protein_g * 4 + goals.goal_carbs_g * 4 + goals.goal_fat_g * 9;
@@ -133,9 +159,40 @@ export default function Me() {
       setExporting(false);
     }
   };
+  const changeAvatar = async (file?: File) => {
+    if (!file) return;
+    setAvatarError("");
+    setAvatarBusy(true);
+    try {
+      await uploadAvatar(await squareAvatar(file));
+      setAvatarUrl(await getAvatarUrl());
+    } catch (e) {
+      setAvatarError(e instanceof Error ? e.message : "Couldn't upload your photo.");
+    } finally {
+      setAvatarBusy(false);
+      if (fileInput.current) fileInput.current.value = "";
+    }
+  };
+  const deleteAvatar = async () => {
+    setAvatarError("");
+    setAvatarBusy(true);
+    try {
+      await removeAvatar();
+      setAvatarUrl(await getAvatarUrl());
+    } catch (e) {
+      setAvatarError(e instanceof Error ? e.message : "Couldn't remove your photo.");
+    } finally {
+      setAvatarBusy(false);
+    }
+  };
+  const togglePref = (key: "sounds" | "haptics" | "motion", value: boolean) => {
+    setPref(key, value);
+    if (key === "sounds" && value) play("toggle");
+    if (key === "haptics" && value) haptic(15);
+  };
 
   return (
-    <main className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-5 px-4 pb-32 pt-8">
+    <main className="appear mx-auto flex w-full max-w-lg flex-1 flex-col gap-5 px-4 pb-32 pt-8">
       <header className="flex items-center justify-between">
         <h1 className="text-[34px] font-black leading-tight tracking-tight">Me</h1>
         <button type="button" onClick={openEditor} aria-label="Edit goals" className="icon-btn">
@@ -143,15 +200,57 @@ export default function Me() {
         </button>
       </header>
 
-      <section aria-label="Profile" className="card flex min-h-[92px] items-center gap-4 p-4">
-        <span className="flex size-14 shrink-0 items-center justify-center rounded-full bg-brand/15 text-xl font-black text-brand">
-          {avatar}
-        </span>
+      <section aria-label="Profile" className="card flex min-h-[92px] flex-wrap items-center gap-4 p-4">
+        <input
+          ref={fileInput}
+          type="file"
+          accept="image/*"
+          className="sr-only"
+          onChange={(e) => void changeAvatar(e.target.files?.[0])}
+        />
+        <button
+          type="button"
+          onClick={() => fileInput.current?.click()}
+          disabled={avatarBusy}
+          aria-label="Change photo"
+          className="relative flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-full bg-brand/15 text-xl font-black text-brand"
+        >
+          {avatarUrl ? <img src={avatarUrl} alt="" className="size-full object-cover" /> : avatar}
+          {avatarBusy && (
+            <span
+              aria-label="Uploading photo"
+              className="absolute inset-0 flex items-center justify-center bg-black/40 text-white"
+            >
+              <span className="size-6 animate-spin rounded-full border-2 border-current border-r-transparent" />
+            </span>
+          )}
+        </button>
         <div className="min-w-0">
           <p className="truncate font-bold">{email || "Your account"}</p>
-          <p className="mt-0.5 text-sm text-muted">Signed in</p>
+          <button
+            type="button"
+            onClick={() => fileInput.current?.click()}
+            disabled={avatarBusy}
+            className="mt-0.5 min-h-11 text-left text-sm text-muted"
+          >
+            Change photo
+          </button>
         </div>
-        <Icon name="chevron" size={20} className="ml-auto shrink-0 text-muted" />
+        {avatarUrl && (
+          <button
+            type="button"
+            onClick={() => void deleteAvatar()}
+            disabled={avatarBusy}
+            className="ml-auto min-h-11 px-1 text-sm text-muted"
+          >
+            Remove photo
+          </button>
+        )}
+        {avatarError && (
+          <p role="alert" className="basis-full text-sm text-danger">
+            {avatarError}
+          </p>
+        )}
       </section>
 
       <section aria-label="Daily goal summary" className="card space-y-4 p-5">
@@ -268,6 +367,39 @@ export default function Me() {
           <Segmented label="Mode" value={theme} options={THEME_OPTIONS} onChange={setTheme} />
           <p className="px-1 text-xs text-muted">System follows your phone&apos;s light or dark setting.</p>
         </div>
+      </SettingsGroup>
+
+      <SettingsGroup title="Settings">
+        <SettingSwitch title="Sounds" value={sounds} onChange={(value) => togglePref("sounds", value)} />
+        <SettingSwitch
+          title="Haptics"
+          value={haptics}
+          detail="iPhone: needs iOS 18 or later"
+          onChange={(value) => togglePref("haptics", value)}
+        />
+        <SettingSwitch
+          title="Animations"
+          value={motion}
+          detail="Counts and appear effects"
+          onChange={(value) => togglePref("motion", value)}
+        />
+        <button
+          type="button"
+          onClick={() => setModelOpen(true)}
+          className="flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left"
+        >
+          <span className="min-w-0 flex-1">
+            <span className="block font-semibold">AI model</span>
+            <span className="mt-0.5 block text-sm text-muted">
+              {AI_MODELS.find((m) => m.id === aiModel)?.label}
+            </span>
+          </span>
+          <Icon name="chevron" size={18} />
+        </button>
+        <p className="px-4 pb-4 text-sm text-muted">
+          Used for photo analysis, describing meals, estimates and tips. Falls back to Auto if the chosen
+          model is busy.
+        </p>
       </SettingsGroup>
 
       <SettingsGroup title="About">
@@ -433,6 +565,29 @@ export default function Me() {
           </button>
         </form>
       </Sheet>
+      <Sheet open={modelOpen} onClose={() => setModelOpen(false)} title="AI model">
+        <div role="radiogroup" aria-label="AI model" className="divide-y divide-black/5 dark:divide-white/5">
+          {AI_MODELS.map((model) => (
+            <button
+              key={model.id}
+              type="button"
+              role="radio"
+              aria-checked={aiModel === model.id}
+              onClick={() => {
+                setPref("aiModel", model.id);
+                setModelOpen(false);
+              }}
+              className="flex min-h-14 w-full items-center gap-3 py-3 text-left"
+            >
+              <span className="min-w-0 flex-1">
+                <span className="block font-semibold">{model.label}</span>
+                <span className="mt-0.5 block text-sm text-muted">{model.note}</span>
+              </span>
+              {aiModel === model.id && <Icon name="check" size={20} className="text-brand" />}
+            </button>
+          ))}
+        </div>
+      </Sheet>
       <Toast message={toast} onDismiss={() => setToast(null)} />
     </main>
   );
@@ -444,6 +599,38 @@ function SettingsGroup({ title, children }: { title: string; children: React.Rea
       <h2 className="section-label mb-2 px-1">{title}</h2>
       <div className="card divide-y divide-black/5 overflow-hidden dark:divide-white/5">{children}</div>
     </section>
+  );
+}
+
+function SettingSwitch({
+  title,
+  detail,
+  value,
+  onChange,
+}: {
+  title: string;
+  detail?: string;
+  value: boolean;
+  onChange: (value: boolean) => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={value}
+      onClick={() => onChange(!value)}
+      className="flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left"
+    >
+      <span className="min-w-0 flex-1">
+        <span className="block font-semibold">{title}</span>
+        {detail && <span className="mt-0.5 block text-sm text-muted">{detail}</span>}
+      </span>
+      <span
+        className={`min-w-12 rounded-full px-2 py-1 text-center text-xs font-bold ${value ? "bg-brand/15 text-brand" : "bg-surface-2 text-muted"}`}
+      >
+        {value ? "On" : "Off"}
+      </span>
+    </button>
   );
 }
 
