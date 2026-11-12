@@ -343,6 +343,165 @@ body {
     top: 92%;
   }
 }
+/* Photo analysis effects (Analyzing.tsx). The photo cycles through scan-like
+   filters and slowly zooms; overlays add a dot grid, a sweeping beam, corner
+   brackets and detection boxes. */
+.photo-analyzing {
+  animation:
+    photo-filter 4.8s ease-in-out infinite,
+    photo-zoom 9s ease-in-out infinite alternate;
+}
+@keyframes photo-filter {
+  0%,
+  100% {
+    filter: grayscale(1) contrast(1.25) brightness(0.75);
+  }
+  33% {
+    filter: saturate(1.8) contrast(1.15) brightness(0.8) hue-rotate(-25deg);
+  }
+  66% {
+    filter: sepia(0.7) saturate(2.4) hue-rotate(70deg) brightness(0.7) contrast(1.2);
+  }
+}
+@keyframes photo-zoom {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.08);
+  }
+}
+.analyze-overlay {
+  background: radial-gradient(ellipse at center, transparent 40%, rgb(0 0 0 / 0.55));
+}
+.analyze-grid {
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(rgb(255 255 255 / 0.55) 1px, transparent 1.4px);
+  background-size: 14px 14px;
+  /* Grid shows only in a band that travels with the beam. */
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 45%, #000 55%, transparent 100%);
+  mask-size: 100% 200%;
+  mask-repeat: no-repeat;
+  animation: grid-band 2.4s ease-in-out infinite alternate;
+  opacity: 0.6;
+}
+@keyframes grid-band {
+  from {
+    mask-position: 0 100%;
+  }
+  to {
+    mask-position: 0 0%;
+  }
+}
+.scan-beam {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 70px;
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    color-mix(in oklab, var(--accent, #9fd38b) 35%, transparent) 85%,
+    var(--accent, #9fd38b)
+  );
+  border-bottom: 2px solid #fff;
+  box-shadow: 0 6px 22px 2px var(--accent, #9fd38b);
+  animation: beam 2.4s ease-in-out infinite alternate;
+}
+@keyframes beam {
+  from {
+    top: -70px;
+  }
+  to {
+    top: calc(100% - 2px);
+  }
+}
+.analyze-corner {
+  position: absolute;
+  width: 26px;
+  height: 26px;
+  border: 0 solid #fff;
+  animation: corner-breathe 1.6s ease-in-out infinite;
+}
+.analyze-corner-tl {
+  top: 14px;
+  left: 14px;
+  border-top-width: 3px;
+  border-left-width: 3px;
+  border-top-left-radius: 12px;
+}
+.analyze-corner-tr {
+  top: 14px;
+  right: 14px;
+  border-top-width: 3px;
+  border-right-width: 3px;
+  border-top-right-radius: 12px;
+}
+.analyze-corner-bl {
+  bottom: 14px;
+  left: 14px;
+  border-bottom-width: 3px;
+  border-left-width: 3px;
+  border-bottom-left-radius: 12px;
+}
+.analyze-corner-br {
+  bottom: 14px;
+  right: 14px;
+  border-bottom-width: 3px;
+  border-right-width: 3px;
+  border-bottom-right-radius: 12px;
+}
+@keyframes corner-breathe {
+  50% {
+    opacity: 0.5;
+    scale: 0.92;
+  }
+}
+.analyze-reticle {
+  position: absolute;
+  border: 1.5px dashed rgb(255 255 255 / 0.9);
+  border-radius: 14px;
+  opacity: 0;
+  animation: reticle 2.7s ease-in-out infinite;
+}
+.analyze-reticle span {
+  position: absolute;
+  top: -10px;
+  left: 10px;
+  border-radius: 999px;
+  background: #fff;
+  color: #111;
+  padding: 1px 8px;
+  font-size: 10px;
+  font-weight: 500;
+}
+@keyframes reticle {
+  0% {
+    opacity: 0;
+    transform: scale(1.25);
+  }
+  15%,
+  60% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  80%,
+  100% {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+.analyze-status {
+  animation: fade-up 0.35s ease;
+}
+.analyze-step {
+  animation: fade-up 0.35s ease backwards;
+}
+.analyze-pulse {
+  animation: breathe 0.9s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

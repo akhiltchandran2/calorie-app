@@ -6,6 +6,7 @@ import { blobToBase64 } from "@/lib/image";
 import type { MealType } from "@/components/ui/types";
 import Icon, { type IconName } from "@/components/ui/Icon";
 import FoodSearch from "@/components/FoodSearch";
+import { AnalyzingChecklist, AnalyzingOverlay } from "@/components/Analyzing";
 import { applyFood } from "@/lib/foods";
 import {
   type Analysis,
@@ -27,13 +28,6 @@ function guessMealType(d = new Date()): MealType {
   if (h >= 18 && h < 23) return "dinner";
   return "snack";
 }
-
-const LOADING_LINES = [
-  "Sniffing the pixels…",
-  "Counting every grain…",
-  "Weighing it with my eyes…",
-  "Consulting the snack oracle…",
-];
 
 const EXTRA_FIELDS: { key: NutrientKey; label: string; unit: string }[] = [
   { key: "kcal", label: "Calories", unit: "kcal" },
@@ -61,7 +55,6 @@ export default function Review({
   const [status, setStatus] = useState<"analyzing" | "ready" | "saving">(photo ? "analyzing" : "ready");
   const [error, setError] = useState("");
   const [analysisFailed, setAnalysisFailed] = useState(false);
-  const [line, setLine] = useState(0);
   const photoUrl = useMemo(() => (photo ? URL.createObjectURL(photo) : null), [photo]);
   const started = useRef(false);
   const cardRefs = useRef<Record<string, HTMLElement | null>>({});
@@ -75,12 +68,6 @@ export default function Review({
     },
     [photoUrl],
   );
-
-  useEffect(() => {
-    if (status !== "analyzing") return;
-    const t = setInterval(() => setLine((l) => (l + 1) % LOADING_LINES.length), 1600);
-    return () => clearInterval(t);
-  }, [status]);
 
   useEffect(() => {
     const onScroll = () => setPhotoShrunk(window.scrollY > 40);
@@ -231,7 +218,11 @@ export default function Review({
           className={`sticky top-0 z-10 relative overflow-hidden rounded-3xl ${photoShrunk ? "h-[120px]" : "h-[260px]"} transition-[height] duration-300 motion-reduce:transition-none`}
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={photoUrl} alt="Meal photo" className="h-full w-full object-cover" />
+          <img
+            src={photoUrl}
+            alt="Meal photo"
+            className={`h-full w-full object-cover ${status === "analyzing" ? "photo-analyzing" : ""}`}
+          />
           {status === "ready" &&
             (() => {
               const tagged = items.filter((i) => i.box);
@@ -300,30 +291,11 @@ export default function Review({
                 </>
               );
             })()}
-          {status === "analyzing" && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/45 text-white">
-              <div className="scan-line" aria-hidden />
-              <p className="text-lg font-semibold" aria-live="polite">
-                {LOADING_LINES[line]}
-              </p>
-            </div>
-          )}
+          {status === "analyzing" && <AnalyzingOverlay />}
         </div>
       )}
 
-      {status === "analyzing" && (
-        <div className="space-y-3" aria-label="Analyzing meal">
-          {[0, 1, 2].map((n) => (
-            <div key={n} className="card flex h-20 animate-pulse items-center gap-3 p-4">
-              <div className="h-10 w-10 rounded-xl bg-surface-2" />
-              <div className="flex-1 space-y-2">
-                <div className="h-3 w-2/3 rounded bg-surface-2" />
-                <div className="h-3 w-1/3 rounded bg-surface-2" />
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
+      {status === "analyzing" && <AnalyzingChecklist />}
 
       {status !== "analyzing" && (
         <>
