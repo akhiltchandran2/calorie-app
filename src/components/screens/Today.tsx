@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { totals } from "@/lib/nutrition";
 import {
   DEFAULT_GOALS,
@@ -10,6 +10,7 @@ import {
   getWeekKcal,
   logAgain,
   getDayTotals,
+  getAvatarUrl,
   saveFavorite,
   type DayTotals,
   type Goals,
@@ -25,6 +26,9 @@ import { supabase } from "@/lib/supabase";
 import Icon from "@/components/ui/Icon";
 import History from "@/components/History";
 import Insights from "@/components/Insights";
+import Image from "next/image";
+import { motionEnabled } from "@/lib/prefs";
+import { feedback, haptic, play } from "@/lib/feedback";
 
 const TYPES: MealType[] = ["breakfast", "lunch", "dinner", "snack"];
 const titleCase = (value: string) => value[0].toUpperCase() + value.slice(1);
@@ -68,6 +72,7 @@ function MinimalHero({
   streak,
   showEaten,
   onFlip,
+  animatedKcal,
 }: {
   kcal: number;
   left: number;
@@ -78,6 +83,7 @@ function MinimalHero({
   streak: number;
   showEaten: boolean;
   onFlip: () => void;
+  animatedKcal: number;
 }) {
   const pill =
     "rounded-full bg-black/10 px-2.5 py-0.5 text-[11px] font-semibold tracking-wide dark:bg-white/15";
@@ -104,7 +110,7 @@ function MinimalHero({
         className="mt-4 block text-left"
       >
         <span className="block text-[88px] font-light leading-[0.9] tracking-[-0.06em] text-brand">
-          {Math.round(showEaten ? kcal : Math.abs(left)).toLocaleString()}
+          {Math.round(showEaten ? animatedKcal : Math.abs(goals.goal_kcal - animatedKcal)).toLocaleString()}
         </span>
         <span className="mt-2 block text-sm text-muted">
           {showEaten ? "kcal eaten" : left >= 0 ? "kcal left" : "kcal over"}
@@ -122,7 +128,7 @@ function MinimalHero({
           <div
             className="h-full rounded-full transition-[width] duration-700 motion-reduce:transition-none"
             style={{
-              width: `${Math.min(100, (kcal / Math.max(1, goals.goal_kcal)) * 100)}%`,
+              width: `${Math.min(100, (animatedKcal / Math.max(1, goals.goal_kcal)) * 100)}%`,
               background: left < 0 ? "var(--fat)" : "var(--brand)",
             }}
           />
@@ -199,9 +205,38 @@ export default function Today({
   const [historyOpen, setHistoryOpen] = useState(false);
   const [insightDays, setInsightDays] = useState<DayTotals[]>([]);
   const [email, setEmail] = useState("");
+  const [avatar, setAvatar] = useState<string | null>(null);
+  const [animatedKcal, setAnimatedKcal] = useState(0);
+  const stripRef = useRef<HTMLElement>(null);
+  const settleRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastCrossedRef = useRef("");
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => setEmail(data.user?.email ?? ""));
+    getAvatarUrl()
+      .then(setAvatar)
+      .catch(() => setAvatar(null));
   }, []);
+  const targetKcal = useMemo(() => totals(meals.flatMap((m) => m.meal_items)).kcal, [meals]);
+  useEffect(() => {
+    if (!motionEnabled()) {
+      const frame = requestAnimationFrame(() => setAnimatedKcal(targetKcal));
+      return () => cancelAnimationFrame(frame);
+    }
+    let frame = 0;
+    let start: number | undefined;
+    const from = animatedKcal;
+    const animate = (now: number) => {
+      if (start === undefined) start = now;
+      const progress = Math.min(1, (now - start) / 700);
+      const eased = 1 - (1 - progress) ** 3;
+      setAnimatedKcal(from + (targetKcal - from) * eased);
+      if (progress < 1) frame = requestAnimationFrame(animate);
+    };
+    frame = requestAnimationFrame(animate);
+    return () => cancelAnimationFrame(frame);
+    // animatedKcal is intentionally read as the previous displayed value at animation start.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [targetKcal]);
   const clearNotice = useCallback(() => setNotice(null), []);
   const monday = useMemo(() => {
     const d = startOfDay(selected);
@@ -244,6 +279,67 @@ export default function Today({
   const day = totals(meals.flatMap((m) => m.meal_items)),
     left = goals.goal_kcal - day.kcal;
   const selectedIsToday = dayKey(selected) === dayKey(new Date());
+  const stripDays = useMemo(
+    () =>
+      Array.from(
+        {
+          length: Math.max(
+            90,
+            Math.floor((startOfDay(new Date()).getTime() - startOfDay(selected).getTime()) / 86400000) + 1,
+          ),
+        },
+        (_, i) => {
+          const date = startOfDay(new Date());
+          date.setDate(
+            date.getDate() -
+              (Math.max(
+                90,
+                Math.floor((startOfDay(new Date()).getTime() - startOfDay(selected).getTime()) / 86400000) +
+                  1,
+              ) -
+                1 -
+                i),
+          );
+          return date;
+        },
+      ),
+    [selected],
+  );
+  const centerDay = useCallback(() => {
+    const strip = stripRef.current;
+    if (!strip) return;
+    const center = strip.getBoundingClientRect().left + strip.clientWidth / 2;
+    const buttons = Array.from(strip.querySelectorAll<HTMLElement>("[data-date]"));
+    const nearest = buttons.reduce<HTMLElement | null>(
+      (best, button) =>
+        !best ||
+        Math.abs(button.getBoundingClientRect().left + button.clientWidth / 2 - center) <
+          Math.abs(best.getBoundingClientRect().left + best.clientWidth / 2 - center)
+          ? button
+          : best,
+      null,
+    );
+    if (!nearest) return;
+    const key = nearest.dataset.date ?? "";
+    if (key && key !== lastCrossedRef.current) {
+      lastCrossedRef.current = key;
+      play("tick");
+      haptic(5);
+    }
+    return key;
+  }, []);
+  const scrollToDate = useCallback((date: Date) => {
+    const key = dayKey(date);
+    const button = stripRef.current?.querySelector<HTMLElement>(`[data-date="${key}"]`);
+    button?.scrollIntoView({
+      behavior: motionEnabled() ? "smooth" : "auto",
+      block: "nearest",
+      inline: "center",
+    });
+  }, []);
+  useEffect(() => {
+    scrollToDate(selected);
+  }, [scrollToDate, selected]);
   const loggedTypes = new Set(meals.map((meal) => meal.meal_type));
   const hour = new Date().getHours();
   const likelyTypes: MealType[] =
@@ -280,7 +376,7 @@ export default function Today({
       setDetail(null);
       setSelected(startOfDay(new Date()));
       setNotice(`Logged again! ${Math.round(kcal)} kcal`);
-      navigator.vibrate?.(15);
+      feedback("pop");
       await load();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't log this meal again.");
@@ -295,9 +391,20 @@ export default function Today({
         <button
           aria-label="Open profile"
           onClick={onOpenMe}
-          className="h-11 w-11 rounded-full bg-[#FDE8DC] text-lg font-bold text-[#F26B1D]"
+          className="h-11 w-11 overflow-hidden rounded-full bg-[#FDE8DC] text-lg font-bold text-[#F26B1D]"
         >
-          {email.slice(0, 1).toUpperCase() || "•"}
+          {avatar ? (
+            <Image
+              src={avatar}
+              alt=""
+              width={44}
+              height={44}
+              unoptimized
+              className="h-full w-full object-cover"
+            />
+          ) : (
+            email.slice(0, 1).toUpperCase() || "•"
+          )}
         </button>
         <button aria-label="Browse history" className="icon-btn" onClick={() => setHistoryOpen(true)}>
           <Icon name="calendar" />
@@ -318,10 +425,33 @@ export default function Today({
         </p>
         <h1 className="text-[34px] font-black leading-tight tracking-tight">{todayTitle}</h1>
       </div>
-      <nav aria-label="This week" className="card grid grid-cols-7 gap-1 p-2">
-        {Array.from({ length: 7 }, (_, i) => {
-          const date = new Date(monday);
-          date.setDate(monday.getDate() + i);
+      <nav
+        ref={stripRef}
+        aria-label="Choose a day"
+        className="card flex snap-x snap-mandatory gap-1 overflow-x-auto scroll-smooth p-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        onScroll={() => {
+          const key = centerDay();
+          if (settleRef.current) clearTimeout(settleRef.current);
+          settleRef.current = setTimeout(() => {
+            const settledKey = centerDay() ?? key;
+            if (settledKey) {
+              const [year, month, date] = settledKey.split("-").map(Number);
+              setSelected(new Date(year, month - 1, date));
+            }
+          }, 120);
+        }}
+        onClickCapture={(event) => {
+          const target = (event.target as HTMLElement).closest<HTMLElement>("[data-date]");
+          if (!target) return;
+          const [year, month, date] = (target.dataset.date ?? "").split("-").map(Number);
+          if (year) {
+            feedback("tap");
+            setSelected(new Date(year, month - 1, date));
+            scrollToDate(new Date(year, month - 1, date));
+          }
+        }}
+      >
+        {stripDays.map((date) => {
           const key = dayKey(date),
             entry = week.find((d) => d.date === key),
             pct = Math.min(1, (entry?.kcal ?? 0) / Math.max(1, goals.goal_kcal)),
@@ -329,14 +459,14 @@ export default function Today({
           return (
             <button
               key={key}
-              onClick={() => setSelected(startOfDay(date))}
+              data-date={key}
               aria-label={date.toLocaleDateString(undefined, {
                 weekday: "long",
                 month: "short",
                 day: "numeric",
               })}
               aria-pressed={isSelected}
-              className={`flex min-h-[68px] flex-col items-center justify-center gap-0.5 rounded-xl text-xs ${isSelected ? "bg-ink text-[var(--ink-fg)]" : "text-muted hover:bg-surface-2"}`}
+              className={`min-w-[54px] min-h-[68px] snap-center flex shrink-0 flex-col items-center justify-center gap-0.5 rounded-xl text-xs ${isSelected ? "bg-ink text-[var(--ink-fg)]" : "text-muted hover:bg-surface-2"}`}
             >
               <span className="font-semibold">
                 {date.toLocaleDateString(undefined, { weekday: "narrow" })}
@@ -374,7 +504,11 @@ export default function Today({
           </section>
         </>
       ) : (
-        <section className="flex flex-col items-center gap-4" aria-label="Daily progress">
+        <section
+          key={dayKey(selected)}
+          className="appear flex flex-col items-center gap-4"
+          aria-label="Daily progress"
+        >
           <MinimalHero
             kcal={day.kcal}
             left={left}
@@ -385,6 +519,7 @@ export default function Today({
             streak={streak}
             showEaten={showEaten}
             onFlip={() => setShowEaten((v) => !v)}
+            animatedKcal={animatedKcal}
           />
           <button
             onClick={() => setShowEaten((v) => !v)}
@@ -394,7 +529,7 @@ export default function Today({
           >
             <Gauge value={day.kcal} goal={goals.goal_kcal} className={celebrate ? "ring-pop" : ""}>
               <div className="text-[56px] font-black leading-none tabular-nums">
-                {Math.round(showEaten ? day.kcal : Math.abs(left))}
+                {Math.round(showEaten ? animatedKcal : Math.abs(goals.goal_kcal - animatedKcal))}
               </div>
               <div
                 className={`text-sm font-semibold ${!showEaten && left < 0 ? "text-[var(--fat)]" : "text-muted"}`}
@@ -426,7 +561,10 @@ export default function Today({
             <button
               type="button"
               aria-expanded={showMoreNutrients}
-              onClick={() => setShowMoreNutrients((value) => !value)}
+              onClick={() => {
+                play("toggle");
+                setShowMoreNutrients((value) => !value);
+              }}
               className="flex min-h-8 w-full items-center gap-2 text-sm font-semibold"
             >
               <Icon name="bars" />
@@ -471,7 +609,7 @@ export default function Today({
           {error}
         </p>
       )}
-      <section className="flex flex-col gap-3" aria-label="Meals">
+      <section key={`meals-${dayKey(selected)}`} className="appear flex flex-col gap-3" aria-label="Meals">
         <h2 className="text-xl font-extrabold">Meals</h2>
         {loading ? (
           <>
@@ -546,7 +684,11 @@ export default function Today({
             );
           })}
       </section>
-      {!loading && <Insights days={insightDays} goals={goals} />}
+      {!loading && (
+        <div key={`insights-${dayKey(selected)}`} className="appear">
+          <Insights days={insightDays} goals={goals} />
+        </div>
+      )}
       {!loading && suggestedType && (
         <section className="card flex items-center justify-between gap-3 p-4" aria-label="Meal suggestion">
           <p className="font-bold">Time for {suggestedType}?</p>
@@ -633,6 +775,7 @@ export default function Today({
                 try {
                   await saveFavorite(detail);
                   setNotice("Saved to favourites");
+                  feedback("pop");
                 } catch (e) {
                   setError(e instanceof Error ? e.message : "Couldn't save favourite.");
                 }
