@@ -26,6 +26,7 @@ import Icon from "@/components/ui/Icon";
 import History from "@/components/History";
 import Insights from "@/components/Insights";
 import WaterCard from "@/components/WaterCard";
+import ActivityCard from "@/components/ActivityCard";
 import { motionEnabled } from "@/lib/prefs";
 import { feedback, haptic, play } from "@/lib/feedback";
 import { snack, useSnackError } from "@/lib/snackbar";
@@ -612,6 +613,7 @@ export default function Today({
           </section>
         )}
         <WaterCard key={`water-${dayKey(selected)}`} day={dayKey(selected)} />
+        <ActivityCard key={`activity-${dayKey(selected)}`} day={dayKey(selected)} start={selected} />
       </div>
       <div className="flex min-w-0 flex-col gap-4">
         <button

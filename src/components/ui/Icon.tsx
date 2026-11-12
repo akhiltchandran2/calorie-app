@@ -39,6 +39,10 @@ import {
   Info,
   Sparkle,
   Drop,
+  PersonSimpleRun,
+  Footprints,
+  Timer,
+  Copy,
 } from "@phosphor-icons/react";
 
 // App icon names mapped to Phosphor icons (phosphoricons.com). Screens use
@@ -77,6 +81,10 @@ const icons = {
   info: Info,
   sparkle: Sparkle,
   water: Drop,
+  run: PersonSimpleRun,
+  steps: Footprints,
+  timer: Timer,
+  copy: Copy,
   // food types for item rows and photo tags
   "food-grain": BowlSteam,
   "food-protein": Egg,

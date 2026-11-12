@@ -20,6 +20,7 @@ import Sheet from "@/components/ui/Sheet";
 import Skeleton from "@/components/ui/Skeleton";
 import WeightCard from "@/components/WeightCard";
 import Reminders from "@/components/Reminders";
+import AppleHealth from "@/components/AppleHealth";
 import { exportCsv } from "@/lib/export";
 import { snack, useSnackError } from "@/lib/snackbar";
 import Avatar from "@/components/ui/Avatar";
@@ -337,6 +338,7 @@ export default function Me() {
 
         <WeightCard />
         <Reminders />
+        <AppleHealth />
       </div>
       <div className="appear flex min-w-0 flex-col gap-5">
         <SettingsGroup title="Goals">

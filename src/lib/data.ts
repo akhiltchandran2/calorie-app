@@ -1,6 +1,7 @@
 import { supabase } from "@/lib/supabase";
 import type { FoodSuggestion } from "@/lib/foods";
 import type { ItemSource } from "@/lib/nutrition";
+import { sha256Hex } from "@/lib/health";
 
 export type Goals = { goal_kcal: number; goal_protein_g: number; goal_carbs_g: number; goal_fat_g: number };
 export type MealItem = {
@@ -460,5 +461,76 @@ export async function updateWaterGoal(ml: number) {
   const { error } = await supabase
     .from("profiles")
     .upsert({ id: auth.user.id, goal_water_ml: Math.round(ml) });
+  if (error) throw error;
+}
+
+// Apple Health (synced by an iOS Shortcut) ----------------------------------
+export type ActivityDay = { active_kcal: number | null; steps: number | null; exercise_min: number | null };
+export type Workout = {
+  id: string;
+  name: string;
+  started_at: string;
+  duration_min: number | null;
+  kcal: number | null;
+  distance_km: number | null;
+};
+// Activity totals and workouts for one local day. start/end bound the day.
+export async function getActivity(
+  day: string,
+  start: Date,
+  end: Date,
+): Promise<{ activity: ActivityDay | null; workouts: Workout[] }> {
+  const [activity, workouts] = await Promise.all([
+    supabase.from("activity_days").select("active_kcal,steps,exercise_min").eq("day", day).maybeSingle(),
+    supabase
+      .from("workouts")
+      .select("id,name,started_at,duration_min,kcal,distance_km")
+      .gte("started_at", start.toISOString())
+      .lt("started_at", end.toISOString())
+      .order("started_at"),
+  ]);
+  if (activity.error) throw activity.error;
+  if (workouts.error) throw workouts.error;
+  const n = (v: unknown) => (v === null || v === undefined ? null : Number(v));
+  return {
+    activity: activity.data
+      ? {
+          active_kcal: n(activity.data.active_kcal),
+          steps: n(activity.data.steps),
+          exercise_min: n(activity.data.exercise_min),
+        }
+      : null,
+    workouts: (workouts.data ?? []).map((w) => ({
+      ...w,
+      duration_min: n(w.duration_min),
+      kcal: n(w.kcal),
+      distance_km: n(w.distance_km),
+    })),
+  };
+}
+export async function hasHealthKey(): Promise<boolean> {
+  const { data, error } = await supabase.from("health_keys").select("created_at").maybeSingle();
+  if (error) throw error;
+  return !!data;
+}
+// Makes a new sync key (replacing any old one) and returns it. Only its hash
+// is stored, so the key can be shown this once.
+export async function createHealthKey(): Promise<string> {
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth.user) throw new Error("Sign in to connect Apple Health.");
+  const bytes = crypto.getRandomValues(new Uint8Array(24));
+  const key = "st_" + Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  const { error } = await supabase
+    .from("health_keys")
+    .upsert({ user_id: auth.user.id, key_hash: await sha256Hex(key), created_at: new Date().toISOString() });
+  if (error) throw error;
+  // Syncs without a date count toward "today" in this time zone.
+  await supabase
+    .from("profiles")
+    .upsert({ id: auth.user.id, time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone });
+  return key;
+}
+export async function deleteHealthKey() {
+  const { error } = await supabase.from("health_keys").delete().not("user_id", "is", null);
   if (error) throw error;
 }
