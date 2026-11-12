@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { DEFAULT_GOALS, getGoals, updateGoals, type Goals } from "@/lib/data";
 import { supabase } from "@/lib/supabase";
+import { useTheme, type ThemePref } from "@/lib/theme";
 import Icon from "@/components/ui/Icon";
 import Sheet from "@/components/ui/Sheet";
 import Skeleton from "@/components/ui/Skeleton";
@@ -19,7 +20,14 @@ const MACROS = [
   { key: "goal_fat_g", label: "Fat", kcalPerGram: 9, color: "var(--fat)" },
 ] as const;
 
+const THEME_OPTIONS: { value: ThemePref; label: string }[] = [
+  { value: "system", label: "System" },
+  { value: "light", label: "Light" },
+  { value: "dark", label: "Dark" },
+];
+
 export default function Me() {
+  const [theme, setTheme] = useTheme();
   const [email, setEmail] = useState("");
   const [goals, setGoals] = useState<Goals>(DEFAULT_GOALS);
   const [draft, setDraft] = useState<Goals>(DEFAULT_GOALS);
@@ -182,6 +190,33 @@ export default function Me() {
           detail="Daily calories and macros"
           onClick={openEditor}
         />
+      </SettingsGroup>
+
+      <SettingsGroup title="Appearance">
+        <div className="px-4 py-3">
+          <div
+            role="radiogroup"
+            aria-label="Theme"
+            className="grid grid-cols-3 gap-1 rounded-2xl bg-surface-2 p-1"
+          >
+            {THEME_OPTIONS.map(({ value, label }) => (
+              <button
+                key={value}
+                role="radio"
+                aria-checked={theme === value}
+                onClick={() => setTheme(value)}
+                className={`min-h-11 rounded-xl text-sm font-bold transition-colors ${
+                  theme === value ? "bg-surface text-foreground shadow-sm" : "text-muted"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <p className="mt-2 px-1 text-xs text-muted">
+            System follows your phone&apos;s light or dark setting.
+          </p>
+        </div>
       </SettingsGroup>
 
       <SettingsGroup title="About">
