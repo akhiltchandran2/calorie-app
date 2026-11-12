@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { DEFAULT_GOALS, getGoals, updateGoals, type Goals } from "@/lib/data";
 import { supabase } from "@/lib/supabase";
-import { useStyle, useTheme, type StylePref, type ThemePref } from "@/lib/theme";
+import { ACCENTS, useAccent, useStyle, useTheme, type StylePref, type ThemePref } from "@/lib/theme";
 import Icon from "@/components/ui/Icon";
 import Sheet from "@/components/ui/Sheet";
 import Skeleton from "@/components/ui/Skeleton";
@@ -36,9 +36,17 @@ function applyPreset(kcal: number, [p, c, f]: [number, number, number]): Goals {
 const percent = (part: number, whole: number) => (whole > 0 ? Math.round((part / whole) * 100) : 0);
 
 const STYLE_OPTIONS: { value: StylePref; label: string }[] = [
-  { value: "classic", label: "Classic" },
   { value: "minimal", label: "Minimal" },
+  { value: "classic", label: "Classic" },
 ];
+// Swatch colors; keep in sync with the [data-accent] values in globals.css.
+const ACCENT_SWATCH: Record<(typeof ACCENTS)[number], string> = {
+  green: "#1f9d6b",
+  blue: "#2f6fde",
+  violet: "#7a5af5",
+  orange: "#e8590c",
+  rose: "#e0457b",
+};
 const THEME_OPTIONS: { value: ThemePref; label: string }[] = [
   { value: "system", label: "System" },
   { value: "light", label: "Light" },
@@ -48,6 +56,7 @@ const THEME_OPTIONS: { value: ThemePref; label: string }[] = [
 export default function Me() {
   const [theme, setTheme] = useTheme();
   const [style, setStyle] = useStyle();
+  const [accent, setAccent] = useAccent();
   const [email, setEmail] = useState("");
   const [goals, setGoals] = useState<Goals>(DEFAULT_GOALS);
   const [draft, setDraft] = useState<Goals>(DEFAULT_GOALS);
@@ -215,6 +224,29 @@ export default function Me() {
       <SettingsGroup title="Appearance">
         <div className="space-y-4 px-4 py-4">
           <Segmented label="Style" value={style} options={STYLE_OPTIONS} onChange={setStyle} />
+          {style === "minimal" && (
+            <div>
+              <p className="mb-1.5 px-1 text-sm font-semibold">Accent</p>
+              <div role="radiogroup" aria-label="Accent color" className="flex gap-3 px-1">
+                {ACCENTS.map((name) => (
+                  <button
+                    key={name}
+                    type="button"
+                    role="radio"
+                    aria-checked={accent === name}
+                    aria-label={name.charAt(0).toUpperCase() + name.slice(1)}
+                    onClick={() => setAccent(name)}
+                    className={`flex h-11 w-11 items-center justify-center rounded-full ring-offset-2 ring-offset-surface transition ${
+                      accent === name ? "ring-2 ring-foreground" : ""
+                    }`}
+                    style={{ background: ACCENT_SWATCH[name] }}
+                  >
+                    {accent === name && <Icon name="check" size={18} className="text-white" />}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           <Segmented label="Mode" value={theme} options={THEME_OPTIONS} onChange={setTheme} />
           <p className="px-1 text-xs text-muted">System follows your phone&apos;s light or dark setting.</p>
         </div>

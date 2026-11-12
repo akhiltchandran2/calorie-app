@@ -33,6 +33,13 @@ export default function Page() {
     const { data } = supabase.auth.onAuthStateChange((_event, s) => setSession(s));
     return () => data.subscription.unsubscribe();
   }, []);
+  // Fade out the splash screen once we know whether the user is signed in.
+  useEffect(() => {
+    if (session === undefined) return;
+    const splash = document.getElementById("splash");
+    if (!splash) return;
+    splash.dataset.done = ""; // hidden via CSS; React owns the node, so it stays in the DOM
+  }, [session]);
   // Reload into a new deploy automatically, but never while a meal is being
   // reviewed: that would throw away an unsaved photo and edits.
   const updateAvailable = useUpdateAvailable();
@@ -64,14 +71,8 @@ export default function Page() {
       setToast("Could not read that photo. Try another.");
     }
   };
-  if (session === undefined)
-    return (
-      <main className="flex flex-1 items-center justify-center text-4xl" aria-busy="true">
-        <span className="fade-up text-muted" aria-label="Loading">
-          <Icon name="meal" size={40} />
-        </span>
-      </main>
-    );
+  // The splash (layout.tsx) covers the screen until the session is known.
+  if (session === undefined) return null;
   if (!session) return <Login />;
   if (review)
     return (

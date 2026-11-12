@@ -32,7 +32,19 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        {/* Splash: in the server HTML so it shows before any JS runs; colors
+            come from the theme the head script already applied. page.tsx
+            fades it out once the session is known. */}
+        <div id="splash" className="splash" role="status" aria-label="Loading Snap & Track">
+          <svg viewBox="0 0 48 48" className="splash-ring" aria-hidden="true">
+            <circle cx="24" cy="24" r="18" />
+            <circle cx="24" cy="24" r="18" className="splash-arc" pathLength={100} />
+          </svg>
+          <span className="splash-name">Snap &amp; Track</span>
+        </div>
+        {children}
+      </body>
     </html>
   );
 }

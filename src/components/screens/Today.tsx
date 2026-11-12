@@ -342,11 +342,27 @@ export default function Today({
         })}
       </nav>
       {loading ? (
-        <section className="card space-y-4 p-5">
-          <Skeleton className="mx-auto h-24 w-48" />
-          <Skeleton className="h-12 w-full" />
-          <Skeleton className="h-3 w-2/3 mx-auto" />
-        </section>
+        <>
+          <section className="only-classic card space-y-4 p-5" aria-busy="true">
+            <Skeleton className="mx-auto h-24 w-48" />
+            <Skeleton className="h-12 w-full" />
+            <Skeleton className="h-3 w-2/3 mx-auto" />
+          </section>
+          {/* Same shapes as the Minimal hero: status line, big number, progress bar, bento tiles. */}
+          <section className="only-minimal w-full" aria-busy="true" aria-label="Loading your day">
+            <Skeleton className="h-3 w-24" />
+            <Skeleton className="mt-2 h-3 w-36" />
+            <Skeleton className="mt-6 h-20 w-56 rounded-2xl" />
+            <Skeleton className="mt-3 h-3 w-20" />
+            <Skeleton className="mt-4 h-1.5 w-full rounded-full" />
+            <div className="mt-5 grid grid-cols-2 gap-2.5">
+              <Skeleton className="col-span-2 h-28 rounded-3xl" />
+              <Skeleton className="row-span-2 h-[12.5rem] rounded-3xl" />
+              <Skeleton className="h-24 rounded-3xl" />
+              <Skeleton className="h-24 rounded-3xl" />
+            </div>
+          </section>
+        </>
       ) : (
         <section className="flex flex-col items-center gap-4" aria-label="Daily progress">
           <MinimalHero
@@ -450,7 +466,7 @@ export default function Today({
         {loading ? (
           <>
             {[1, 2].map((n) => (
-              <Skeleton key={n} className="h-24 w-full" />
+              <Skeleton key={n} className="h-20 w-full rounded-3xl" />
             ))}
           </>
         ) : meals.length === 0 ? (
