@@ -14,7 +14,7 @@ Stack: Next.js 16 (PWA), Supabase (Postgres, Auth, Storage), Gemini vision API, 
    - **Project Settings > API Keys**: copy the **Publishable key** (`sb_publishable_...`). Never use the secret key here.
    - Project URL: `https://<project-ref>.supabase.co`. The ref is the ID in the dashboard address (`supabase.com/dashboard/project/<project-ref>`), also shown under **Project Settings > General**.
 2. **Gemini**: at aistudio.google.com, click **Get API key** and create one (free tier, no card needed).
-3. **Local env**: copy `.env.example` to `.env.local` and fill in the three values.
+3. **Local env**: copy `.env.example` to `.env.local` and fill in the values. `USDA_API_KEY` is optional: it adds USDA matches to the food name suggestions (free key at fdc.nal.usda.gov/api-key-signup). Without it, suggestions come from your past foods and the AI estimate.
 4. Run:
    ```bash
    npm install

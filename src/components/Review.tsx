@@ -5,6 +5,8 @@ import { supabase } from "@/lib/supabase";
 import { blobToBase64 } from "@/lib/image";
 import type { MealType } from "@/components/ui/types";
 import Icon, { type IconName } from "@/components/ui/Icon";
+import FoodSearch from "@/components/FoodSearch";
+import { applyFood } from "@/lib/foods";
 import {
   type Analysis,
   type DraftItem,
@@ -505,13 +507,12 @@ function ItemCard({
       {open && (
         <div className="flex items-center gap-2">
           <Icon name={foodIcon(item.name)} size={20} className="shrink-0 text-muted" />
-          <div className="flex items-start gap-2">
-            <input
-              aria-label="Food name"
+          <div className="flex min-w-0 flex-1 items-start gap-2">
+            <FoodSearch
               value={item.name}
-              placeholder="Food name"
-              onChange={(e) => onChange((i) => ({ ...i, name: e.target.value }))}
-              className="min-w-0 flex-1 bg-transparent text-base font-semibold outline-none placeholder:text-muted"
+              onChange={(name) => onChange((i) => ({ ...i, name }))}
+              onPick={(food) => onChange((i) => applyFood(i, food))}
+              autoFocus={item.source === "manual" && !item.name}
             />
             <span className={`badge ${item.source === "manual" ? "badge-exact" : low ? "badge-low" : ""}`}>
               {item.source === "manual"

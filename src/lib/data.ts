@@ -1,4 +1,5 @@
 import { supabase } from "@/lib/supabase";
+import type { FoodSuggestion } from "@/lib/foods";
 
 export type Goals = { goal_kcal: number; goal_protein_g: number; goal_carbs_g: number; goal_fat_g: number };
 export type MealItem = {
@@ -148,4 +149,45 @@ export async function getWeekKcal(start: Date, end: Date): Promise<DayKcal[]> {
     result.push({ date, kcal: sums.get(date) ?? 0 });
   }
   return result;
+}
+
+// Foods you logged before whose name contains `query`, newest first, one per
+// name, with nutrition converted to per 100 g from the saved portion.
+export async function searchFoodHistory(query: string): Promise<FoodSuggestion[]> {
+  const q = query.trim();
+  if (q.length < 2) return [];
+  const pattern = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`; // match literally
+  const { data, error } = await supabase
+    .from("meal_items")
+    .select("name,grams,kcal,protein_g,carbs_g,fat_g,fiber_g,sugar_g,sodium_mg")
+    .ilike("name", pattern)
+    .gt("grams", 0)
+    .order("created_at", { ascending: false })
+    .limit(40);
+  if (error) throw error;
+  const seen = new Set<string>();
+  const foods: FoodSuggestion[] = [];
+  for (const row of data ?? []) {
+    const key = row.name.trim().toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const f = 100 / Number(row.grams);
+    foods.push({
+      name: row.name,
+      source: "history",
+      detail: `Logged before · ${Math.round(Number(row.grams))} g`,
+      typicalGrams: Number(row.grams),
+      per100: {
+        kcal: Number(row.kcal) * f,
+        protein_g: Number(row.protein_g) * f,
+        carbs_g: Number(row.carbs_g) * f,
+        fat_g: Number(row.fat_g) * f,
+        fiber_g: Number(row.fiber_g) * f,
+        sugar_g: Number(row.sugar_g) * f,
+        sodium_mg: Number(row.sodium_mg) * f,
+      },
+    });
+    if (foods.length === 4) break;
+  }
+  return foods;
 }
