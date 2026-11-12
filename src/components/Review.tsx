@@ -228,32 +228,73 @@ export default function Review({
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={photoUrl} alt="Meal photo" className="h-full w-full object-cover" />
           {status === "ready" &&
-            items
-              .filter((i) => i.box)
-              .map((item, index) => {
+            (() => {
+              const tagged = items.filter((i) => i.box);
+              const placed: number[] = [];
+              const points = tagged.map((item) => {
                 const [ymin, xmin, ymax, xmax] = item.box!;
-                const emoji = foodEmoji(item.name);
-                return (
-                  <button
-                    key={item.key}
-                    onClick={() => {
-                      setHighlight(item.key);
-                      setExpandedItem(item.key);
-                      cardRefs.current[item.key]?.scrollIntoView({ behavior: "smooth", block: "center" });
-                      window.setTimeout(() => setHighlight(""), 1300);
-                    }}
-                    aria-label={`Jump to ${item.name}`}
-                    className="absolute z-10 -translate-x-1/2 -translate-y-1/2 animate-[fade-up_.35s_ease-out_both] rounded-full bg-white px-3 py-2 text-xs font-bold text-stone-900 shadow-lg"
-                    style={{
-                      left: `${Math.min(88, Math.max(12, (xmin + xmax) / 20))}%`,
-                      top: `${Math.min(88, Math.max(12, (ymin + ymax) / 20))}%`,
-                      animationDelay: `${index * 100}ms`,
-                    }}
+                const x = Math.min(96, Math.max(4, (xmin + xmax) / 20));
+                let y = Math.min(90, Math.max(10, (ymin + ymax) / 20));
+                while (placed.some((prior) => Math.abs(prior - y) < 17)) y = y > 50 ? y - 17 : y + 17;
+                y = Math.min(90, Math.max(10, y));
+                placed.push(y);
+                return { x, y, dotY: (ymin + ymax) / 20, dotX: (xmin + xmax) / 20 };
+              });
+              return (
+                <>
+                  <svg
+                    className="pointer-events-none absolute inset-0 z-[5] h-full w-full"
+                    viewBox="0 0 100 100"
+                    preserveAspectRatio="none"
+                    aria-hidden
                   >
-                    {emoji} {Math.round(item.kcal)} kcal
-                  </button>
-                );
-              })}
+                    {points.map((p, i) => {
+                      const right = p.dotX < 52;
+                      return (
+                        <g key={tagged[i].key}>
+                          <line
+                            x1={p.dotX}
+                            y1={p.dotY}
+                            x2={Math.max(4, Math.min(96, p.x + (right ? 12 : -12)))}
+                            y2={p.y}
+                            stroke="white"
+                            strokeWidth="0.45"
+                            vectorEffect="non-scaling-stroke"
+                          />
+                          <circle cx={p.dotX} cy={p.dotY} r="0.9" fill="white" />
+                        </g>
+                      );
+                    })}
+                  </svg>
+                  {tagged.map((item, index) => {
+                    const p = points[index];
+                    const right = p.dotX < 52;
+                    return (
+                      <button
+                        key={item.key}
+                        onClick={() => {
+                          setHighlight(item.key);
+                          setExpandedItem(item.key);
+                          cardRefs.current[item.key]?.scrollIntoView({ behavior: "smooth", block: "center" });
+                          window.setTimeout(() => setHighlight(""), 1300);
+                        }}
+                        aria-label={`Jump to ${item.name}`}
+                        className="absolute z-10 flex max-w-[44%] -translate-y-1/2 flex-col rounded-xl bg-white px-2.5 py-1.5 text-left text-stone-900 shadow-lg"
+                        style={{
+                          left: `${right ? Math.min(96, p.x + 3) : Math.max(4, p.x - 3)}%`,
+                          top: `${p.y}%`,
+                          transform: `translate(${right ? "0" : "-100%"}, -50%)`,
+                          animationDelay: `${index * 100}ms`,
+                        }}
+                      >
+                        <span className="truncate text-[10px] font-medium">{item.name}</span>
+                        <span className="text-xs font-extrabold">{Math.round(item.kcal)} kcal</span>
+                      </button>
+                    );
+                  })}
+                </>
+              );
+            })()}
           {status === "analyzing" && (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/45 text-white">
               <div className="scan-line" aria-hidden />
