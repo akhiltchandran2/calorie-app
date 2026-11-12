@@ -276,23 +276,31 @@ export async function getDayTotals(start: Date, end: Date): Promise<DayTotals[]>
   return [...days.values()];
 }
 
-// Every logged item, oldest first, for CSV export.
-export async function getAllItemsForExport() {
-  const { data, error } = await supabase
-    .from("meals")
-    .select(
-      "eaten_at,meal_type,title,note,meal_items(name,grams,kcal,protein_g,carbs_g,fat_g,fiber_g,sugar_g,sodium_mg,source)",
-    )
-    .order("eaten_at", { ascending: true })
-    .limit(10000);
-  if (error) throw error;
-  return (data ?? []) as unknown as {
-    eaten_at: string;
-    meal_type: string;
-    title: string | null;
-    note: string | null;
-    meal_items: (Omit<MealItem, "id"> & { source: string })[];
-  }[];
+// Every logged item, oldest first, for CSV export. Fetched in pages: the API
+// returns at most 1000 rows per request.
+export type ExportMeal = {
+  eaten_at: string;
+  meal_type: string;
+  title: string | null;
+  note: string | null;
+  meal_items: (Omit<MealItem, "id"> & { source: string })[];
+};
+export async function getAllItemsForExport(): Promise<ExportMeal[]> {
+  const PAGE = 500;
+  const all: ExportMeal[] = [];
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await supabase
+      .from("meals")
+      .select(
+        "eaten_at,meal_type,title,note,meal_items(name,grams,kcal,protein_g,carbs_g,fat_g,fiber_g,sugar_g,sodium_mg,source)",
+      )
+      .order("eaten_at", { ascending: true })
+      .order("id", { ascending: true }) // stable order across pages
+      .range(from, from + PAGE - 1);
+    if (error) throw error;
+    all.push(...((data ?? []) as unknown as ExportMeal[]));
+    if (!data || data.length < PAGE) return all;
+  }
 }
 
 // Reminder settings (profiles columns).

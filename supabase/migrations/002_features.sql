@@ -58,7 +58,7 @@ as $$
 declare
   v_id uuid := p_meal_id;
 begin
-  if jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) = 0 then
+  if p_items is null or jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) = 0 then
     raise exception 'A meal needs at least one item';
   end if;
 
