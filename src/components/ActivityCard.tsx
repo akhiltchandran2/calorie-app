@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { getActivity, type ActivityDay, type Workout } from "@/lib/data";
-import Icon, { type IconName } from "@/components/ui/Icon";
+import Icon from "@/components/ui/Icon";
 import CountUp from "@/components/ui/CountUp";
 
 // Apple Health activity for one day, synced by the iOS Shortcut. Hidden until
@@ -26,61 +26,56 @@ export default function ActivityCard({ day, start }: { day: string; start: Date 
   const workouts = data?.workouts ?? [];
   if (!data || (!a && workouts.length === 0)) return null;
 
-  const stat = (
-    icon: IconName,
+  const tile = (
+    cls: string,
+    label: string,
     value: number | null | undefined,
     unit: string,
-    label: string,
     delay: number,
-  ) =>
-    value === null || value === undefined ? null : (
-      <div className="flex flex-col items-center gap-1 rounded-2xl bg-surface-2 px-2 py-3 text-center">
-        <Icon name={icon} size={18} className="text-[var(--fat)]" />
-        <span className="text-lg font-black leading-none">
-          <CountUp value={value} delay={delay} />
-          <span className="text-xs font-semibold text-muted"> {unit}</span>
-        </span>
-        <span className="text-[11px] font-semibold text-muted">{label}</span>
-      </div>
-    );
+  ) => (
+    <div className={`card ${cls} flex min-h-28 flex-col justify-between rounded-3xl p-4`}>
+      <p className="text-sm">{label}</p>
+      <p className="text-3xl font-light tracking-[-0.04em]">
+        {value === null || value === undefined ? "–" : <CountUp value={value} delay={delay} />}
+        {unit && <span className="block text-sm tracking-normal opacity-80">{unit}</span>}
+      </p>
+    </div>
+  );
 
+  // Same language as the hero: a short sentence label, then flat tiles.
   return (
-    <section className="appear card w-full p-4" aria-label="Activity from Apple Health">
-      <div className="flex items-center gap-2">
-        <span className="grid h-9 w-9 place-items-center rounded-full bg-[var(--fat)]/15 text-[var(--fat)]">
-          <Icon name="run" size={20} filled />
-        </span>
-        <h2 className="flex-1 font-bold">Activity</h2>
-        <span className="text-xs font-semibold text-muted">Apple Health</span>
-      </div>
+    <section className="appear flex w-full flex-col gap-2.5" aria-label="Activity from Apple Health">
+      <p className="px-1 text-sm leading-tight">
+        Activity.
+        <br />
+        <span className="text-muted">From Apple Health.</span>
+      </p>
       {a && (
-        <div className="mt-3 grid grid-cols-3 gap-2">
-          {stat("flame", a.active_kcal, "kcal", "Active", 0)}
-          {stat("timer", a.exercise_min, "min", "Exercise", 80)}
-          {stat("steps", a.steps, "", "Steps", 160)}
+        <div className="grid grid-cols-3 gap-2.5">
+          {tile("mtile-2", "Active", a.active_kcal, "kcal", 0)}
+          {tile("mtile-3", "Exercise", a.exercise_min, "min", 80)}
+          {tile("mtile-3", "Steps", a.steps, "today", 160)}
         </div>
       )}
-      {workouts.length > 0 && (
-        <ul className="mt-3 flex flex-col gap-2">
-          {workouts.map((w) => (
-            <li key={w.id} className="flex items-center gap-3 rounded-2xl bg-surface-2 px-3 py-2.5">
-              <Icon name="run" size={20} className="shrink-0 text-muted" />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-bold">{w.name}</span>
-                <span className="block text-xs text-muted tabular-nums">
-                  {new Date(w.started_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
-                  {w.duration_min !== null && ` · ${Math.round(w.duration_min)} min`}
-                  {w.distance_km !== null &&
-                    ` · ${w.distance_km.toLocaleString(undefined, { maximumFractionDigits: 2 })} km`}
-                </span>
-              </span>
-              {w.kcal !== null && (
-                <span className="shrink-0 text-sm font-black tabular-nums">{Math.round(w.kcal)} kcal</span>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
+      {workouts.map((w) => (
+        <div key={w.id} className="card flex min-h-16 items-center gap-3 p-3">
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-surface-2">
+            <Icon name="run" size={22} className="text-muted" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate font-bold">{w.name}</span>
+            <span className="block text-xs text-muted tabular-nums">
+              {new Date(w.started_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
+              {w.duration_min !== null && ` · ${Math.round(w.duration_min)} min`}
+              {w.distance_km !== null &&
+                ` · ${w.distance_km.toLocaleString(undefined, { maximumFractionDigits: 2 })} km`}
+            </span>
+          </span>
+          {w.kcal !== null && (
+            <span className="shrink-0 text-lg font-black text-brand tabular-nums">{Math.round(w.kcal)}</span>
+          )}
+        </div>
+      ))}
     </section>
   );
 }

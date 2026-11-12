@@ -79,65 +79,57 @@ export default function WaterCard({ day }: { day: string }) {
   };
 
   const pct = Math.min(1, shown / goal);
-  const glasses = Math.min(16, Math.ceil(goal / GLASS));
-  const full = Math.floor(ml / GLASS);
+  const status = ml >= goal ? "DONE" : ml >= goal / 2 ? "ON TRACK" : "LOW";
+  const pill =
+    "rounded-full bg-black/10 px-2.5 py-0.5 text-[11px] font-semibold tracking-wide dark:bg-white/15";
+  const soft =
+    "inline-flex min-h-11 items-center justify-center rounded-full bg-black/10 px-4 text-sm font-semibold transition-transform active:scale-95 disabled:opacity-40 dark:bg-white/15";
 
   if (setup)
     return (
-      <section className="card flex w-full items-center gap-3 p-4" aria-label="Water">
-        <Icon name="water" size={24} className="shrink-0 text-[var(--water)]" />
-        <p className="text-sm text-muted">
-          Water log needs a database update. Run <b>supabase/migrations/003_water.sql</b> in Supabase.
+      <section className="card w-full rounded-3xl p-4" aria-label="Water">
+        <p className="text-sm">Water.</p>
+        <p className="mt-1 text-sm text-muted">
+          Needs a database update. Run <b>supabase/migrations/003_water.sql</b> in Supabase.
         </p>
       </section>
     );
 
+  // Same shape as the hero's macro tiles: label and status, big light number, bar.
   return (
-    <section className="card w-full p-4" aria-label="Water" aria-busy={!loaded}>
-      <div className="flex items-center gap-2">
-        <span className="grid h-9 w-9 place-items-center rounded-full bg-[var(--water)]/15 text-[var(--water)]">
-          <Icon name="water" size={20} filled />
-        </span>
-        <h2 className="flex-1 font-bold">Water</h2>
+    <section className="card mtile-1 w-full rounded-3xl p-4" aria-label="Water" aria-busy={!loaded}>
+      <div className="flex items-start justify-between">
+        <p className="text-sm">Water.</p>
+        <span className={pill}>{status}</span>
+      </div>
+      <p className="mt-3 text-4xl font-light tracking-[-0.04em] tabular-nums" aria-live="polite">
+        {Math.round(shown).toLocaleString()}
+        <span className="text-base tracking-normal"> / {goal.toLocaleString()} ml</span>
+      </p>
+      <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-black/10 dark:bg-white/15">
+        <div
+          className="h-full rounded-full bg-[var(--brand)] transition-[width] [[data-style=minimal]_&]:bg-current duration-300 motion-reduce:transition-none"
+          style={{ width: `${pct * 100}%` }}
+        />
+      </div>
+      <div className="mt-1.5 flex justify-between text-xs text-muted tabular-nums">
+        <span>{Math.floor(ml / GLASS)} glasses</span>
         <button
           type="button"
           onClick={() => setEditGoal(true)}
-          className="min-h-9 rounded-full px-2 text-sm font-semibold text-muted"
+          className="font-semibold underline-offset-2 hover:underline"
           aria-label={`Water goal ${goal.toLocaleString()} ml. Change`}
         >
           Goal {(goal / 1000).toLocaleString(undefined, { maximumFractionDigits: 1 })} L
         </button>
       </div>
 
-      <p className="mt-3 tabular-nums" aria-live="polite">
-        <span className="text-3xl font-black">{Math.round(shown).toLocaleString()}</span>
-        <span className="text-sm font-semibold text-muted"> / {goal.toLocaleString()} ml</span>
-      </p>
-      <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-surface-2">
-        <div
-          className="h-full rounded-full bg-[var(--water)] transition-[width] duration-300"
-          style={{ width: `${pct * 100}%` }}
-        />
-      </div>
-
-      <div className="mt-3 flex flex-wrap gap-1" aria-hidden>
-        {Array.from({ length: glasses }, (_, i) => (
-          <Icon
-            key={i}
-            name="water"
-            size={18}
-            filled={i < full}
-            className={i < full ? "text-[var(--water)]" : "text-muted/40"}
-          />
-        ))}
-      </div>
-
-      <div className="mt-3 flex gap-2">
+      <div className="mt-4 flex gap-2">
         <button
           type="button"
           onClick={() => change(-GLASS)}
           disabled={!loaded || ml === 0}
-          className="btn-secondary inline-flex min-h-11 items-center justify-center px-4 disabled:opacity-40"
+          className={soft}
           aria-label={`Remove ${GLASS} ml`}
         >
           <Icon name="minus" size={18} />
@@ -146,17 +138,12 @@ export default function WaterCard({ day }: { day: string }) {
           type="button"
           onClick={() => change(GLASS)}
           disabled={!loaded}
-          className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-[var(--water)] px-4 text-sm font-bold text-white transition-transform active:scale-95 disabled:opacity-40"
+          className="btn-primary inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 text-sm disabled:opacity-40"
         >
           <Icon name="plus" size={18} />
-          Glass · {GLASS} ml
+          {GLASS} ml
         </button>
-        <button
-          type="button"
-          onClick={() => change(500)}
-          disabled={!loaded}
-          className="btn-secondary inline-flex min-h-11 items-center justify-center px-4 text-sm disabled:opacity-40"
-        >
+        <button type="button" onClick={() => change(500)} disabled={!loaded} className={soft}>
           +500
         </button>
       </div>
@@ -170,7 +157,7 @@ export default function WaterCard({ day }: { day: string }) {
               onClick={() => saveGoal(g)}
               aria-pressed={g === goal}
               className={`min-h-12 rounded-2xl text-sm font-bold ${
-                g === goal ? "bg-[var(--water)] text-white" : "bg-surface-2"
+                g === goal ? "bg-[var(--brand)] text-[var(--brand-ink)]" : "bg-surface-2"
               }`}
             >
               {(g / 1000).toLocaleString(undefined, { maximumFractionDigits: 1 })} L

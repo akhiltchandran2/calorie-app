@@ -18,7 +18,6 @@
   --protein: #34c759;
   --carbs: #ffc107;
   --fat: #ff5a6e;
-  --water: #2f8cff;
   --danger: #c92a2a;
 }
 /* Dark theme: <html data-theme="dark"> is set by the inline script in
@@ -38,7 +37,6 @@
   --protein: #34c759;
   --carbs: #ffc107;
   --fat: #ff5a6e;
-  --water: #2f8cff;
   --danger: #ff6b6b;
 }
 /* Minimal style: flat surfaces, light-weight type, one accent color
@@ -134,6 +132,23 @@
 }
 [data-style="minimal"] :is(.font-black, .font-extrabold) {
   letter-spacing: -0.02em;
+}
+/* Section tiles: plain cards in Classic, the hero's flat tile colours in Minimal. */
+[data-style="minimal"] .mtile-1 {
+  background: var(--tile-1);
+  color: var(--tile-1-fg);
+}
+[data-style="minimal"] .mtile-2 {
+  background: var(--tile-2);
+  color: var(--tile-2-fg);
+}
+[data-style="minimal"] .mtile-3 {
+  background: var(--tile-3);
+  color: var(--tile-3-fg);
+}
+[data-style="minimal"] :is(.mtile-1, .mtile-2, .mtile-3) .text-muted {
+  color: inherit;
+  opacity: 0.75;
 }
 /* Blocks that exist in only one style. */
 [data-style="minimal"] .only-classic,
