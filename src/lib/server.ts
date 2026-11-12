@@ -26,10 +26,33 @@ const gemini = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 // model falls through to the next one. gemini-3.8-flash timed out and
 // gemini-3.6-flash returned 500, gemini-3.5-flash timed out, and
 // gemini-2.5-flash-lite is closed to new users in testing (2026-11-11).
-// The last entry retries the first model once, since 503s are short-lived.
+// The last entry retries the first model once, since overloads can be short-lived.
 const MODELS = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.5-flash-lite"];
-// Errors where another model may succeed: overload, server error, timeout, per-model quota.
+// Errors where another model may succeed: overload, server error, timeout, rate limit.
 const RETRYABLE = new Set([429, 500, 503, 504]);
+
+function errorText(err: unknown): string {
+  if (!(err instanceof Error)) return String(err);
+  const details = (err as Error & { details?: unknown }).details;
+  return `${err.message} ${details ? JSON.stringify(details) : ""}`;
+}
+
+function retryAfterSeconds(err: unknown): number | undefined {
+  const message = errorText(err);
+  const retryDelay = message.match(/retryDelay["']?\s*[:=]\s*["']?(\d+(?:\.\d+)?)\s*(s|ms)?/i);
+  if (retryDelay) {
+    const value = Number(retryDelay[1]) * (retryDelay[2]?.toLowerCase() === "ms" ? 0.001 : 1);
+    return Math.max(1, Math.ceil(value));
+  }
+  const retryInfo = (err as { headers?: Headers }).headers?.get?.("retry-after");
+  if (retryInfo) {
+    const seconds = Number(retryInfo);
+    if (Number.isFinite(seconds)) return Math.max(1, Math.ceil(seconds));
+    const dateSeconds = Math.ceil((Date.parse(retryInfo) - Date.now()) / 1000);
+    if (Number.isFinite(dateSeconds) && dateSeconds > 0) return dateSeconds;
+  }
+  return undefined;
+}
 
 // Calls Gemini for JSON matching `schema`, with model fallback, and validates
 // the reply with Zod. Returns the parsed value, or an error response to send.
@@ -44,6 +67,8 @@ export async function geminiJson<T>(
 
   let text: string | undefined;
   let lastStatus: number | undefined;
+  let lastError: unknown;
+  let quotaRetryAfter: number | undefined;
   for (const model of MODELS) {
     try {
       // generateContent measured ~5s per photo; the Interactions API took ~40s.
@@ -60,25 +85,33 @@ export async function geminiJson<T>(
       text = result.text;
       break;
     } catch (err) {
+      lastError = err;
       const isTimeout = err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError");
       lastStatus = isTimeout ? 504 : (err as { status?: number }).status;
-      console.error(
-        "Gemini API error",
-        model,
-        lastStatus,
-        err instanceof Error ? err.message.slice(0, 200) : err,
-      );
+      const description = errorText(err);
+      const isQuota = lastStatus === 429 && /RESOURCE_EXHAUSTED|quota/i.test(description);
+      const perModelQuota =
+        isQuota && /model.{0,30}(limit|quota)|(limit|quota).{0,30}model/i.test(description);
+      if (isQuota && !perModelQuota) {
+        quotaRetryAfter = retryAfterSeconds(err);
+        break;
+      }
+      console.error("Gemini API error", model, lastStatus, description.slice(0, 200));
       if (lastStatus === undefined || !RETRYABLE.has(lastStatus)) break;
     }
   }
   if (text === undefined) {
-    const error =
-      lastStatus === 429
-        ? "Free daily limit reached. Try later or add items by hand."
-        : lastStatus === 503 || lastStatus === 504
-          ? "Gemini is busy right now. Try again in a minute, or add items by hand."
-          : "Analysis service error. Try again.";
-    return { response: Response.json({ error }, { status: lastStatus === 429 ? 429 : 502 }) };
+    const quotaExhausted = lastStatus === 429 && /RESOURCE_EXHAUSTED|quota/i.test(errorText(lastError));
+    const error = quotaExhausted
+      ? "Daily free AI limit reached. Try again later, or add the meal by hand."
+      : lastStatus === 503 || lastStatus === 504
+        ? "Gemini is busy right now. Try again in a minute, or add items by hand."
+        : "Analysis service error. Try again.";
+    const headers =
+      quotaExhausted && quotaRetryAfter ? { "Retry-After": String(quotaRetryAfter) } : undefined;
+    return {
+      response: Response.json({ error }, { status: quotaExhausted ? 429 : 502, headers }),
+    };
   }
 
   const parsed = schema.safeParse(
