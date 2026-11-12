@@ -6,7 +6,7 @@ import { blobToBase64 } from "@/lib/image";
 import type { MealType } from "@/components/ui/types";
 import Icon, { type IconName } from "@/components/ui/Icon";
 import FoodSearch from "@/components/FoodSearch";
-import { AnalyzingChecklist, AnalyzingOverlay } from "@/components/Analyzing";
+import { AnalyzingScreen } from "@/components/Analyzing";
 import { applyFood } from "@/lib/foods";
 import {
   type Analysis,
@@ -218,11 +218,7 @@ export default function Review({
           className={`sticky top-0 z-10 relative overflow-hidden rounded-3xl ${photoShrunk ? "h-[120px]" : "h-[260px]"} transition-[height] duration-300 motion-reduce:transition-none`}
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={photoUrl}
-            alt="Meal photo"
-            className={`h-full w-full object-cover ${status === "analyzing" ? "photo-analyzing" : ""}`}
-          />
+          <img src={photoUrl} alt="Meal photo" className="h-full w-full object-cover" />
           {status === "ready" &&
             (() => {
               const tagged = items.filter((i) => i.box);
@@ -291,11 +287,12 @@ export default function Review({
                 </>
               );
             })()}
-          {status === "analyzing" && <AnalyzingOverlay />}
         </div>
       )}
 
-      {status === "analyzing" && <AnalyzingChecklist />}
+      {status === "analyzing" && photoUrl && (
+        <AnalyzingScreen photoUrl={photoUrl} onCancel={() => onClose(false)} />
+      )}
 
       {status !== "analyzing" && (
         <>

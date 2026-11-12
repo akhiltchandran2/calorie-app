@@ -300,15 +300,6 @@ body {
     opacity: 0.45;
   }
 }
-.scan-line {
-  position: absolute;
-  left: 0;
-  right: 0;
-  height: 3px;
-  background: var(--brand);
-  box-shadow: 0 0 18px 4px var(--brand);
-  animation: scan 1.6s ease-in-out infinite alternate;
-}
 @keyframes pop {
   0% {
     transform: scale(1);
@@ -335,171 +326,112 @@ body {
     background-position: -200% 0;
   }
 }
-@keyframes scan {
-  from {
-    top: 8%;
-  }
-  to {
-    top: 92%;
-  }
+/* Full-screen analysis (Analyzing.tsx). The beam sweeps down and back; the
+   edge sketch is revealed above it (clip-path runs in step with the beam). */
+.analyze-screen {
+  --scan: 3.2s;
+  --glow: color-mix(in oklab, var(--accent) 65%, #fff);
+  animation: fade-in 0.3s ease;
 }
-/* Photo analysis effects (Analyzing.tsx). The photo cycles through scan-like
-   filters and slowly zooms; overlays add a dot grid, a sweeping beam, corner
-   brackets and detection boxes. */
-.photo-analyzing {
-  animation:
-    photo-filter 4.8s ease-in-out infinite,
-    photo-zoom 9s ease-in-out infinite alternate;
-}
-@keyframes photo-filter {
-  0%,
-  100% {
-    filter: grayscale(1) contrast(1.25) brightness(0.75);
-  }
-  33% {
-    filter: saturate(1.8) contrast(1.15) brightness(0.8) hue-rotate(-25deg);
-  }
-  66% {
-    filter: sepia(0.7) saturate(2.4) hue-rotate(70deg) brightness(0.7) contrast(1.2);
-  }
+.analyze-photo {
+  animation: photo-zoom 12s ease-in-out infinite alternate;
 }
 @keyframes photo-zoom {
+  to {
+    transform: scale(1.06);
+  }
+}
+.analyze-reveal {
+  clip-path: inset(0 0 100% 0);
+  animation: reveal var(--scan) ease-in-out infinite alternate;
+}
+@keyframes reveal {
   from {
-    transform: scale(1);
+    clip-path: inset(0 0 100% 0);
   }
   to {
-    transform: scale(1.08);
+    clip-path: inset(0 0 0 0);
   }
 }
-.analyze-overlay {
-  background: radial-gradient(ellipse at center, transparent 40%, rgb(0 0 0 / 0.55));
+.analyze-edges {
+  background: var(--glow);
+  mask-size: 100% 100%;
 }
-.analyze-grid {
-  position: absolute;
-  inset: 0;
-  background-image: radial-gradient(rgb(255 255 255 / 0.55) 1px, transparent 1.4px);
-  background-size: 14px 14px;
-  /* Grid shows only in a band that travels with the beam. */
-  mask-image: linear-gradient(to bottom, transparent 0%, #000 45%, #000 55%, transparent 100%);
-  mask-size: 100% 200%;
-  mask-repeat: no-repeat;
-  animation: grid-band 2.4s ease-in-out infinite alternate;
-  opacity: 0.6;
+.analyze-glow {
+  filter: drop-shadow(0 0 2px var(--glow)) drop-shadow(0 0 8px var(--accent));
+  animation: edges-flicker 1.8s ease-in-out infinite;
 }
-@keyframes grid-band {
-  from {
-    mask-position: 0 100%;
-  }
-  to {
-    mask-position: 0 0%;
+@keyframes edges-flicker {
+  50% {
+    opacity: 0.75;
   }
 }
-.scan-beam {
+.analyze-beam {
   position: absolute;
   left: 0;
   right: 0;
-  height: 70px;
-  background: linear-gradient(
-    to bottom,
-    transparent,
-    color-mix(in oklab, var(--accent, #9fd38b) 35%, transparent) 85%,
-    var(--accent, #9fd38b)
-  );
-  border-bottom: 2px solid #fff;
-  box-shadow: 0 6px 22px 2px var(--accent, #9fd38b);
-  animation: beam 2.4s ease-in-out infinite alternate;
+  height: 2px;
+  top: 0;
+  background: #fff;
+  box-shadow:
+    0 0 6px 2px #fff,
+    0 0 18px 6px var(--glow),
+    0 0 48px 14px color-mix(in oklab, var(--accent) 70%, transparent);
+  animation: beam-sweep var(--scan) ease-in-out infinite alternate;
 }
-@keyframes beam {
+/* Soft light trailing behind the beam. */
+.analyze-beam::before {
+  content: "";
+  position: absolute;
+  inset: -90px 0 2px;
+  background: linear-gradient(to bottom, transparent, color-mix(in oklab, var(--accent) 28%, transparent));
+}
+@keyframes beam-sweep {
   from {
-    top: -70px;
+    top: 0;
   }
   to {
     top: calc(100% - 2px);
   }
 }
-.analyze-corner {
+.analyze-sparkle {
   position: absolute;
-  width: 26px;
-  height: 26px;
-  border: 0 solid #fff;
-  animation: corner-breathe 1.6s ease-in-out infinite;
-}
-.analyze-corner-tl {
-  top: 14px;
-  left: 14px;
-  border-top-width: 3px;
-  border-left-width: 3px;
-  border-top-left-radius: 12px;
-}
-.analyze-corner-tr {
-  top: 14px;
-  right: 14px;
-  border-top-width: 3px;
-  border-right-width: 3px;
-  border-top-right-radius: 12px;
-}
-.analyze-corner-bl {
-  bottom: 14px;
-  left: 14px;
-  border-bottom-width: 3px;
-  border-left-width: 3px;
-  border-bottom-left-radius: 12px;
-}
-.analyze-corner-br {
-  bottom: 14px;
-  right: 14px;
-  border-bottom-width: 3px;
-  border-right-width: 3px;
-  border-bottom-right-radius: 12px;
-}
-@keyframes corner-breathe {
-  50% {
-    opacity: 0.5;
-    scale: 0.92;
-  }
-}
-.analyze-reticle {
-  position: absolute;
-  border: 1.5px dashed rgb(255 255 255 / 0.9);
-  border-radius: 14px;
-  opacity: 0;
-  animation: reticle 2.7s ease-in-out infinite;
-}
-.analyze-reticle span {
-  position: absolute;
-  top: -10px;
-  left: 10px;
-  border-radius: 999px;
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 -3px;
+  border-radius: 50%;
   background: #fff;
-  color: #111;
-  padding: 1px 8px;
-  font-size: 10px;
-  font-weight: 500;
+  box-shadow:
+    0 0 6px 2px var(--glow),
+    0 0 14px 4px color-mix(in oklab, var(--accent) 50%, transparent);
+  opacity: 0;
+  animation: sparkle 2.4s ease-in-out infinite;
 }
-@keyframes reticle {
-  0% {
+@keyframes sparkle {
+  0%,
+  100% {
     opacity: 0;
-    transform: scale(1.25);
+    transform: scale(0.3);
   }
-  15%,
-  60% {
+  20% {
     opacity: 1;
     transform: scale(1);
   }
-  80%,
-  100% {
+  45% {
     opacity: 0;
-    transform: scale(0.96);
+    transform: scale(0.5);
   }
 }
-.analyze-status {
+.analyze-title {
   animation: fade-up 0.35s ease;
 }
-.analyze-step {
-  animation: fade-up 0.35s ease backwards;
-}
-.analyze-pulse {
+.analyze-dot {
   animation: breathe 0.9s ease-in-out infinite;
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

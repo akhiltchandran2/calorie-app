@@ -1,142 +1,232 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Icon, { type IconName } from "@/components/ui/Icon";
+import Icon from "@/components/ui/Icon";
 
-// Playful "AI at work" visuals shown while /api/analyze runs. Purely cosmetic:
-// the numbers that flicker here are random and never shown as results.
+// Full-screen "AI at work" view shown while /api/analyze runs. A beam sweeps
+// over the photo; above it the photo turns into a glowing edge sketch (Sobel
+// edges computed on the device), with sparkles on the strongest edges. Below,
+// a checklist ticks through the steps. Purely cosmetic: the flickering
+// numbers are random and never shown as results.
 
-const LOADING_LINES = [
-  "Sniffing the pixels…",
-  "Counting every grain…",
-  "Weighing it with my eyes…",
-  "Consulting the snack oracle…",
-];
+const STEPS = ["Finding the foods", "Estimating portions", "Counting calories & macros", "Double-checking"];
+const STEP_MS = 1400;
 
-// Fake detection boxes that pop in and out over the photo (percent of frame).
-const RETICLES = [
-  { left: 14, top: 22, w: 30, h: 34, label: "carbs?", delay: 0 },
-  { left: 54, top: 14, w: 32, h: 30, label: "protein?", delay: 0.9 },
-  { left: 36, top: 54, w: 34, h: 30, label: "fat?", delay: 1.8 },
-];
+type Sketch = { mask: string; width: number; height: number; sparkles: { x: number; y: number }[] };
 
-// Overlay for the photo: filtered image look, dot grid, scan beam, corner
-// brackets, detection boxes and a rotating status line.
-export function AnalyzingOverlay() {
-  const [line, setLine] = useState(0);
-  useEffect(() => {
-    const t = setInterval(() => setLine((l) => (l + 1) % LOADING_LINES.length), 1600);
-    return () => clearInterval(t);
-  }, []);
+// Edge map of the photo as a PNG whose alpha is edge strength, plus a few
+// strong-edge points (in percent) for sparkles.
+async function sketchPhoto(src: string): Promise<Sketch> {
+  const img = new Image();
+  img.src = src;
+  await img.decode();
+  const scale = Math.min(1, 480 / Math.max(img.naturalWidth, img.naturalHeight));
+  const w = Math.max(3, Math.round(img.naturalWidth * scale));
+  const h = Math.max(3, Math.round(img.naturalHeight * scale));
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
+  ctx.filter = "blur(1px)";
+  ctx.drawImage(img, 0, 0, w, h);
+  const px = ctx.getImageData(0, 0, w, h);
+  const d = px.data;
 
-  return (
-    <div className="analyze-overlay absolute inset-0">
-      <div className="analyze-grid" aria-hidden />
-      <div className="scan-beam" aria-hidden />
-      {(["tl", "tr", "bl", "br"] as const).map((c) => (
-        <span key={c} className={`analyze-corner analyze-corner-${c}`} aria-hidden />
-      ))}
-      {RETICLES.map((r) => (
-        <div
-          key={r.label}
-          className="analyze-reticle"
-          style={{
-            left: `${r.left}%`,
-            top: `${r.top}%`,
-            width: `${r.w}%`,
-            height: `${r.h}%`,
-            animationDelay: `${r.delay}s`,
-          }}
-          aria-hidden
-        >
-          <span>{r.label}</span>
-        </div>
-      ))}
-      <div className="absolute inset-x-0 bottom-4 flex justify-center">
-        <p
-          key={line}
-          className="analyze-status rounded-full bg-black/55 px-4 py-1.5 text-sm font-semibold text-white backdrop-blur-md"
-          aria-live="polite"
-        >
-          {LOADING_LINES[line]}
-        </p>
-      </div>
-    </div>
-  );
+  const gray = new Float32Array(w * h);
+  for (let i = 0; i < w * h; i++) gray[i] = d[i * 4] * 0.299 + d[i * 4 + 1] * 0.587 + d[i * 4 + 2] * 0.114;
+
+  const mag = new Float32Array(w * h);
+  for (let y = 1; y < h - 1; y++) {
+    for (let x = 1; x < w - 1; x++) {
+      const i = y * w + x;
+      const gx =
+        gray[i - w + 1] +
+        2 * gray[i + 1] +
+        gray[i + w + 1] -
+        gray[i - w - 1] -
+        2 * gray[i - 1] -
+        gray[i + w - 1];
+      const gy =
+        gray[i + w - 1] +
+        2 * gray[i + w] +
+        gray[i + w + 1] -
+        gray[i - w - 1] -
+        2 * gray[i - w] -
+        gray[i - w + 1];
+      mag[i] = Math.hypot(gx, gy);
+    }
+  }
+
+  // Thresholds from the image itself so dark and bright photos both read.
+  const sorted = Float32Array.from(mag).sort();
+  const low = sorted[Math.floor(sorted.length * 0.8)] || 1;
+  const high = Math.max(low + 1, sorted[Math.floor(sorted.length * 0.985)]);
+
+  const strong: number[] = [];
+  for (let i = 0; i < w * h; i++) {
+    const a = Math.min(1, Math.max(0, (mag[i] - low) / (high - low)));
+    d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = 255;
+    d[i * 4 + 3] = Math.round(Math.sqrt(a) * 255); // sqrt lifts faint edges
+    if (mag[i] >= high) strong.push(i);
+  }
+  ctx.putImageData(px, 0, 0);
+
+  const sparkles = Array.from({ length: Math.min(18, strong.length) }, () => {
+    const i = strong[Math.floor(Math.random() * strong.length)];
+    return { x: ((i % w) / w) * 100, y: (Math.floor(i / w) / h) * 100 };
+  });
+  return { mask: canvas.toDataURL("image/png"), width: w, height: h, sparkles };
 }
 
-type Step = { icon: IconName; label: string; unit: string; max: number };
+function useViewport() {
+  const [size, setSize] = useState({ w: 0, h: 0 });
+  useEffect(() => {
+    const update = () => setSize({ w: window.innerWidth, h: window.innerHeight });
+    update();
+    window.addEventListener("resize", update);
+    return () => window.removeEventListener("resize", update);
+  }, []);
+  return size;
+}
 
-const STEPS: Step[] = [
-  { icon: "meal", label: "Spotting foods", unit: "items", max: 6 },
-  { icon: "target", label: "Estimating portions", unit: "g", max: 600 },
-  { icon: "flame", label: "Counting calories", unit: "kcal", max: 900 },
-  { icon: "food-protein", label: "Measuring protein", unit: "g", max: 60 },
-  { icon: "food-grain", label: "Weighing carbs", unit: "g", max: 120 },
-  { icon: "food-snack", label: "Checking fat", unit: "g", max: 50 },
-  { icon: "food-veg", label: "Fiber, sugar & sodium", unit: "mg", max: 900 },
-];
-
-const STEP_MS = 1100;
-
-// Checklist under the photo. Steps tick off one by one; the active one shows
-// scrambling digits. The last step stays active until the result arrives.
-export function AnalyzingChecklist() {
-  const [active, setActive] = useState(0);
-  const [scramble, setScramble] = useState(0);
+export function AnalyzingScreen({ photoUrl, onCancel }: { photoUrl: string; onCancel: () => void }) {
+  const [sketch, setSketch] = useState<Sketch | null>(null);
+  const [step, setStep] = useState(0);
+  const [tick, setTick] = useState(0);
+  const view = useViewport();
 
   useEffect(() => {
-    const t = setInterval(() => setActive((a) => Math.min(STEPS.length - 1, a + 1)), STEP_MS);
+    let live = true;
+    sketchPhoto(photoUrl)
+      .then((s) => live && setSketch(s))
+      .catch(() => {}); // no sketch: the plain photo and beam still show
+    return () => {
+      live = false;
+    };
+  }, [photoUrl]);
+
+  useEffect(() => {
+    const t = setInterval(() => setStep((s) => Math.min(STEPS.length - 1, s + 1)), STEP_MS);
     return () => clearInterval(t);
   }, []);
 
   useEffect(() => {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const t = setInterval(() => setScramble(Math.random()), 70);
+    const t = setInterval(() => setTick((n) => n + 1), 90);
     return () => clearInterval(t);
   }, []);
 
-  // Eases toward 100% but never reaches it until the real result replaces this.
-  const progress = Math.min(94, ((active + 1) / STEPS.length) * 90);
+  // Lock page scroll behind the full-screen layer.
+  useEffect(() => {
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, []);
+
+  // A box the size of the photo scaled to cover the screen, so the sketch,
+  // sparkles and beam line up with the photo.
+  const s = sketch && view.w ? Math.max(view.w / sketch.width, view.h / sketch.height) : 0;
+  const box = s
+    ? { width: sketch!.width * s, height: sketch!.height * s }
+    : { width: "100%", height: "100%" };
+
+  const rand = (max: number, salt: number) =>
+    Math.round(((Math.sin(tick * 12.9898 + salt * 78.233) + 1) / 2) * max);
+  const readouts = [
+    { label: "kcal", value: rand(900, 1) },
+    { label: "protein", value: `${rand(60, 2)}g` },
+    { label: "carbs", value: `${rand(120, 3)}g` },
+    { label: "fat", value: `${rand(50, 4)}g` },
+  ];
 
   return (
-    <section className="card space-y-1 p-4" aria-label="Analyzing meal" aria-busy>
-      <div className="mb-3 flex items-center justify-between">
-        <p className="section-label">AI is checking</p>
-        <span className="text-xs tabular-nums text-muted">{Math.round(progress)}%</span>
+    <div
+      className="analyze-screen fixed inset-0 z-40 overflow-hidden bg-black"
+      role="dialog"
+      aria-label="Analyzing meal"
+    >
+      <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2" style={box}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={photoUrl} alt="" className="analyze-photo h-full w-full object-cover" />
       </div>
-      <div className="mb-3 h-1 overflow-hidden rounded-full bg-surface-2">
-        <div
-          className="h-full rounded-full bg-brand transition-[width] duration-700 ease-out"
-          style={{ width: `${progress}%` }}
-        />
-      </div>
-      <ul className="space-y-0.5">
-        {STEPS.map((step, i) => {
-          const done = i < active;
-          const current = i === active;
-          return (
-            <li
-              key={step.label}
-              className={`analyze-step flex items-center gap-3 rounded-xl px-2 py-1.5 transition-opacity duration-300 ${
-                i > active ? "opacity-35" : "opacity-100"
-              } ${current ? "bg-surface-2" : ""}`}
-            >
+      {sketch && (
+        // Clipped to the screen (not the photo box) so it tracks the beam.
+        <div className="analyze-reveal absolute inset-0" aria-hidden>
+          <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2" style={box}>
+            <div className="absolute inset-0 bg-black/85" />
+            {/* Glow sits on a wrapper: a filter on the masked layer itself is masked away. */}
+            <div className="analyze-glow absolute inset-0">
+              <div
+                className="analyze-edges absolute inset-0"
+                style={{ maskImage: `url(${sketch.mask})`, WebkitMaskImage: `url(${sketch.mask})` }}
+              />
+            </div>
+            {sketch.sparkles.map((p, i) => (
               <span
-                className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg ${
-                  done ? "bg-ink text-[var(--ink-fg)]" : "bg-surface-2 text-muted"
-                } ${current ? "analyze-pulse text-brand" : ""}`}
+                key={i}
+                className="analyze-sparkle"
+                style={{ left: `${p.x}%`, top: `${p.y}%`, animationDelay: `${(i * 0.37) % 2.4}s` }}
+              />
+            ))}
+          </div>
+        </div>
+      )}
+      <div className="analyze-beam" aria-hidden />
+
+      <div className="absolute inset-x-0 bottom-0 h-[55%] bg-gradient-to-t from-black via-black/80 to-transparent" />
+
+      <button
+        onClick={onCancel}
+        aria-label="Cancel"
+        className="absolute left-4 top-[max(1rem,env(safe-area-inset-top))] grid h-11 w-11 place-items-center rounded-full bg-black/50 text-white backdrop-blur-md"
+      >
+        <Icon name="close" />
+      </button>
+
+      <div className="absolute inset-x-0 bottom-0 mx-auto max-w-sm px-6 pb-[max(2.5rem,env(safe-area-inset-bottom))] text-white">
+        <p key={step} className="analyze-title text-center text-2xl font-semibold" aria-live="polite">
+          {STEPS[step]}
+        </p>
+        <div className="mt-3 flex justify-center gap-2" aria-hidden>
+          {readouts.map((r) => (
+            <span
+              key={r.label}
+              className="min-w-[4.6rem] rounded-full bg-white/10 px-2.5 py-1 text-center text-[11px] tabular-nums text-white/80 backdrop-blur-md"
+            >
+              {r.value} <span className="text-white/45">{r.label}</span>
+            </span>
+          ))}
+        </div>
+        <ul className="mx-auto mt-6 w-fit space-y-3">
+          {STEPS.map((label, i) => {
+            const done = i < step;
+            const current = i === step;
+            return (
+              <li
+                key={label}
+                className={`flex items-center gap-3 text-[15px] transition-opacity duration-300 ${
+                  done || current ? "opacity-100" : "opacity-45"
+                }`}
               >
-                <Icon name={done ? "check" : step.icon} size={15} />
-              </span>
-              <span className="flex-1 truncate text-sm">{step.label}</span>
-              <span className="w-20 text-right text-xs tabular-nums text-muted">
-                {done ? "done" : current ? `${Math.round(scramble * step.max)} ${step.unit}` : ""}
-              </span>
-            </li>
-          );
-        })}
-      </ul>
-    </section>
+                <span
+                  className={`grid h-6 w-6 shrink-0 place-items-center rounded-full ${
+                    done ? "bg-[var(--accent)] text-[var(--accent-fg)]" : "border-2 border-white/70"
+                  }`}
+                >
+                  {done ? (
+                    <Icon name="check" size={14} />
+                  ) : current ? (
+                    <span className="analyze-dot h-2 w-2 rounded-full bg-[var(--accent)]" />
+                  ) : null}
+                </span>
+                {label}
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    </div>
   );
 }
