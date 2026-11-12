@@ -44,6 +44,102 @@ function MacroPill({ label, grams, color }: { label: string; grams: number; colo
     </span>
   );
 }
+
+// Word status for a value against its goal, shown as a pill on Minimal tiles.
+function status(value: number, goal: number) {
+  const pct = value / Math.max(1, goal);
+  return pct > 1.05 ? "OVER" : pct >= 0.5 ? "ON TRACK" : "LOW";
+}
+
+// Minimal style hero (hidden in Classic): big light-weight number and a bento
+// grid of flat green tiles, after the reference in the Minimal theme request.
+function MinimalHero({
+  kcal,
+  left,
+  goals,
+  protein,
+  carbs,
+  fat,
+  streak,
+  showEaten,
+  onFlip,
+}: {
+  kcal: number;
+  left: number;
+  goals: Goals;
+  protein: number;
+  carbs: number;
+  fat: number;
+  streak: number;
+  showEaten: boolean;
+  onFlip: () => void;
+}) {
+  const pill =
+    "rounded-full bg-black/10 px-2.5 py-0.5 text-[11px] font-semibold tracking-wide dark:bg-white/15";
+  return (
+    <div className="only-minimal w-full">
+      <div className="flex items-start justify-between">
+        <p className="text-sm leading-tight">
+          Budget.
+          <br />
+          <span className="text-muted">{goals.goal_kcal.toLocaleString()} kcal a day.</span>
+        </p>
+        {streak > 0 && (
+          <p className="text-right text-sm text-muted">
+            <span aria-hidden>↑</span>
+            <br />
+            {streak} day streak
+          </p>
+        )}
+      </div>
+      <button
+        onClick={onFlip}
+        aria-pressed={showEaten}
+        aria-label={`Show ${showEaten ? "calories left" : "calories eaten"}`}
+        className="mt-4 block text-left"
+      >
+        <span className="block text-[88px] font-light leading-[0.9] tracking-tight text-brand tabular-nums">
+          {Math.round(showEaten ? kcal : Math.abs(left)).toLocaleString()}
+        </span>
+        <span className="mt-2 block text-sm text-muted">
+          {showEaten ? "kcal eaten" : left >= 0 ? "kcal left" : "kcal over"}
+        </span>
+      </button>
+      <div className="mt-5 grid grid-cols-2 gap-2.5">
+        <div className="col-span-2 flex items-start justify-between rounded-3xl bg-tile-1 p-4 text-tile-1-fg">
+          <div>
+            <p className="text-sm">Protein.</p>
+            <p className="mt-3 text-4xl font-light tabular-nums">
+              {Math.round(protein)}
+              <span className="text-base"> / {goals.goal_protein_g} g</span>
+            </p>
+          </div>
+          <span className={pill}>{status(protein, goals.goal_protein_g)}</span>
+        </div>
+        <div className="row-span-2 flex min-h-48 flex-col justify-between rounded-3xl bg-tile-3 p-4 text-tile-3-fg">
+          <p className="text-sm">Carbs</p>
+          <p className="text-4xl font-light tabular-nums">
+            {Math.round(carbs)}
+            <span className="block text-sm opacity-80">of {goals.goal_carbs_g} g</span>
+          </p>
+        </div>
+        <div className="rounded-3xl bg-tile-2 p-4 text-tile-2-fg">
+          <p className="text-sm">Fat</p>
+          <p className="mt-2 text-3xl font-light tabular-nums">
+            {Math.round(fat)}
+            <span className="text-sm"> / {goals.goal_fat_g} g</span>
+          </p>
+        </div>
+        <div className="rounded-3xl bg-tile-2 p-4 text-tile-2-fg">
+          <p className="text-sm">Eaten</p>
+          <p className="mt-2 text-3xl font-light tabular-nums">{Math.round(kcal).toLocaleString()}</p>
+          <span className={pill}>{status(kcal, goals.goal_kcal)}</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function Today({
   onSnap,
   onType,
@@ -227,11 +323,22 @@ export default function Today({
         </section>
       ) : (
         <section className="flex flex-col items-center gap-4" aria-label="Daily progress">
+          <MinimalHero
+            kcal={day.kcal}
+            left={left}
+            goals={goals}
+            protein={day.protein_g}
+            carbs={day.carbs_g}
+            fat={day.fat_g}
+            streak={streak}
+            showEaten={showEaten}
+            onFlip={() => setShowEaten((v) => !v)}
+          />
           <button
             onClick={() => setShowEaten((v) => !v)}
             aria-pressed={showEaten}
             aria-label={`Show ${showEaten ? "calories left" : "calories eaten"}`}
-            className="rounded-3xl"
+            className="only-classic rounded-3xl"
           >
             <Gauge value={day.kcal} goal={goals.goal_kcal} className={celebrate ? "ring-pop" : ""}>
               <div className="text-[56px] font-black leading-none tabular-nums">
@@ -247,7 +354,7 @@ export default function Today({
               </div>
             </Gauge>
           </button>
-          <div className="grid w-full grid-cols-3 gap-2">
+          <div className="only-classic grid w-full grid-cols-3 gap-2">
             <div className="card p-3">
               <MacroRing
                 label="Protein"

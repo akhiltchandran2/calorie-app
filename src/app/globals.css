@@ -39,6 +39,64 @@
   --fat: #ff5a6e;
   --danger: #ff6b6b;
 }
+/* Minimal style: flat, green, light-weight type (Me > Appearance > Style).
+   Same token names as Classic, so every screen restyles without changes. */
+:root[data-style="minimal"] {
+  --background: #e7e6e2;
+  --foreground: #1c3a33;
+  --surface: #f3f2ef;
+  --surface-2: #dddcd7;
+  --muted: #55655f;
+  --brand: #1f9d6b;
+  --brand-ink: #fff;
+  --ink: #1e4d45;
+  --ink-fg: #eef7f1;
+  --peach: #cfe8c4;
+  --protein: #1f9d6b;
+  --carbs: #7cc46a;
+  --fat: #1e4d45;
+  --tile-1: #9fd38b;
+  --tile-1-fg: #1c3a33;
+  --tile-2: #22a06b;
+  --tile-2-fg: #0f2a24;
+  --tile-3: #1e4d45;
+  --tile-3-fg: #a8e0b4;
+}
+:root[data-style="minimal"][data-theme="dark"] {
+  --background: #0e1412;
+  --foreground: #e3eee8;
+  --surface: #17201d;
+  --surface-2: #22302b;
+  --muted: #93a79f;
+  --brand: #3cc48a;
+  --brand-ink: #0e1412;
+  --ink: #9fd38b;
+  --ink-fg: #0e1412;
+  --peach: #1d3a2f;
+  --protein: #3cc48a;
+  --carbs: #9fd38b;
+  --fat: #5fb3a0;
+  --tile-1: #2f5a3a;
+  --tile-1-fg: #d6f1cc;
+  --tile-2: #1f7a55;
+  --tile-2-fg: #e3f6ec;
+  --tile-3: #12302a;
+  --tile-3-fg: #8fdca6;
+}
+/* Minimal: flat cards and lighter type. Screens use font-black/font-extrabold
+   for emphasis; Minimal maps those to a medium weight. */
+[data-style="minimal"] .card {
+  box-shadow: none;
+}
+[data-style="minimal"] :is(.font-black, .font-extrabold) {
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+/* Blocks that exist in only one style. */
+[data-style="minimal"] .only-classic,
+:root:not([data-style="minimal"]) .only-minimal {
+  display: none;
+}
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -48,6 +106,12 @@
   --color-brand: var(--brand);
   --color-ink: var(--ink);
   --color-peach: var(--peach);
+  --color-tile-1: var(--tile-1);
+  --color-tile-1-fg: var(--tile-1-fg);
+  --color-tile-2: var(--tile-2);
+  --color-tile-2-fg: var(--tile-2-fg);
+  --color-tile-3: var(--tile-3);
+  --color-tile-3-fg: var(--tile-3-fg);
   --color-danger: var(--danger);
   --font-sans: var(--font-geist-sans);
 }

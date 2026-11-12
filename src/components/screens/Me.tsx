@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { DEFAULT_GOALS, getGoals, updateGoals, type Goals } from "@/lib/data";
 import { supabase } from "@/lib/supabase";
-import { useTheme, type ThemePref } from "@/lib/theme";
+import { useStyle, useTheme, type StylePref, type ThemePref } from "@/lib/theme";
 import Icon from "@/components/ui/Icon";
 import Sheet from "@/components/ui/Sheet";
 import Skeleton from "@/components/ui/Skeleton";
@@ -20,6 +20,10 @@ const MACROS = [
   { key: "goal_fat_g", label: "Fat", kcalPerGram: 9, color: "var(--fat)" },
 ] as const;
 
+const STYLE_OPTIONS: { value: StylePref; label: string }[] = [
+  { value: "classic", label: "Classic" },
+  { value: "minimal", label: "Minimal" },
+];
 const THEME_OPTIONS: { value: ThemePref; label: string }[] = [
   { value: "system", label: "System" },
   { value: "light", label: "Light" },
@@ -28,6 +32,7 @@ const THEME_OPTIONS: { value: ThemePref; label: string }[] = [
 
 export default function Me() {
   const [theme, setTheme] = useTheme();
+  const [style, setStyle] = useStyle();
   const [email, setEmail] = useState("");
   const [goals, setGoals] = useState<Goals>(DEFAULT_GOALS);
   const [draft, setDraft] = useState<Goals>(DEFAULT_GOALS);
@@ -193,29 +198,10 @@ export default function Me() {
       </SettingsGroup>
 
       <SettingsGroup title="Appearance">
-        <div className="px-4 py-3">
-          <div
-            role="radiogroup"
-            aria-label="Theme"
-            className="grid grid-cols-3 gap-1 rounded-2xl bg-surface-2 p-1"
-          >
-            {THEME_OPTIONS.map(({ value, label }) => (
-              <button
-                key={value}
-                role="radio"
-                aria-checked={theme === value}
-                onClick={() => setTheme(value)}
-                className={`min-h-11 rounded-xl text-sm font-bold transition-colors ${
-                  theme === value ? "bg-surface text-foreground shadow-sm" : "text-muted"
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-          <p className="mt-2 px-1 text-xs text-muted">
-            System follows your phone&apos;s light or dark setting.
-          </p>
+        <div className="space-y-4 px-4 py-4">
+          <Segmented label="Style" value={style} options={STYLE_OPTIONS} onChange={setStyle} />
+          <Segmented label="Mode" value={theme} options={THEME_OPTIONS} onChange={setTheme} />
+          <p className="px-1 text-xs text-muted">System follows your phone&apos;s light or dark setting.</p>
         </div>
       </SettingsGroup>
 
@@ -334,5 +320,44 @@ function SettingsRow({
       </span>
       <Icon name="chevron" size={18} />
     </button>
+  );
+}
+
+// Labelled segmented control (radio group) used for the appearance settings.
+function Segmented<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: T;
+  options: { value: T; label: string }[];
+  onChange: (value: T) => void;
+}) {
+  return (
+    <div>
+      <p className="mb-1.5 px-1 text-sm font-semibold">{label}</p>
+      <div
+        role="radiogroup"
+        aria-label={label}
+        className="grid gap-1 rounded-2xl bg-surface-2 p-1"
+        style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
+      >
+        {options.map((option) => (
+          <button
+            key={option.value}
+            role="radio"
+            aria-checked={value === option.value}
+            onClick={() => onChange(option.value)}
+            className={`min-h-11 rounded-xl text-sm font-bold transition-colors ${
+              value === option.value ? "bg-surface text-foreground shadow-sm" : "text-muted"
+            }`}
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }
