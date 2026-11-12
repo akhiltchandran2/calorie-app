@@ -59,6 +59,8 @@ export type DraftItem = Omit<DetectedItem, "box"> & { box: [number, number, numb
 
 export const MAX_GRAMS = 5000;
 
+export const UNITS = { katori: 150, ladle: 60, cup: 200, tbsp: 15, tsp: 5 } as const;
+
 // Typical weight of one piece of common countable foods, in grams.
 const PIECE_GRAMS: [RegExp, number][] = [
   [/\b(?:p(a|o)rott?a|parotta|lachha)s?\b/i, 90],
