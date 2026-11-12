@@ -9,6 +9,9 @@ import {
   getStreak,
   getWeekKcal,
   logAgain,
+  getDayTotals,
+  saveFavorite,
+  type DayTotals,
   type Goals,
   type Meal,
 } from "@/lib/data";
@@ -20,6 +23,8 @@ import Toast from "@/components/ui/Toast";
 import type { MealType } from "@/components/ui/types";
 import { supabase } from "@/lib/supabase";
 import Icon from "@/components/ui/Icon";
+import History from "@/components/History";
+import Insights from "@/components/Insights";
 
 const TYPES: MealType[] = ["breakfast", "lunch", "dinner", "snack"];
 const titleCase = (value: string) => value[0].toUpperCase() + value.slice(1);
@@ -166,12 +171,14 @@ export default function Today({
   onSnap,
   onType,
   onAddMeal,
+  onEditMeal,
   onOpenMe,
   celebrate,
 }: {
   onSnap: (mealType?: MealType) => void;
   onType: (mealType?: MealType) => void;
   onAddMeal: () => void;
+  onEditMeal?: (meal: Meal) => void;
   onOpenMe: () => void;
   celebrate: boolean;
 }) {
@@ -189,16 +196,18 @@ export default function Today({
     [showEaten, setShowEaten] = useState(false),
     [showMoreNutrients, setShowMoreNutrients] = useState(false),
     [notice, setNotice] = useState<string | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [insightDays, setInsightDays] = useState<DayTotals[]>([]);
   const [email, setEmail] = useState("");
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => setEmail(data.user?.email ?? ""));
   }, []);
   const clearNotice = useCallback(() => setNotice(null), []);
   const monday = useMemo(() => {
-    const d = startOfDay(new Date());
+    const d = startOfDay(selected);
     d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
     return d;
-  }, []);
+  }, [selected]);
   const load = useCallback(async () => {
     setLoading(true);
     setError("");
@@ -217,6 +226,11 @@ export default function Today({
       setGoals(g);
       setWeek(w);
       setStreak(s);
+      const insightsEnd = startOfDay(new Date());
+      insightsEnd.setDate(insightsEnd.getDate() + 1);
+      const insightsStart = new Date(insightsEnd);
+      insightsStart.setDate(insightsStart.getDate() - 14);
+      setInsightDays(await getDayTotals(insightsStart, insightsEnd));
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't load your meals.");
     } finally {
@@ -285,11 +299,7 @@ export default function Today({
         >
           {email.slice(0, 1).toUpperCase() || "•"}
         </button>
-        <button
-          aria-label="Jump to today"
-          className="icon-btn"
-          onClick={() => setSelected(startOfDay(new Date()))}
-        >
+        <button aria-label="Browse history" className="icon-btn" onClick={() => setHistoryOpen(true)}>
           <Icon name="calendar" />
         </button>
       </header>
@@ -512,7 +522,7 @@ export default function Today({
                         </span>
                         <span className="min-w-0 flex-1">
                           <span className="block truncate font-bold">
-                            {m.note || m.meal_items.map((i) => i.name).join(", ") || "Meal"}
+                            {m.title || m.meal_items.map((i) => i.name).join(", ") || "Meal"}
                           </span>
                           <span className="block text-xs text-muted">
                             {new Date(m.eaten_at).toLocaleTimeString([], {
@@ -536,6 +546,7 @@ export default function Today({
             );
           })}
       </section>
+      {!loading && <Insights days={insightDays} goals={goals} />}
       {!loading && suggestedType && (
         <section className="card flex items-center justify-between gap-3 p-4" aria-label="Meal suggestion">
           <p className="font-bold">Time for {suggestedType}?</p>
@@ -557,9 +568,14 @@ export default function Today({
           </div>
         </section>
       )}
-      <Sheet open={!!detail} onClose={() => setDetail(null)} title={detail?.note || "Meal details"}>
+      <Sheet
+        open={!!detail}
+        onClose={() => setDetail(null)}
+        title={detail?.title || detail?.meal_items.map((i) => i.name).join(", ") || "Meal details"}
+      >
         {detail && (
           <div className="max-h-[70vh] space-y-4 overflow-y-auto pb-2">
+            {detail.note && <p className="text-sm text-muted">{detail.note}</p>}
             {detail.photo_url && (
               <div
                 className="h-44 rounded-2xl bg-cover bg-center"
@@ -602,6 +618,29 @@ export default function Today({
               );
             })()}
             <button
+              className="btn-secondary w-full"
+              onClick={() => {
+                const meal = detail;
+                setDetail(null);
+                onEditMeal?.(meal);
+              }}
+            >
+              Edit
+            </button>
+            <button
+              className="btn-secondary w-full"
+              onClick={async () => {
+                try {
+                  await saveFavorite(detail);
+                  setNotice("Saved to favourites");
+                } catch (e) {
+                  setError(e instanceof Error ? e.message : "Couldn't save favourite.");
+                }
+              }}
+            >
+              Save as favourite
+            </button>
+            <button
               className="btn-secondary flex w-full items-center justify-center gap-2"
               disabled={relogging}
               onClick={() => void relog()}
@@ -636,6 +675,12 @@ export default function Today({
           </div>
         )}
       </Sheet>
+      <History
+        open={historyOpen}
+        onClose={() => setHistoryOpen(false)}
+        onSelect={(date) => setSelected(startOfDay(date))}
+        goal={goals.goal_kcal}
+      />
     </main>
   );
 }
