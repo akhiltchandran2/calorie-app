@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { getDayTotals, type DayTotals } from "@/lib/data";
 import Sheet from "@/components/ui/Sheet";
 import Icon from "@/components/ui/Icon";
+import { useSnackError } from "@/lib/snackbar";
 
 const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
 const keyOf = (d: Date) =>
@@ -22,6 +23,7 @@ export default function History({
   const [month, setMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
   const [days, setDays] = useState<DayTotals[]>([]);
   const [error, setError] = useState("");
+  useSnackError(error);
   useEffect(() => {
     if (!open) return;
     const next = new Date(month.getFullYear(), month.getMonth() + 1, 1);
@@ -107,11 +109,6 @@ export default function History({
             );
           })}
         </div>
-        {error && (
-          <p role="alert" className="text-sm text-danger">
-            {error}
-          </p>
-        )}
         <p className="text-xs text-muted">Dots show calories: under, near, or over your goal.</p>
       </div>
     </Sheet>

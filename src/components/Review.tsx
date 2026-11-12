@@ -25,6 +25,7 @@ import {
   totals,
   UNITS,
 } from "@/lib/nutrition";
+import { useSnackError } from "@/lib/snackbar";
 
 function guessMealType(d = new Date()): MealType {
   const h = d.getHours();
@@ -72,6 +73,16 @@ export default function Review({
   );
   const [error, setError] = useState("");
   const [analysisFailed, setAnalysisFailed] = useState(false);
+  // Errors show in the snackbar; a failed analysis offers Retry there, and a
+  // photo with no food offers adding items by hand.
+  useSnackError(
+    error,
+    analysisFailed
+      ? { label: "Retry", onClick: () => void analyze(note) }
+      : error.includes("No food")
+        ? { label: "Add by hand", onClick: () => addManual() }
+        : undefined,
+  );
   const uploadedPhotoUrl = useMemo(() => (photo ? URL.createObjectURL(photo) : null), [photo]);
   const photoUrl = uploadedPhotoUrl ?? editMeal?.photo_url ?? null;
   const started = useRef(false);
@@ -336,22 +347,6 @@ export default function Review({
 
   const footer = (
     <>
-      {/* Errors sit next to the button so they are visible without scrolling. */}
-      {error && (
-        <div role="alert" className="card mx-auto mb-3 flex max-w-lg items-center gap-3 p-3 text-sm">
-          <p className="flex-1 text-danger">{error}</p>
-          {analysisFailed && (
-            <button onClick={() => analyze(note)} className="btn-secondary shrink-0 py-1.5 text-sm">
-              Retry
-            </button>
-          )}
-          {(analysisFailed || error.includes("No food")) && (
-            <button onClick={addManual} className="btn-secondary shrink-0 py-1.5 text-sm">
-              Add by hand
-            </button>
-          )}
-        </div>
-      )}
       <button
         onClick={save}
         disabled={status !== "ready" || items.length === 0}

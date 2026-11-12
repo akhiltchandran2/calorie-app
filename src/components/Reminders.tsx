@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { getReminderSettings, updateReminderSettings, type ReminderSettings } from "@/lib/data";
 import { disablePush, enablePush, pushSupport } from "@/lib/push-client";
 import { supabase } from "@/lib/supabase";
+import { snack, snackError } from "@/lib/snackbar";
 
 const MEALS = ["Breakfast", "Lunch", "Dinner"];
 const DEFAULT_TIMES = ["08:30", "13:30", "20:00"];
@@ -15,7 +16,6 @@ export default function Reminders() {
     time_zone: "Asia/Kolkata",
   });
   const [support, setSupport] = useState<Awaited<ReturnType<typeof pushSupport>>>("unsupported");
-  const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -27,18 +27,17 @@ export default function Reminders() {
           reminder_times: MEALS.map((_, i) => value.reminder_times[i] || DEFAULT_TIMES[i]),
         });
       })
-      .catch((error) => setMessage(error instanceof Error ? error.message : "Couldn't load reminders."));
+      .catch((error) => snackError(error instanceof Error ? error.message : "Couldn't load reminders."));
   }, []);
 
   const save = async (next: ReminderSettings) => {
     setBusy(true);
-    setMessage("");
     try {
       await updateReminderSettings({ ...next, time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone });
       setSettings(next);
-      setMessage("Reminder settings saved.");
+      snack("Reminder settings saved.");
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Couldn't save reminders.");
+      snackError(error instanceof Error ? error.message : "Couldn't save reminders.");
     } finally {
       setBusy(false);
     }
@@ -46,7 +45,6 @@ export default function Reminders() {
 
   const toggle = async () => {
     setBusy(true);
-    setMessage("");
     try {
       if (settings.reminders_enabled) {
         await disablePush();
@@ -56,14 +54,13 @@ export default function Reminders() {
         await save({ ...settings, reminders_enabled: true });
       }
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Couldn't update reminders.");
+      snackError(error instanceof Error ? error.message : "Couldn't update reminders.");
       setBusy(false);
     }
   };
 
   const sendTest = async () => {
     setBusy(true);
-    setMessage("");
     try {
       const { data } = await supabase.auth.getSession();
       const token = data.session?.access_token;
@@ -74,9 +71,9 @@ export default function Reminders() {
       });
       const body = await response.json();
       if (!response.ok) throw new Error(body.error || "Couldn't send a test reminder.");
-      setMessage("Test reminder sent.");
+      snack("Test reminder sent.");
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Couldn't send a test reminder.");
+      snackError(error instanceof Error ? error.message : "Couldn't send a test reminder.");
     } finally {
       setBusy(false);
     }
@@ -133,9 +130,7 @@ export default function Reminders() {
         ))}
       </div>
       <div className="flex items-center justify-between gap-3">
-        <p role="status" className="text-sm text-muted">
-          {message}
-        </p>
+        <span />
         <button
           type="button"
           onClick={sendTest}

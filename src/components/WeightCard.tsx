@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { deleteWeight, getWeights, saveWeight, type Weight } from "@/lib/data";
+import { useSnackError } from "@/lib/snackbar";
 
 const dateKey = (date: Date) => date.toLocaleDateString("en-CA");
 const dateFromKey = (key: string) => new Date(`${key}T12:00:00`);
@@ -33,6 +34,7 @@ export default function WeightCard() {
   const [value, setValue] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  useSnackError(error);
 
   const refresh = useCallback(async () => {
     try {
@@ -246,11 +248,6 @@ export default function WeightCard() {
               </li>
             ))}
         </ul>
-      )}
-      {error && (
-        <p role="alert" className="text-sm text-danger">
-          {error}
-        </p>
       )}
     </section>
   );

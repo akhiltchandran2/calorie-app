@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import Sheet from "@/components/ui/Sheet";
 import Icon from "@/components/ui/Icon";
 import { toDraft, type DraftItem } from "@/lib/nutrition";
+import { useSnackError } from "@/lib/snackbar";
 
 export default function DescribeMeal({
   open,
@@ -20,6 +21,7 @@ export default function DescribeMeal({
   const [seconds, setSeconds] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  useSnackError(error);
   const recorder = useRef<MediaRecorder | null>(null);
   const chunks = useRef<Blob[]>([]);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -139,11 +141,6 @@ export default function DescribeMeal({
           {loading ? "Working…" : "Continue"}
         </button>
       </div>
-      {error && (
-        <p role="alert" className="mt-3 text-sm text-red-600">
-          {error}
-        </p>
-      )}
     </Sheet>
   );
 }

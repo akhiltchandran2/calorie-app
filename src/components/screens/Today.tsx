@@ -20,7 +20,6 @@ import Gauge from "@/components/ui/Gauge";
 import MacroRing from "@/components/ui/MacroRing";
 import Sheet from "@/components/ui/Sheet";
 import Skeleton from "@/components/ui/Skeleton";
-import Toast from "@/components/ui/Toast";
 import type { MealType } from "@/components/ui/types";
 import { supabase } from "@/lib/supabase";
 import Icon from "@/components/ui/Icon";
@@ -29,6 +28,7 @@ import Insights from "@/components/Insights";
 import Image from "next/image";
 import { motionEnabled } from "@/lib/prefs";
 import { feedback, haptic, play } from "@/lib/feedback";
+import { snack, useSnackError } from "@/lib/snackbar";
 
 const TYPES: MealType[] = ["breakfast", "lunch", "dinner", "snack"];
 const titleCase = (value: string) => value[0].toUpperCase() + value.slice(1);
@@ -201,7 +201,9 @@ export default function Today({
     [relogging, setRelogging] = useState(false),
     [showEaten, setShowEaten] = useState(false),
     [showMoreNutrients, setShowMoreNutrients] = useState(false),
-    [notice, setNotice] = useState<string | null>(null);
+    // Confirmations go to the app-wide snackbar.
+    setNotice = (message: string) => snack(message);
+  useSnackError(error);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [insightDays, setInsightDays] = useState<DayTotals[]>([]);
   const [email, setEmail] = useState("");
@@ -241,7 +243,6 @@ export default function Today({
     // animatedKcal is intentionally read as the previous displayed value at animation start.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [targetKcal]);
-  const clearNotice = useCallback(() => setNotice(null), []);
   const monday = useMemo(() => {
     const d = startOfDay(selected);
     d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
@@ -395,7 +396,6 @@ export default function Today({
   };
   return (
     <main className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-4 px-4 pb-28 pt-5">
-      <Toast message={notice} onDismiss={clearNotice} />
       <header className="flex items-center justify-between">
         <button
           aria-label="Open profile"
@@ -615,11 +615,6 @@ export default function Today({
         <Icon name="plus" size={20} />
         Add a meal
       </button>
-      {error && (
-        <p role="alert" className="text-center text-sm text-danger">
-          {error}
-        </p>
-      )}
       <section key={`meals-${dayKey(selected)}`} className="appear flex flex-col gap-3" aria-label="Meals">
         <h2 className="text-xl font-extrabold">Meals</h2>
         {loading ? (

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Sheet from "@/components/ui/Sheet";
 import Icon from "@/components/ui/Icon";
 import { deleteSavedMeal, getSavedMeals, logSavedMeal, type SavedMeal } from "@/lib/data";
+import { useSnackError } from "@/lib/snackbar";
 
 export default function SavedMeals({
   open,
@@ -16,6 +17,7 @@ export default function SavedMeals({
 }) {
   const [meals, setMeals] = useState<SavedMeal[]>([]);
   const [error, setError] = useState("");
+  useSnackError(error);
   const [busy, setBusy] = useState("");
   useEffect(() => {
     if (!open) return;
@@ -62,11 +64,6 @@ export default function SavedMeals({
 
   return (
     <Sheet open={open} onClose={onClose} title="Saved meals">
-      {error && (
-        <p role="alert" className="mb-3 text-sm text-red-600">
-          {error}
-        </p>
-      )}
       {meals.length === 0 && !error ? (
         <p className="py-5 text-sm text-muted">Save a meal as favourite from its details.</p>
       ) : (

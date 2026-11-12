@@ -18,10 +18,10 @@ import { ACCENTS, useAccent, useStyle, useTheme, type StylePref, type ThemePref 
 import Icon from "@/components/ui/Icon";
 import Sheet from "@/components/ui/Sheet";
 import Skeleton from "@/components/ui/Skeleton";
-import Toast from "@/components/ui/Toast";
 import WeightCard from "@/components/WeightCard";
 import Reminders from "@/components/Reminders";
 import { exportCsv } from "@/lib/export";
+import { snack, useSnackError } from "@/lib/snackbar";
 
 const FIELDS: { key: keyof Goals; label: string; min: number; max: number }[] = [
   { key: "goal_kcal", label: "Daily calories", min: 500, max: 10000 },
@@ -84,11 +84,12 @@ export default function Me() {
   const [exporting, setExporting] = useState(false);
   const [editorOpen, setEditorOpen] = useState(false);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
-  const [toast, setToast] = useState<string | null>(null);
   const [error, setError] = useState("");
+  useSnackError(error);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [avatarBusy, setAvatarBusy] = useState(false);
   const [avatarError, setAvatarError] = useState("");
+  useSnackError(avatarError);
   const [modelOpen, setModelOpen] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -139,7 +140,7 @@ export default function Me() {
       await updateGoals(draft);
       setGoals(draft);
       setEditorOpen(false);
-      setToast("Goals saved.");
+      snack("Goals saved.");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't save goals.");
     } finally {
@@ -152,7 +153,7 @@ export default function Me() {
     setExporting(true);
     try {
       await exportCsv();
-      setToast("Your CSV export is ready.");
+      snack("Your CSV export is ready.");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't export your data.");
     } finally {
@@ -246,11 +247,6 @@ export default function Me() {
             Remove photo
           </button>
         )}
-        {avatarError && (
-          <p role="alert" className="basis-full text-sm text-danger">
-            {avatarError}
-          </p>
-        )}
       </section>
 
       <section aria-label="Daily goal summary" className="card space-y-4 p-5">
@@ -319,11 +315,6 @@ export default function Me() {
             );
           })}
         </div>
-        {error && !editorOpen && (
-          <p role="alert" className="text-sm text-danger">
-            {error}
-          </p>
-        )}
       </section>
 
       <WeightCard />
@@ -555,11 +546,6 @@ export default function Me() {
             )}
           </div>
 
-          {error && (
-            <p role="alert" className="text-sm text-danger">
-              {error}
-            </p>
-          )}
           <button disabled={saving} className="btn-primary min-h-12 w-full">
             {saving ? "Saving…" : "Save goals"}
           </button>
@@ -588,7 +574,6 @@ export default function Me() {
           ))}
         </div>
       </Sheet>
-      <Toast message={toast} onDismiss={() => setToast(null)} />
     </main>
   );
 }

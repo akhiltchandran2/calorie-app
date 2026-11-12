@@ -35,6 +35,9 @@ import {
   Microphone,
   Barcode,
   Star,
+  WarningCircle,
+  Info,
+  Sparkle,
 } from "@phosphor-icons/react";
 
 // App icon names mapped to Phosphor icons (phosphoricons.com). Screens use
@@ -69,6 +72,9 @@ const icons = {
   mic: Microphone,
   barcode: Barcode,
   star: Star,
+  warning: WarningCircle,
+  info: Info,
+  sparkle: Sparkle,
   // food types for item rows and photo tags
   "food-grain": BowlSteam,
   "food-protein": Egg,

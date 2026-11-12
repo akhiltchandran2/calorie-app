@@ -2,11 +2,13 @@
 import { useState } from "react";
 import { supabase } from "@/lib/supabase";
 import Icon from "@/components/ui/Icon";
+import { useSnackError } from "@/lib/snackbar";
 
 export default function Login() {
   const [email, setEmail] = useState(""),
     [state, setState] = useState<"idle" | "sending" | "sent" | "error">("idle"),
     [error, setError] = useState("");
+  useSnackError(error);
   async function send(e: React.FormEvent) {
     e.preventDefault();
     setState("sending");
@@ -103,11 +105,6 @@ export default function Login() {
             )}
             {state === "sending" ? "Sending…" : "Send magic link"}
           </button>
-          {state === "error" && (
-            <p role="alert" className="text-sm text-danger">
-              {error}
-            </p>
-          )}
         </form>
       )}
     </main>

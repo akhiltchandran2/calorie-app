@@ -3,6 +3,7 @@
 import { apiHeaders } from "@/lib/api";
 import { useState } from "react";
 import type { DayTotals, Goals } from "@/lib/data";
+import { useSnackError } from "@/lib/snackbar";
 
 export default function Insights({ days, goals }: { days: DayTotals[]; goals: Goals }) {
   const recent = days.slice(-7),
@@ -19,6 +20,7 @@ export default function Insights({ days, goals }: { days: DayTotals[]; goals: Go
   const [tip, setTip] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  useSnackError(error);
   if (logged.length < 2) return null;
   const getTip = async () => {
     setBusy(true);
@@ -85,11 +87,6 @@ export default function Insights({ days, goals }: { days: DayTotals[]; goals: Go
       <button className="btn-secondary min-h-11 w-full" onClick={() => void getTip()} disabled={busy}>
         {busy ? "Thinking…" : "Get AI tip"}
       </button>
-      {error && (
-        <p role="alert" className="text-sm text-danger">
-          {error}
-        </p>
-      )}
       {tip && <p className="rounded-xl bg-surface-2 p-3 text-sm">{tip}</p>}
     </section>
   );

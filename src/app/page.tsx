@@ -10,7 +10,8 @@ import Review from "@/components/Review";
 import Today from "@/components/screens/Today";
 import Me from "@/components/screens/Me";
 import TabBar from "@/components/ui/TabBar";
-import Toast from "@/components/ui/Toast";
+import Snackbar from "@/components/ui/Snackbar";
+import { snack, snackError } from "@/lib/snackbar";
 import Sheet from "@/components/ui/Sheet";
 import Icon from "@/components/ui/Icon";
 import Camera from "@/components/capture/Camera";
@@ -40,7 +41,6 @@ export default function Page() {
     [review, setReview] = useState<ReviewState | null>(null),
     [cameraOpen, setCameraOpen] = useState(false),
     [captureMenuOpen, setCaptureMenuOpen] = useState(false),
-    [toast, setToast] = useState<string | null>(null),
     [overlay, setOverlay] = useState<Overlay>(null),
     [queued, setQueued] = useState<QueuedPhoto[]>([]),
     [refresh, setRefresh] = useState(0);
@@ -67,18 +67,36 @@ export default function Page() {
     window.addEventListener("online", load);
     return () => window.removeEventListener("online", load);
   }, [session, refresh]);
-  // Reload into a new deploy automatically, but never while a meal is being
-  // reviewed: that would throw away an unsaved photo and edits.
+  // A new deploy is announced in the snackbar with an Update button. If the
+  // user ignores it, it applies itself the next time the app goes to the
+  // background. Never while a meal is being reviewed: that would throw away
+  // an unsaved photo and edits.
   const updateAvailable = useUpdateAvailable();
+  const reviewingRef = useRef(false);
+  const updateShownRef = useRef(false);
   useEffect(() => {
-    if (updateAvailable && !review) window.location.reload();
+    reviewingRef.current = !!review;
+    if (!updateAvailable || review || updateShownRef.current) return;
+    updateShownRef.current = true;
+    snack("A new version of Snap & Track is ready.", {
+      kind: "update",
+      action: { label: "Update", onClick: () => window.location.reload() },
+    });
   }, [updateAvailable, review]);
+  useEffect(() => {
+    if (!updateAvailable) return;
+    const onHide = () => {
+      if (document.visibilityState === "hidden" && !reviewingRef.current) window.location.reload();
+    };
+    document.addEventListener("visibilitychange", onHide);
+    return () => document.removeEventListener("visibilitychange", onHide);
+  }, [updateAvailable]);
   // Offline: keep the photo for later instead of failing the analysis.
   async function reviewPhoto(photo: Blob) {
     if (!navigator.onLine) {
       await queuePhoto(photo, mealTypeRef.current);
       setQueued(await getQueued());
-      setToast("You're offline. Photo saved; analyse it when you're back online.");
+      snack("You're offline. Photo saved; analyse it when you're back online.", { kind: "info" });
       return;
     }
     setReview({ photo, mealType: mealTypeRef.current });
@@ -90,12 +108,12 @@ export default function Page() {
     try {
       await reviewPhoto(await compressImage(file));
     } catch {
-      setToast("Could not read that photo. Try another.");
+      snackError("Could not read that photo. Try another.");
     }
   }
   const logged = (kcal?: number) => {
     setRefresh((v) => v + 1);
-    setToast(`Logged! ${Math.round(kcal ?? 0)} kcal`);
+    snack(`Logged! ${Math.round(kcal ?? 0)} kcal`);
     feedback("success", [12, 60, 18]);
   };
   const snap = (mealType?: MealType) => {
@@ -109,31 +127,40 @@ export default function Page() {
         await compressImage(new File([photo], "meal-photo.jpg", { type: photo.type || "image/jpeg" })),
       );
     } catch {
-      setToast("Could not read that photo. Try another.");
+      snackError("Could not read that photo. Try another.");
     }
   };
   // The splash (layout.tsx) covers the screen until the session is known.
   if (session === undefined) return null;
-  if (!session) return <Login />;
+  if (!session)
+    return (
+      <>
+        <Login />
+        <Snackbar raised={false} />
+      </>
+    );
   if (review)
     return (
-      <Review
-        photo={review.photo}
-        mealType={review.mealType}
-        editMeal={review.editMeal}
-        prefill={review.prefill}
-        onClose={(saved, kcal) => {
-          const { queuedId, editMeal } = review;
-          setReview(null);
-          if (!saved) return;
-          if (queuedId) void removeQueued(queuedId);
-          if (editMeal) {
-            setRefresh((v) => v + 1);
-            setToast("Meal updated");
-            feedback("success", 12);
-          } else logged(kcal);
-        }}
-      />
+      <>
+        <Review
+          photo={review.photo}
+          mealType={review.mealType}
+          editMeal={review.editMeal}
+          prefill={review.prefill}
+          onClose={(saved, kcal) => {
+            const { queuedId, editMeal } = review;
+            setReview(null);
+            if (!saved) return;
+            if (queuedId) void removeQueued(queuedId);
+            if (editMeal) {
+              setRefresh((v) => v + 1);
+              snack("Meal updated");
+              feedback("success", 12);
+            } else logged(kcal);
+          }}
+        />
+        <Snackbar />
+      </>
     );
   return (
     <div className="flex min-h-screen flex-col">
@@ -300,7 +327,7 @@ export default function Page() {
           onFallback={() => fileRef.current?.click()}
         />
       )}
-      <Toast message={toast} onDismiss={() => setToast(null)} />
+      <Snackbar raised={!cameraOpen} />
     </div>
   );
 }

@@ -5,6 +5,7 @@ import { BrowserMultiFormatReader } from "@zxing/browser";
 import Icon from "@/components/ui/Icon";
 import { supabase } from "@/lib/supabase";
 import type { FoodSuggestion } from "@/lib/foods";
+import { useSnackError } from "@/lib/snackbar";
 
 export default function BarcodeScanner({
   onClose,
@@ -17,6 +18,7 @@ export default function BarcodeScanner({
   const stop = useRef<(() => void) | null>(null);
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
+  useSnackError(error);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -108,14 +110,6 @@ export default function BarcodeScanner({
             {loading ? "Looking…" : "Find"}
           </button>
         </form>
-        {error && (
-          <div className="mt-3 flex items-center justify-between gap-2 text-sm" role="alert">
-            <span>{error}</span>
-            <button className="underline" onClick={() => setError("")}>
-              Try again
-            </button>
-          </div>
-        )}
       </section>
     </main>
   );

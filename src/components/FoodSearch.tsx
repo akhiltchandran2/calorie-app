@@ -5,6 +5,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { searchFoodHistory } from "@/lib/data";
 import type { FoodSuggestion } from "@/lib/foods";
 import Icon from "@/components/ui/Icon";
+import { useSnackError } from "@/lib/snackbar";
 
 const authHeader = () => apiHeaders(false);
 
@@ -27,6 +28,7 @@ export default function FoodSearch({
   const [loading, setLoading] = useState(false);
   const [estimating, setEstimating] = useState(false);
   const [error, setError] = useState("");
+  useSnackError(error);
   const [active, setActive] = useState(-1);
   const typed = useRef(false); // only search after the user types, not on mount
 
@@ -185,11 +187,6 @@ export default function FoodSearch({
               {estimating ? "Estimating…" : `Estimate “${query}” with AI`}
             </span>
           </li>
-          {error && (
-            <li role="alert" className="px-3 py-2 text-xs text-danger">
-              {error}
-            </li>
-          )}
         </ul>
       )}
     </div>
