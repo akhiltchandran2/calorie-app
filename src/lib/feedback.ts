@@ -5,10 +5,21 @@ import { getPref } from "@/lib/prefs";
 // Small synthesized sounds (Web Audio, no files) and haptic taps. Both follow
 // the Sounds and Haptics settings and fail silently where unsupported.
 
+// Safari's Audio Session API (iOS 16.4+). "auto" lets web sounds follow the
+// silent switch; "transient" plays through it and briefly lowers other audio.
+type AudioSessionNav = Navigator & { audioSession?: { type: string } };
+function applyAudioSession() {
+  const session = (navigator as AudioSessionNav).audioSession;
+  if (!session) return;
+  const type = getPref("soundInSilent") ? "transient" : "auto";
+  if (session.type !== type) session.type = type;
+}
+
 let ctx: AudioContext | null = null;
 function audio(): AudioContext | null {
   if (typeof window === "undefined") return null;
   try {
+    applyAudioSession();
     ctx ??= new AudioContext();
     if (ctx.state === "suspended") void ctx.resume();
     return ctx;

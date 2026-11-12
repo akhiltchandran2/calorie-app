@@ -7,11 +7,12 @@ import { isModelId, type AiModelId } from "@/lib/models";
 // them with usePref (re-renders on change) or getPref (event handlers).
 export type Prefs = {
   sounds: boolean;
+  soundInSilent: boolean; // iPhone: play sounds even with the silent switch on
   haptics: boolean;
   motion: boolean; // count-ups and appear animations
   aiModel: AiModelId;
 };
-const DEFAULTS: Prefs = { sounds: true, haptics: true, motion: true, aiModel: "auto" };
+const DEFAULTS: Prefs = { sounds: true, soundInSilent: false, haptics: true, motion: true, aiModel: "auto" };
 const KEY = "prefs";
 export const MOTION_ATTR = "motion"; // <html data-motion="off"> disables appear animations
 
@@ -28,6 +29,7 @@ function load(): Prefs {
   }
   cache = {
     sounds: typeof saved.sounds === "boolean" ? saved.sounds : DEFAULTS.sounds,
+    soundInSilent: typeof saved.soundInSilent === "boolean" ? saved.soundInSilent : DEFAULTS.soundInSilent,
     haptics: typeof saved.haptics === "boolean" ? saved.haptics : DEFAULTS.haptics,
     motion: typeof saved.motion === "boolean" ? saved.motion : DEFAULTS.motion,
     aiModel: isModelId(saved.aiModel) ? saved.aiModel : DEFAULTS.aiModel,

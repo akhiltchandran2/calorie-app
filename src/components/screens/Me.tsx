@@ -70,6 +70,7 @@ const THEME_OPTIONS: { value: ThemePref; label: string }[] = [
 
 export default function Me() {
   const sounds = usePref("sounds");
+  const soundInSilent = usePref("soundInSilent");
   const haptics = usePref("haptics");
   const motion = usePref("motion");
   const aiModel = usePref("aiModel");
@@ -192,9 +193,9 @@ export default function Me() {
       setAvatarBusy(false);
     }
   };
-  const togglePref = (key: "sounds" | "haptics" | "motion", value: boolean) => {
+  const togglePref = (key: "sounds" | "soundInSilent" | "haptics" | "motion", value: boolean) => {
     setPref(key, value);
-    if (key === "sounds" && value) play("toggle");
+    if ((key === "sounds" || key === "soundInSilent") && value) play("toggle");
     if (key === "haptics" && value) haptic(15);
   };
 
@@ -368,6 +369,14 @@ export default function Me() {
 
       <SettingsGroup title="Settings">
         <SettingSwitch title="Sounds" value={sounds} onChange={(value) => togglePref("sounds", value)} />
+        {sounds && (
+          <SettingSwitch
+            title="Play in silent mode"
+            value={soundInSilent}
+            detail="iPhone: plays even with the silent switch on, briefly lowering music"
+            onChange={(value) => togglePref("soundInSilent", value)}
+          />
+        )}
         <SettingSwitch
           title="Haptics"
           value={haptics}
