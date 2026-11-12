@@ -1,0 +1,164 @@
+import { createClient } from "@supabase/supabase-js";
+import webpush from "web-push";
+
+type Profile = { id: string; reminders_enabled: boolean; reminder_times: string[]; time_zone: string };
+type Subscription = { id: string; user_id: string; endpoint: string; p256dh: string; auth: string };
+
+type PushEnv = { url: string; key: string; publicKey: string; privateKey: string; subject: string };
+
+function requiredEnv(): PushEnv | null {
+  const values = {
+    url: process.env.NEXT_PUBLIC_SUPABASE_URL,
+    key: process.env.SUPABASE_SECRET_KEY,
+    publicKey: process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY,
+    privateKey: process.env.VAPID_PRIVATE_KEY,
+    subject: process.env.VAPID_SUBJECT,
+  };
+  return Object.values(values).every(Boolean) ? (values as PushEnv) : null;
+}
+
+function localMinutes(date: Date, timeZone: string) {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone,
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(date);
+  return (
+    Number(parts.find((part) => part.type === "hour")?.value ?? 0) * 60 +
+    Number(parts.find((part) => part.type === "minute")?.value ?? 0)
+  );
+}
+
+function matchesWindow(now: number, time: string) {
+  const match = /^(\d{2}):(\d{2})$/.exec(time);
+  if (!match) return false;
+  const target = Number(match[1]) * 60 + Number(match[2]);
+  return (now - target + 1440) % 1440 < 15;
+}
+
+function json(body: unknown, status = 200) {
+  return Response.json(body, { status });
+}
+
+function setupPush(env: NonNullable<ReturnType<typeof requiredEnv>>) {
+  webpush.setVapidDetails(env.subject, env.publicKey, env.privateKey);
+  return createClient(env.url, env.key, { auth: { persistSession: false, autoRefreshToken: false } });
+}
+
+export async function GET(request: Request) {
+  const env = requiredEnv();
+  if (!env || !process.env.CRON_SECRET)
+    return json(
+      { error: "Reminder service is missing required Supabase, VAPID, or cron environment variables." },
+      503,
+    );
+  if (request.headers.get("authorization") !== `Bearer ${process.env.CRON_SECRET}`) {
+    return json({ error: "Unauthorized." }, 401);
+  }
+  const db = setupPush(env);
+  const { data: profiles, error: profileError } = await db
+    .from("profiles")
+    .select("id,reminders_enabled,reminder_times,time_zone")
+    .eq("reminders_enabled", true);
+  if (profileError) return json({ error: profileError.message }, 500);
+  const enabled = (profiles ?? []) as Profile[];
+  if (!enabled.length) return json({ sent: 0, removed: 0, failed: 0, profiles: 0 });
+  const { data: subscriptions, error: subError } = await db
+    .from("push_subscriptions")
+    .select("id,user_id,endpoint,p256dh,auth")
+    .in(
+      "user_id",
+      enabled.map((profile) => profile.id),
+    );
+  if (subError) return json({ error: subError.message }, 500);
+  const subscriptionsByUser = new Map<string, Subscription[]>();
+  for (const subscription of (subscriptions ?? []) as Subscription[]) {
+    subscriptionsByUser.set(subscription.user_id, [
+      ...(subscriptionsByUser.get(subscription.user_id) ?? []),
+      subscription,
+    ]);
+  }
+  const now = new Date();
+  const since = new Date(now.getTime() - 2 * 60 * 60 * 1000).toISOString();
+  let sent = 0;
+  let removed = 0;
+  let failed = 0;
+  for (const profile of enabled) {
+    let dueIndex = -1;
+    try {
+      const minutes = localMinutes(now, profile.time_zone);
+      dueIndex = profile.reminder_times.findIndex((time) => matchesWindow(minutes, time));
+    } catch {
+      continue;
+    }
+    if (dueIndex < 0) continue;
+    const { count, error: mealError } = await db
+      .from("meals")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", profile.id)
+      .gte("eaten_at", since);
+    if (mealError) {
+      failed++;
+      continue;
+    }
+    if ((count ?? 0) > 0) continue;
+    const meal = ["breakfast", "lunch", "dinner"][dueIndex] ?? "meal";
+    for (const sub of subscriptionsByUser.get(profile.id) ?? []) {
+      try {
+        await webpush.sendNotification(
+          { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
+          JSON.stringify({ title: "Meal reminder", body: `Time to log ${meal}?`, url: "/" }),
+        );
+        sent++;
+      } catch (error) {
+        const statusCode = (error as { statusCode?: number }).statusCode;
+        if (statusCode === 404 || statusCode === 410) {
+          await db.from("push_subscriptions").delete().eq("id", sub.id);
+          removed++;
+        } else failed++;
+      }
+    }
+  }
+  return json({ sent, removed, failed, profiles: enabled.length });
+}
+
+export async function POST(request: Request) {
+  if (new URL(request.url).searchParams.get("test") !== "1") return json({ error: "Use ?test=1." }, 400);
+  const env = requiredEnv();
+  if (!env)
+    return json(
+      { error: "Reminder service is missing required Supabase or VAPID environment variables." },
+      503,
+    );
+  const token = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
+  if (!token) return json({ error: "Sign in to send a test reminder." }, 401);
+  const db = setupPush(env);
+  const { data: auth, error: authError } = await db.auth.getUser(token);
+  if (authError || !auth.user) return json({ error: "Your session is invalid or expired." }, 401);
+  const { data: subscriptions, error } = await db
+    .from("push_subscriptions")
+    .select("id,user_id,endpoint,p256dh,auth")
+    .eq("user_id", auth.user.id);
+  if (error) return json({ error: error.message }, 500);
+  if (!subscriptions?.length) return json({ error: "Enable meal reminders on this device first." }, 404);
+  let sent = 0;
+  let removed = 0;
+  let failed = 0;
+  for (const sub of subscriptions as Subscription[]) {
+    try {
+      await webpush.sendNotification(
+        { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
+        JSON.stringify({ title: "Test reminder", body: "Meal reminders are working.", url: "/" }),
+      );
+      sent++;
+    } catch (error) {
+      const statusCode = (error as { statusCode?: number }).statusCode;
+      if (statusCode === 404 || statusCode === 410) {
+        await db.from("push_subscriptions").delete().eq("id", sub.id);
+        removed++;
+      } else failed++;
+    }
+  }
+  return json({ sent, removed, failed });
+}
