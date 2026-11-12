@@ -1,1 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#e8590c"/><circle cx="256" cy="256" r="150" fill="none" stroke="#fff" stroke-width="36" stroke-dasharray="700 300" stroke-linecap="round" transform="rotate(-90 256 256)"/><circle cx="256" cy="256" r="62" fill="#fff"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Snap & Track app icon (Minimal style): a calorie ring three-quarters
+       full on deep green. PNG copies in public/ are rendered from this file. -->
+  <rect width="512" height="512" fill="#1e4d45"/>
+  <circle cx="256" cy="256" r="148" fill="none" stroke="#2c6457" stroke-width="40"/>
+  <path d="M256 108 A148 148 0 1 1 108 256" fill="none" stroke="#9fd38b" stroke-width="40" stroke-linecap="round"/>
+  <circle cx="256" cy="256" r="46" fill="#3cc48a"/>
+</svg>

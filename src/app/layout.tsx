@@ -15,12 +15,13 @@ const googleSansFlex = Google_Sans_Flex({
 export const metadata: Metadata = {
   title: "Snap & Track",
   description: "Photo-based calorie and macro tracker",
-  icons: { icon: "/icon.svg", apple: "/icon.svg" },
+  // iOS ignores SVG touch icons, so the home-screen icon is a 180px PNG.
+  icons: { icon: "/icon.svg", apple: "/apple-icon.png" },
   appleWebApp: { capable: true, title: "Snap&Track", statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = {
-  themeColor: "#e8590c",
+  themeColor: "#1e4d45",
   viewportFit: "cover",
 };
 

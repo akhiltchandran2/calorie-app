@@ -160,6 +160,11 @@ body {
     padding: 0.8rem 1.25rem;
   }
   .btn-outline {
+    /* Flex keeps an icon and its label on one line (Tailwind makes svg block). */
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    white-space: nowrap;
     min-height: 44px;
     border: 1px solid color-mix(in srgb, var(--muted), transparent 72%);
     border-radius: 999px;
