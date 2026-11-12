@@ -510,7 +510,9 @@ function ItemCard({
           <Icon name={foodIcon(item.name)} size={20} className="shrink-0 text-muted" />
           <span className="min-w-0 flex-1 truncate font-semibold">{item.name || "Food name"}</span>
           <span className="text-sm tabular-nums text-muted">
-            {item.pieceGrams ? formatPieces(item.grams / item.pieceGrams) : `${Math.round(item.grams)} g`}
+            {item.pieceGrams
+              ? formatPieces(item.grams / item.pieceGrams, isFat(item.name) ? "tsp" : "piece")
+              : `${Math.round(item.grams)} g`}
           </span>
           <span className="text-sm font-bold tabular-nums text-brand">{Math.round(item.kcal)} kcal</span>
           <span className={`badge ${item.source === "manual" ? "badge-exact" : low ? "badge-low" : ""}`}>
@@ -553,11 +555,7 @@ function ItemCard({
       {open && (
         <>
           {item.pieceGrams ? (
-            <PieceStepper
-              item={item}
-              onChange={onChange}
-              unitLabel={/^(oil|ghee|coconut oil|butter)$/i.test(item.name) ? "tsp" : "piece"}
-            />
+            <PieceStepper item={item} onChange={onChange} unitLabel={isFat(item.name) ? "tsp" : "piece"} />
           ) : (
             <>
               <div className="flex gap-1 overflow-x-auto" aria-label="Portion unit">
@@ -679,9 +677,13 @@ function ItemCard({
   );
 }
 
-const formatPieces = (count: number) => {
+// Cooking fats added from the "Cooked with" chips are counted in teaspoons.
+const isFat = (name: string) => /^(oil|ghee|coconut oil|butter)$/i.test(name);
+const plural = (n: number, unit: string) =>
+  n === 1 || unit === "tsp" || unit === "tbsp" ? unit : `${unit}s`;
+const formatPieces = (count: number, unit = "piece") => {
   const n = Math.round(count * 2) / 2;
-  return `${n} ${n === 1 ? "piece" : "pieces"}`;
+  return `${n} ${plural(n, unit)}`;
 };
 
 // Portion as a piece count for countable foods (porotta, chapati, eggs...).
@@ -715,7 +717,7 @@ function PieceStepper({
       </button>
       <span className="min-w-20 text-center" aria-live="polite">
         <span className="block text-2xl font-light tabular-nums">{count}</span>
-        <span className="block text-xs text-muted">{count === 1 ? unitLabel : `${unitLabel}s`}</span>
+        <span className="block text-xs text-muted">{plural(count, unitLabel)}</span>
       </span>
       <button
         type="button"
