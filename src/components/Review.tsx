@@ -7,6 +7,8 @@ import type { MealType } from "@/components/ui/types";
 import Icon, { type IconName } from "@/components/ui/Icon";
 import FoodSearch from "@/components/FoodSearch";
 import { AnalyzingScreen } from "@/components/Analyzing";
+import { BottomSheet, PhotoStage, useSheet } from "@/components/PhotoSheet";
+import { useViewport } from "@/lib/useViewport";
 import { applyFood } from "@/lib/foods";
 import {
   type Analysis,
@@ -60,7 +62,9 @@ export default function Review({
   const cardRefs = useRef<Record<string, HTMLElement | null>>({});
   const [highlight, setHighlight] = useState("");
   const [expandedItem, setExpandedItem] = useState<string | null>(null);
-  const [photoShrunk, setPhotoShrunk] = useState(false);
+  const [natural, setNatural] = useState<{ w: number; h: number } | null>(null);
+  const view = useViewport();
+  const sheet = useSheet(view.h);
 
   useEffect(
     () => () => {
@@ -69,12 +73,27 @@ export default function Review({
     [photoUrl],
   );
 
+  // The photo view is a fixed full-screen layout: stop the page behind it scrolling.
   useEffect(() => {
-    const onScroll = () => setPhotoShrunk(window.scrollY > 40);
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
+    if (!photoUrl) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [photoUrl]);
+
+  // Tapping a pin opens that item in the sheet and scrolls it into view.
+  function focusItem(key: string) {
+    setExpandedItem(key);
+    setHighlight(key);
+    if (sheet.snap === "peek") sheet.setSnap("half");
+    window.setTimeout(
+      () => cardRefs.current[key]?.scrollIntoView({ behavior: "smooth", block: "nearest" }),
+      320,
+    );
+    window.setTimeout(() => setHighlight(""), 1500);
+  }
 
   async function analyze(withNote: string) {
     if (!photo) return;
@@ -197,6 +216,163 @@ export default function Review({
 
   const t = totals(items);
 
+  const totalsRow = (
+    <section className="flex items-center justify-between gap-2 text-center" aria-label="Meal totals">
+      <div className="min-w-0">
+        <Stat label="kcal" value={t.kcal} accent />
+        {items.some((i) => i.source === "photo" && i.confidence < 0.5) && (
+          <p className="text-[10px] text-muted">
+            {Math.round(t.kcal * 0.75)}–{Math.round(t.kcal * 1.25)} range
+          </p>
+        )}
+      </div>
+      <Stat label="protein" value={t.protein_g} unit="g" />
+      <Stat label="carbs" value={t.carbs_g} unit="g" />
+      <Stat label="fat" value={t.fat_g} unit="g" />
+    </section>
+  );
+
+  const details = (
+    <>
+      <div className="flex gap-2 overflow-x-auto" role="radiogroup" aria-label="Meal type">
+        {(["breakfast", "lunch", "dinner", "snack"] as MealType[]).map((m) => (
+          <button
+            key={m}
+            role="radio"
+            aria-checked={mealType === m}
+            onClick={() => setMealType(m)}
+            className={`chip ${mealType === m ? "chip-on" : ""}`}
+          >
+            {m}
+          </button>
+        ))}
+      </div>
+
+      {items.map((item) => (
+        <ItemCard
+          key={item.key}
+          setRef={(el) => {
+            cardRefs.current[item.key] = el;
+          }}
+          expanded={expandedItem === item.key}
+          onExpand={() => setExpandedItem((key) => (key === item.key ? null : item.key))}
+          item={item}
+          highlighted={highlight === item.key}
+          onChange={(fn) => update(item.key, fn)}
+          onDelete={() => setItems((p) => p.filter((i) => i.key !== item.key))}
+        />
+      ))}
+
+      <button onClick={addManual} className="btn-dashed">
+        <span className="inline-flex items-center gap-1.5">
+          <Icon name="plus" size={18} />
+          Add item by hand
+        </span>
+      </button>
+
+      {photo && (
+        <details className="card p-3">
+          <summary className="cursor-pointer text-sm font-semibold">Add a note</summary>
+          <div className="mt-3 flex flex-col gap-2">
+            <label htmlFor="note" className="text-sm font-semibold">
+              Something the photo can&apos;t show?
+            </label>
+            <textarea
+              id="note"
+              rows={2}
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder="cooked in 1 tbsp ghee, rice was 1 cup"
+              className="field"
+            />
+            <button onClick={() => analyze(note)} disabled={!note.trim()} className="btn-secondary">
+              Re-analyze with note
+            </button>
+          </div>
+        </details>
+      )}
+    </>
+  );
+
+  const footer = (
+    <>
+      {/* Errors sit next to the button so they are visible without scrolling. */}
+      {error && (
+        <div role="alert" className="card mx-auto mb-3 flex max-w-lg items-center gap-3 p-3 text-sm">
+          <p className="flex-1 text-danger">{error}</p>
+          {analysisFailed && (
+            <button onClick={() => analyze(note)} className="btn-secondary shrink-0 py-1.5 text-sm">
+              Retry
+            </button>
+          )}
+          {(analysisFailed || error.includes("No food")) && (
+            <button onClick={addManual} className="btn-secondary shrink-0 py-1.5 text-sm">
+              Add by hand
+            </button>
+          )}
+        </div>
+      )}
+      <button
+        onClick={save}
+        disabled={status !== "ready" || items.length === 0}
+        className="btn-primary mx-auto block w-full max-w-lg py-4 text-lg"
+      >
+        {status === "saving" ? "Saving…" : `Log it · ${Math.round(t.kcal)} kcal`}
+      </button>
+    </>
+  );
+
+  // Photo meals: full-screen photo with food pins, details in a bottom sheet.
+  if (photoUrl) {
+    const area = { w: view.w, h: Math.max(160, view.h - sheet.height + 8) };
+    return (
+      <div className="fixed inset-0 overflow-hidden bg-black">
+        <PhotoStage
+          photoUrl={photoUrl}
+          natural={natural}
+          onNatural={setNatural}
+          area={{ w: area.w, h: area.h - 72 }}
+          offsetTop={64}
+          items={status === "analyzing" ? [] : items}
+          active={expandedItem}
+          onPin={focusItem}
+        />
+        <header className="fixed inset-x-0 top-0 z-10 mx-auto flex max-w-lg items-center gap-3 px-4 pt-[max(0.75rem,env(safe-area-inset-top))]">
+          <button
+            onClick={() => onClose(false)}
+            aria-label="Cancel"
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-black/45 text-white backdrop-blur-md"
+          >
+            <Icon name="close" />
+          </button>
+          <input
+            aria-label="Meal title"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder="Your meal"
+            className="min-w-0 flex-1 truncate rounded-full bg-black/45 px-4 py-2.5 text-center font-semibold text-white outline-none backdrop-blur-md placeholder:text-white/60"
+          />
+          <span className="w-11 shrink-0" />
+        </header>
+        {status !== "analyzing" && (
+          <BottomSheet
+            height={sheet.height}
+            dragging={sheet.dragging}
+            handlers={sheet.handlers}
+            snap={sheet.snap}
+            onToggle={() => sheet.setSnap(sheet.snap === "peek" ? "half" : "peek")}
+            header={totalsRow}
+            footer={footer}
+          >
+            {details}
+          </BottomSheet>
+        )}
+        {status === "analyzing" && <AnalyzingScreen photoUrl={photoUrl} onCancel={() => onClose(false)} />}
+      </div>
+    );
+  }
+
+  // Typed meals: plain page.
   return (
     <main className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-4 px-4 pb-32 pt-4">
       <header className="flex items-center justify-between">
@@ -207,196 +383,15 @@ export default function Review({
           aria-label="Meal title"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          placeholder={photo ? "Your meal" : "Add food"}
+          placeholder="Add food"
           className="w-56 bg-transparent text-center text-lg font-bold outline-none"
         />
         <span className="w-9" />
       </header>
-
-      {photoUrl && (
-        <div
-          className={`sticky top-0 z-10 relative overflow-hidden rounded-3xl ${photoShrunk ? "h-[120px]" : "h-[260px]"} transition-[height] duration-300 motion-reduce:transition-none`}
-        >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={photoUrl} alt="Meal photo" className="h-full w-full object-cover" />
-          {status === "ready" &&
-            (() => {
-              const tagged = items.filter((i) => i.box);
-              const placed: number[] = [];
-              const points = tagged.map((item) => {
-                const [ymin, xmin, ymax, xmax] = item.box!;
-                const x = Math.min(96, Math.max(4, (xmin + xmax) / 20));
-                let y = Math.min(90, Math.max(10, (ymin + ymax) / 20));
-                while (placed.some((prior) => Math.abs(prior - y) < 17)) y = y > 50 ? y - 17 : y + 17;
-                y = Math.min(90, Math.max(10, y));
-                placed.push(y);
-                return { x, y, dotY: (ymin + ymax) / 20, dotX: (xmin + xmax) / 20 };
-              });
-              return (
-                <>
-                  <svg
-                    className="pointer-events-none absolute inset-0 z-[5] h-full w-full"
-                    viewBox="0 0 100 100"
-                    preserveAspectRatio="none"
-                    aria-hidden
-                  >
-                    {points.map((p, i) => {
-                      const right = p.dotX < 52;
-                      return (
-                        <g key={tagged[i].key}>
-                          <line
-                            x1={p.dotX}
-                            y1={p.dotY}
-                            x2={Math.max(4, Math.min(96, p.x + (right ? 12 : -12)))}
-                            y2={p.y}
-                            stroke="white"
-                            strokeWidth="0.45"
-                            vectorEffect="non-scaling-stroke"
-                          />
-                          <circle cx={p.dotX} cy={p.dotY} r="0.9" fill="white" />
-                        </g>
-                      );
-                    })}
-                  </svg>
-                  {tagged.map((item, index) => {
-                    const p = points[index];
-                    const right = p.dotX < 52;
-                    return (
-                      <button
-                        key={item.key}
-                        onClick={() => {
-                          setHighlight(item.key);
-                          setExpandedItem(item.key);
-                          cardRefs.current[item.key]?.scrollIntoView({ behavior: "smooth", block: "center" });
-                          window.setTimeout(() => setHighlight(""), 1300);
-                        }}
-                        aria-label={`Jump to ${item.name}`}
-                        className="absolute z-10 flex max-w-[44%] -translate-y-1/2 flex-col rounded-xl bg-white px-2.5 py-1.5 text-left text-stone-900 shadow-lg"
-                        style={{
-                          left: `${right ? Math.min(96, p.x + 3) : Math.max(4, p.x - 3)}%`,
-                          top: `${p.y}%`,
-                          transform: `translate(${right ? "0" : "-100%"}, -50%)`,
-                          animationDelay: `${index * 100}ms`,
-                        }}
-                      >
-                        <span className="truncate text-[10px] font-medium">{item.name}</span>
-                        <span className="text-xs font-extrabold">{Math.round(item.kcal)} kcal</span>
-                      </button>
-                    );
-                  })}
-                </>
-              );
-            })()}
-        </div>
-      )}
-
-      {status === "analyzing" && photoUrl && (
-        <AnalyzingScreen photoUrl={photoUrl} onCancel={() => onClose(false)} />
-      )}
-
-      {status !== "analyzing" && (
-        <>
-          <section
-            className="card flex items-center justify-between gap-2 px-4 py-3 text-center"
-            aria-label="Meal totals"
-          >
-            <div className="min-w-0">
-              <Stat label="kcal" value={t.kcal} accent />
-              {items.some((i) => i.source === "photo" && i.confidence < 0.5) && (
-                <p className="text-[10px] text-muted">
-                  {Math.round(t.kcal * 0.75)}–{Math.round(t.kcal * 1.25)} range
-                </p>
-              )}
-            </div>
-            <Stat label="protein" value={t.protein_g} unit="g" />
-            <Stat label="carbs" value={t.carbs_g} unit="g" />
-            <Stat label="fat" value={t.fat_g} unit="g" />
-          </section>
-
-          <div className="flex gap-2 overflow-x-auto" role="radiogroup" aria-label="Meal type">
-            {(["breakfast", "lunch", "dinner", "snack"] as MealType[]).map((m) => (
-              <button
-                key={m}
-                role="radio"
-                aria-checked={mealType === m}
-                onClick={() => setMealType(m)}
-                className={`chip ${mealType === m ? "chip-on" : ""}`}
-              >
-                {m}
-              </button>
-            ))}
-          </div>
-
-          {items.map((item) => (
-            <ItemCard
-              key={item.key}
-              setRef={(el) => {
-                cardRefs.current[item.key] = el;
-              }}
-              expanded={expandedItem === item.key}
-              onExpand={() => setExpandedItem((key) => (key === item.key ? null : item.key))}
-              item={item}
-              highlighted={highlight === item.key}
-              onChange={(fn) => update(item.key, fn)}
-              onDelete={() => setItems((p) => p.filter((i) => i.key !== item.key))}
-            />
-          ))}
-
-          <button onClick={addManual} className="btn-dashed">
-            <span className="inline-flex items-center gap-1.5">
-              <Icon name="plus" size={18} />
-              Add item by hand
-            </span>
-          </button>
-
-          {photo && (
-            <details className="card p-3">
-              <summary className="cursor-pointer text-sm font-semibold">Add a note</summary>
-              <div className="mt-3 flex flex-col gap-2">
-                <label htmlFor="note" className="text-sm font-semibold">
-                  Something the photo can&apos;t show?
-                </label>
-                <textarea
-                  id="note"
-                  rows={2}
-                  value={note}
-                  onChange={(e) => setNote(e.target.value)}
-                  placeholder="cooked in 1 tbsp ghee, rice was 1 cup"
-                  className="field"
-                />
-                <button onClick={() => analyze(note)} disabled={!note.trim()} className="btn-secondary">
-                  Re-analyze with note
-                </button>
-              </div>
-            </details>
-          )}
-        </>
-      )}
-
+      <div className="card px-4 py-3">{totalsRow}</div>
+      {details}
       <div className="fixed inset-x-0 bottom-0 z-20 bg-gradient-to-t from-background via-background to-transparent p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
-        {/* Errors sit in the fixed bar so they are visible without scrolling. */}
-        {error && (
-          <div role="alert" className="card mx-auto mb-3 flex max-w-lg items-center gap-3 p-3 text-sm">
-            <p className="flex-1 text-danger">{error}</p>
-            {analysisFailed && (
-              <button onClick={() => analyze(note)} className="btn-secondary shrink-0 py-1.5 text-sm">
-                Retry
-              </button>
-            )}
-            {(analysisFailed || error.includes("No food")) && (
-              <button onClick={addManual} className="btn-secondary shrink-0 py-1.5 text-sm">
-                Add by hand
-              </button>
-            )}
-          </div>
-        )}
-        <button
-          onClick={save}
-          disabled={status !== "ready" || items.length === 0}
-          className="btn-primary mx-auto block w-full max-w-lg py-4 text-lg"
-        >
-          {status === "saving" ? "Saving…" : `Log it · ${Math.round(t.kcal)} kcal`}
-        </button>
+        {footer}
       </div>
     </main>
   );

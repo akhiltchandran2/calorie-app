@@ -434,6 +434,69 @@ body {
   }
 }
 
+/* Food pins on the full-screen review photo (PhotoSheet.tsx). Dots land
+   first, then lines draw and labels pop, staggered per food. */
+.pin-dot {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  border-radius: 50%;
+  background: #fff;
+  border: 3px solid var(--accent);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.4);
+  animation: pin-drop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+}
+.pin-dot::after {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  animation: pin-ping 2s ease-out infinite;
+}
+.pin-dot-on {
+  background: var(--accent);
+  border-color: #fff;
+}
+.pin-line {
+  stroke-dasharray: 100;
+  animation: pin-draw 0.35s ease-out backwards;
+}
+.pin-label {
+  animation: pin-pop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+}
+@keyframes pin-drop {
+  from {
+    opacity: 0;
+    scale: 0;
+  }
+}
+@keyframes pin-ping {
+  from {
+    opacity: 0.9;
+    scale: 1;
+  }
+  to {
+    opacity: 0;
+    scale: 2.6;
+  }
+}
+@keyframes pin-draw {
+  from {
+    stroke-dashoffset: 100;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes pin-pop {
+  from {
+    opacity: 0;
+    scale: 0.6;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

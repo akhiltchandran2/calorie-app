@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Icon from "@/components/ui/Icon";
+import { useViewport } from "@/lib/useViewport";
 
 // Full-screen "AI at work" view shown while /api/analyze runs. A beam sweeps
 // over the photo; above it the photo turns into a glowing edge sketch (Sobel
@@ -76,17 +77,6 @@ async function sketchPhoto(src: string): Promise<Sketch> {
     return { x: ((i % w) / w) * 100, y: (Math.floor(i / w) / h) * 100 };
   });
   return { mask: canvas.toDataURL("image/png"), width: w, height: h, sparkles };
-}
-
-function useViewport() {
-  const [size, setSize] = useState({ w: 0, h: 0 });
-  useEffect(() => {
-    const update = () => setSize({ w: window.innerWidth, h: window.innerHeight });
-    update();
-    window.addEventListener("resize", update);
-    return () => window.removeEventListener("resize", update);
-  }, []);
-  return size;
 }
 
 export function AnalyzingScreen({ photoUrl, onCancel }: { photoUrl: string; onCancel: () => void }) {
