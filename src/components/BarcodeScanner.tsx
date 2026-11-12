@@ -6,6 +6,7 @@ import Icon from "@/components/ui/Icon";
 import { supabase } from "@/lib/supabase";
 import type { FoodSuggestion } from "@/lib/foods";
 import { useSnackError } from "@/lib/snackbar";
+import { lockScroll } from "@/lib/scrollLock";
 
 export default function BarcodeScanner({
   onClose,
@@ -14,6 +15,7 @@ export default function BarcodeScanner({
   onClose: () => void;
   onFound: (food: FoodSuggestion) => void;
 }) {
+  useEffect(() => lockScroll(), []); // keep the page behind still
   const video = useRef<HTMLVideoElement>(null);
   const stop = useRef<(() => void) | null>(null);
   const [code, setCode] = useState("");

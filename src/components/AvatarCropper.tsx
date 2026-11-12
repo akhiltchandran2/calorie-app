@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Icon from "@/components/ui/Icon";
 import { feedback } from "@/lib/feedback";
+import { lockScroll } from "@/lib/scrollLock";
 
 // Full-screen square crop for the profile photo: drag to move, pinch or use
 // the slider to zoom. The image always covers the square, so the crop never
@@ -19,6 +20,7 @@ export default function AvatarCropper({
   onCancel: () => void;
   onSave: (photo: Blob) => void;
 }) {
+  useEffect(() => lockScroll(), []); // keep the page behind still
   const [url] = useState(() => URL.createObjectURL(file));
   const [natural, setNatural] = useState<{ w: number; h: number } | null>(null);
   const [frame, setFrame] = useState(300);

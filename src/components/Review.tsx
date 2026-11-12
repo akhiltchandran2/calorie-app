@@ -26,6 +26,7 @@ import {
   UNITS,
 } from "@/lib/nutrition";
 import { useSnackError } from "@/lib/snackbar";
+import { lockScroll } from "@/lib/scrollLock";
 
 function guessMealType(d = new Date()): MealType {
   const h = d.getHours();
@@ -103,11 +104,7 @@ export default function Review({
   // The photo view is a fixed full-screen layout: stop the page behind it scrolling.
   useEffect(() => {
     if (!photoUrl) return;
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = prev;
-    };
+    return lockScroll();
   }, [photoUrl]);
 
   // Tapping a pin opens that item in the sheet and scrolls it into view.

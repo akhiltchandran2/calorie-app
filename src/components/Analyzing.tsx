@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Icon from "@/components/ui/Icon";
 import { useViewport } from "@/lib/useViewport";
+import { lockScroll } from "@/lib/scrollLock";
 
 // Full-screen "AI at work" view shown while /api/analyze runs. A beam sweeps
 // over the photo; above it the photo turns into a glowing edge sketch (Sobel
@@ -108,11 +109,7 @@ export function AnalyzingScreen({ photoUrl, onCancel }: { photoUrl: string; onCa
 
   // Lock page scroll behind the full-screen layer.
   useEffect(() => {
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = prev;
-    };
+    return lockScroll();
   }, []);
 
   // A box the size of the photo scaled to cover the screen, so the sketch,

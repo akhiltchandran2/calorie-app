@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Icon from "@/components/ui/Icon";
 import { feedback, play } from "@/lib/feedback";
+import { lockScroll } from "@/lib/scrollLock";
 
 export default function Camera({
   onCapture,
@@ -15,6 +16,7 @@ export default function Camera({
   onGallery: () => void;
   onFallback: () => void;
 }) {
+  useEffect(() => lockScroll(), []); // keep the page behind still
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
