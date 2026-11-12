@@ -86,8 +86,8 @@ export default function AppleHealth() {
             {setup
               ? "Needs a database update: run supabase/migrations/004_health.sql in Supabase."
               : connected
-                ? "Connected. Your Shortcut sends workouts, active calories and steps."
-                : "Bring in workouts, active calories, steps and exercise minutes with an iOS Shortcut."}
+                ? "Connected. Your Shortcut sends active calories, steps and exercise minutes."
+                : "Bring in active calories, steps and exercise minutes (and workouts if you build your own Shortcut) from Apple Health."}
           </p>
         </div>
       </div>
@@ -136,6 +136,19 @@ export default function AppleHealth() {
 
       {showSteps && !setup && (
         <div className="mt-3 space-y-3">
+          <ol className="list-decimal space-y-1.5 pl-5 text-sm">
+            <li>Copy your sync key (tap Connect or New sync key if it is not shown).</li>
+            <li>Get the Shortcut on your iPhone and paste the key when Shortcuts asks.</li>
+            <li>In Shortcuts &gt; Automation, add Time of Day (for example 9 PM, daily) to run it.</li>
+          </ol>
+          <a
+            href="/snap-track-health.shortcut"
+            className="btn-primary flex min-h-11 items-center justify-center gap-2 text-sm"
+          >
+            <Icon name="run" size={18} filled />
+            Get the Shortcut
+          </a>
+          <p className="pt-1 text-xs font-semibold text-muted">Or build it yourself:</p>
           <div className="flex items-center gap-2 rounded-2xl bg-surface-2 p-3">
             <code className="min-w-0 flex-1 break-all text-xs">{url}</code>
             <button
