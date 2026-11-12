@@ -4,6 +4,8 @@ import { geminiJson, requireUser } from "@/lib/server";
 const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
 
 const SYSTEM = `You are a nutrition analyst. Identify every distinct food and drink in the photo and estimate each one's edible weight in grams and its nutrition.
+- This user often eats Kerala and South Indian meals: porotta, appam, puttu, idiyappam, dosa, idli, sambar, avial, thoran, fish curry, beef fry, kappa, and rice. Name dishes specifically rather than generically.
+- Count countable pieces (such as idli, dosa, and porotta), use familiar Indian serving sizes, and estimate oil, coconut, and gravy realistically.
 - Use standard food-composition values (USDA-style) for the identified food and the estimated weight.
 - Account for visible cooking fat, sauces, and dressings as separate items when they are substantial.
 - Judge portion size from plate, cutlery, hands, and packaging in the frame.
@@ -40,19 +42,29 @@ export async function POST(req: Request) {
   if ("response" in result) return result.response;
   const analysis = result.data;
 
-  // Clamp model numbers into sane ranges before the client sees them.
-  analysis.items = analysis.items.map((it) => ({
-    ...it,
-    box: it.box.map((coordinate) => Math.min(1000, Math.max(0, Math.round(coordinate)))),
-    grams: Math.max(0, it.grams),
-    kcal: Math.max(0, it.kcal),
-    protein_g: Math.max(0, it.protein_g),
-    carbs_g: Math.max(0, it.carbs_g),
-    fat_g: Math.max(0, it.fat_g),
-    fiber_g: Math.max(0, it.fiber_g),
-    sugar_g: Math.max(0, it.sugar_g),
-    sodium_mg: Math.max(0, it.sodium_mg),
-    confidence: Math.min(1, Math.max(0, it.confidence)),
-  }));
-  return Response.json(analysis);
+  // Keep model output within the client and storage bounds before it leaves the server.
+  const clamp = (value: number, max: number) => Math.min(max, Math.max(0, value));
+  const items = analysis.items
+    .slice(0, 20)
+    .map((it) => {
+      const name = it.name.trim().slice(0, 120);
+      const box = it.box.map((coordinate) => clamp(Math.round(coordinate), 1000));
+      const validBox = box[0] <= box[2] && box[1] <= box[3];
+      return {
+        ...it,
+        name,
+        box: validBox ? box : null,
+        grams: clamp(it.grams, 5000),
+        kcal: clamp(it.kcal, 5000),
+        protein_g: clamp(it.protein_g, 1000),
+        carbs_g: clamp(it.carbs_g, 1000),
+        fat_g: clamp(it.fat_g, 1000),
+        fiber_g: clamp(it.fiber_g, 1000),
+        sugar_g: clamp(it.sugar_g, 1000),
+        sodium_mg: clamp(it.sodium_mg, 50000),
+        confidence: clamp(it.confidence, 1),
+      };
+    })
+    .filter((it) => it.name.length > 0);
+  return Response.json({ ...analysis, items });
 }
