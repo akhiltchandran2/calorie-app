@@ -12,7 +12,15 @@ export type IconName =
   | "chevron"
   | "plus"
   | "refresh"
-  | "image";
+  | "image"
+  | "calendar"
+  | "settings"
+  | "bars"
+  | "flip"
+  | "flash"
+  | "shield"
+  | "target"
+  | "chevron-right";
 const paths: Record<IconName, React.ReactNode> = {
   camera: (
     <>
@@ -54,6 +62,33 @@ const paths: Record<IconName, React.ReactNode> = {
       <path d="m21 16-5-5-9 9" />
     </>
   ),
+  calendar: (
+    <>
+      <rect x="3" y="5" width="18" height="16" rx="2" />
+      <path d="M16 3v4M8 3v4M3 10h18" />
+    </>
+  ),
+  settings: (
+    <>
+      <circle cx="12" cy="12" r="3" />
+      <path
+        d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.7a8 8 0 0 1-1.6.9l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.6-.9l-1.7.7-1.4-2.4 1.4-1.1a7 7 0 0 1 0-1.9l-1.4-1.1 1.4-2.4 1.7.7a8 8 0 0 1 1.6-.9l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.6.9l1.7-.7 1.4 2.4-1.4 1.1a7 7 0 0 1-.1 1.9Z"
+        transform="translate(-1 -2)"
+      />
+    </>
+  ),
+  bars: <path d="M4 19V9m5 10V5m5 14v-7m5 7V3" />,
+  flip: <path d="M20 7h-5l2-2m-2 2 2 2M4 17h5l-2 2m2-2-2-2M5 7a8 8 0 0 1 12-2M19 17a8 8 0 0 1-12 2" />,
+  flash: <path d="m13 2-9 12h7l-1 8 10-13h-7z" />,
+  shield: <path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z" />,
+  target: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <circle cx="12" cy="12" r="5" />
+      <circle cx="12" cy="12" r="1" />
+    </>
+  ),
+  "chevron-right": <path d="m9 18 6-6-6-6" />,
   refresh: (
     <>
       <path d="M20 7v5h-5" />
@@ -64,14 +99,16 @@ const paths: Record<IconName, React.ReactNode> = {
 export default function Icon({
   name,
   size = 22,
+  filled = false,
   ...props
-}: { name: IconName; size?: number } & SVGProps<SVGSVGElement>) {
+}: { name: IconName; size?: number; filled?: boolean } & SVGProps<SVGSVGElement>) {
+  const fill = filled && (name === "home" || name === "user") ? "currentColor" : "none";
   return (
     <svg
       width={size}
       height={size}
       viewBox="0 0 24 24"
-      fill="none"
+      fill={fill}
       stroke="currentColor"
       strokeWidth="1.8"
       strokeLinecap="round"
