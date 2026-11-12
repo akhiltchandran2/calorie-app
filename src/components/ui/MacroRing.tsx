@@ -1,4 +1,6 @@
 "use client";
+import { useCountUp } from "./CountUp";
+
 export default function MacroRing({
   label,
   value,
@@ -12,7 +14,9 @@ export default function MacroRing({
 }) {
   const r = 20,
     c = 2 * Math.PI * r,
-    pct = Math.min(1, value / Math.max(goal, 1));
+    shown = useCountUp(value),
+    // The ring fills with the counting number, so both move together.
+    pct = Math.min(1, shown / Math.max(goal, 1));
   return (
     <div
       className="flex min-w-0 items-center gap-2"
@@ -30,13 +34,12 @@ export default function MacroRing({
           strokeLinecap="round"
           strokeDasharray={c}
           strokeDashoffset={c * (1 - pct)}
-          style={{ transition: "stroke-dashoffset 700ms ease" }}
         />
       </svg>
       <div className="min-w-0">
         <div className="text-xs font-semibold">{label}</div>
         <div className="text-xs text-muted tabular-nums">
-          {Math.round(value)}/{goal}g
+          {Math.round(shown)}/{goal}g
         </div>
       </div>
     </div>

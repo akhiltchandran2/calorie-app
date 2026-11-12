@@ -29,6 +29,7 @@ import Image from "next/image";
 import { motionEnabled } from "@/lib/prefs";
 import { feedback, haptic, play } from "@/lib/feedback";
 import { snack, useSnackError } from "@/lib/snackbar";
+import CountUp from "@/components/ui/CountUp";
 
 const TYPES: MealType[] = ["breakfast", "lunch", "dinner", "snack"];
 const titleCase = (value: string) => value[0].toUpperCase() + value.slice(1);
@@ -134,8 +135,8 @@ function MinimalHero({
           />
         </div>
         <div className="mt-1.5 flex justify-between text-xs text-muted tabular-nums">
-          <span>{Math.round(kcal).toLocaleString()} eaten</span>
-          <span>{Math.round((kcal / Math.max(1, goals.goal_kcal)) * 100)}% of budget</span>
+          <span>{Math.round(animatedKcal).toLocaleString()} eaten</span>
+          <span>{Math.round((animatedKcal / Math.max(1, goals.goal_kcal)) * 100)}% of budget</span>
         </div>
       </div>
       <div className="mt-5 grid grid-cols-2 gap-2.5">
@@ -143,7 +144,7 @@ function MinimalHero({
           <div>
             <p className="text-sm">Protein.</p>
             <p className="mt-3 text-4xl font-light tracking-[-0.04em]">
-              {Math.round(protein)}
+              <CountUp value={protein} delay={90} />
               <span className="text-base tracking-normal"> / {goals.goal_protein_g} g</span>
             </p>
           </div>
@@ -152,20 +153,22 @@ function MinimalHero({
         <div className="row-span-2 flex min-h-48 flex-col justify-between rounded-3xl bg-tile-3 p-4 text-tile-3-fg">
           <p className="text-sm">Carbs</p>
           <p className="text-4xl font-light tracking-[-0.04em]">
-            {Math.round(carbs)}
+            <CountUp value={carbs} delay={160} />
             <span className="block text-sm tracking-normal opacity-80">of {goals.goal_carbs_g} g</span>
           </p>
         </div>
         <div className="rounded-3xl bg-tile-2 p-4 text-tile-2-fg">
           <p className="text-sm">Fat</p>
           <p className="mt-2 text-3xl font-light tracking-[-0.04em]">
-            {Math.round(fat)}
+            <CountUp value={fat} delay={230} />
             <span className="text-sm tracking-normal"> / {goals.goal_fat_g} g</span>
           </p>
         </div>
         <div className="rounded-3xl bg-tile-2 p-4 text-tile-2-fg">
           <p className="text-sm">Eaten</p>
-          <p className="mt-2 text-3xl font-light tracking-[-0.04em]">{Math.round(kcal).toLocaleString()}</p>
+          <p className="mt-2 text-3xl font-light tracking-[-0.04em]">
+            <CountUp value={kcal} delay={300} />
+          </p>
           <span className={pill}>{status(kcal, goals.goal_kcal)}</span>
         </div>
       </div>
