@@ -20,6 +20,21 @@ const MACROS = [
   { key: "goal_fat_g", label: "Fat", kcalPerGram: 9, color: "var(--fat)" },
 ] as const;
 
+// One-tap macro splits: protein / carbs / fat as % of calories.
+const PRESETS: { label: string; split: [number, number, number] }[] = [
+  { label: "Balanced", split: [30, 40, 30] },
+  { label: "High protein", split: [40, 30, 30] },
+  { label: "Low carb", split: [35, 20, 45] },
+];
+
+// Grams for each macro from a calorie goal and a % split, rounded to 5 g.
+function applyPreset(kcal: number, [p, c, f]: [number, number, number]): Goals {
+  const grams = (pct: number, perGram: number) => Math.round((kcal * pct) / 100 / perGram / 5) * 5;
+  return { goal_kcal: kcal, goal_protein_g: grams(p, 4), goal_carbs_g: grams(c, 4), goal_fat_g: grams(f, 9) };
+}
+
+const percent = (part: number, whole: number) => (whole > 0 ? Math.round((part / whole) * 100) : 0);
+
 const STYLE_OPTIONS: { value: StylePref; label: string }[] = [
   { value: "classic", label: "Classic" },
   { value: "minimal", label: "Minimal" },
@@ -246,29 +261,97 @@ export default function Me() {
       </SettingsGroup>
 
       <Sheet open={editorOpen} onClose={() => setEditorOpen(false)} title="Edit daily goals">
-        <form onSubmit={save} className="space-y-4 pb-2">
-          <p className="text-sm text-muted">Set targets that work for you.</p>
-          {FIELDS.map((field) => (
-            <label key={field.key} className="block text-sm font-semibold">
-              {field.label}
-              <input
-                className="input mt-1 w-full"
-                type="number"
-                min={field.min}
-                max={field.max}
-                step="1"
-                required
-                value={draft[field.key]}
-                onChange={(e) => setDraft({ ...draft, [field.key]: Number(e.target.value) })}
-              />
-            </label>
-          ))}
-          <p className="text-sm text-muted" aria-live="polite">
-            Macros add up to {draftMacroCalories.toLocaleString()} kcal
-            {draftMacroCalories === draft.goal_kcal
-              ? " — right on target."
-              : ` · ${Math.abs(draftMacroCalories - draft.goal_kcal).toLocaleString()} kcal ${draftMacroCalories > draft.goal_kcal ? "over" : "under"} your calorie goal.`}
-          </p>
+        <form onSubmit={save} className="space-y-5 pb-2">
+          <div className="rounded-2xl bg-surface-2 p-4">
+            <p className="text-center text-sm font-semibold text-muted">Daily calories</p>
+            <Stepper
+              label="Daily calories"
+              unit="kcal"
+              value={draft.goal_kcal}
+              step={50}
+              min={500}
+              max={10000}
+              large
+              onChange={(goal_kcal) => setDraft({ ...draft, goal_kcal })}
+            />
+          </div>
+
+          <div>
+            <p className="mb-2 text-sm font-semibold">Quick split</p>
+            <div className="flex flex-wrap gap-2">
+              {PRESETS.map((preset) => (
+                <button
+                  key={preset.label}
+                  type="button"
+                  onClick={() => setDraft(applyPreset(draft.goal_kcal, preset.split))}
+                  className="chip text-sm"
+                >
+                  {preset.label}
+                  <span className="ml-1.5 font-normal text-muted">{preset.split.join("/")}</span>
+                </button>
+              ))}
+            </div>
+            <p className="mt-1.5 text-xs text-muted">Protein / carbs / fat as % of calories.</p>
+          </div>
+
+          <div className="space-y-2">
+            {MACROS.map((macro) => (
+              <div key={macro.key} className="flex items-center gap-3 rounded-2xl bg-surface-2 px-3 py-2">
+                <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: macro.color }} />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-semibold">{macro.label}</span>
+                  <span className="block text-xs text-muted tabular-nums">
+                    {percent(draft[macro.key] * macro.kcalPerGram, draftMacroCalories)}% of calories
+                  </span>
+                </span>
+                <Stepper
+                  label={macro.label}
+                  unit="g"
+                  value={draft[macro.key]}
+                  step={5}
+                  min={0}
+                  max={1000}
+                  onChange={(grams) => setDraft({ ...draft, [macro.key]: grams })}
+                />
+              </div>
+            ))}
+          </div>
+
+          <div aria-live="polite" className="space-y-2">
+            <div className="flex h-2 overflow-hidden rounded-full bg-surface-2">
+              {MACROS.map((macro) => (
+                <span
+                  key={macro.key}
+                  style={{
+                    width: `${percent(draft[macro.key] * macro.kcalPerGram, draftMacroCalories)}%`,
+                    background: macro.color,
+                  }}
+                />
+              ))}
+            </div>
+            {draftMacroCalories === draft.goal_kcal ? (
+              <p className="text-sm text-muted">
+                Macros add up to {draftMacroCalories.toLocaleString()} kcal, right on target.
+              </p>
+            ) : (
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-sm text-muted">
+                  Macros add up to{" "}
+                  <b className="text-foreground">{draftMacroCalories.toLocaleString()} kcal</b>,{" "}
+                  {Math.abs(draftMacroCalories - draft.goal_kcal).toLocaleString()}{" "}
+                  {draftMacroCalories > draft.goal_kcal ? "over" : "under"} your goal.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setDraft({ ...draft, goal_kcal: draftMacroCalories })}
+                  className="btn-outline min-h-10 shrink-0 px-3 text-sm"
+                >
+                  Use {draftMacroCalories.toLocaleString()}
+                </button>
+              </div>
+            )}
+          </div>
+
           {error && (
             <p role="alert" className="text-sm text-danger">
               {error}
@@ -358,6 +441,70 @@ function Segmented<T extends string>({
           </button>
         ))}
       </div>
+    </div>
+  );
+}
+
+// Number field with − / + buttons and a unit, so it is obvious it can be
+// changed. Typing still works; the buttons step by `step` within min..max.
+function Stepper({
+  label,
+  unit,
+  value,
+  step,
+  min,
+  max,
+  large = false,
+  onChange,
+}: {
+  label: string;
+  unit: string;
+  value: number;
+  step: number;
+  min: number;
+  max: number;
+  large?: boolean;
+  onChange: (value: number) => void;
+}) {
+  const clamp = (v: number) => Math.min(max, Math.max(min, v));
+  const button =
+    "flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface text-foreground shadow-sm disabled:opacity-40";
+  return (
+    <div className={`flex items-center gap-2 ${large ? "mt-2 justify-center" : ""}`}>
+      <button
+        type="button"
+        aria-label={`Decrease ${label.toLowerCase()}`}
+        disabled={value <= min}
+        onClick={() => onChange(clamp(value - step))}
+        className={button}
+      >
+        <Icon name="minus" size={18} />
+      </button>
+      <label className="flex items-baseline justify-center gap-1">
+        <input
+          type="number"
+          inputMode="numeric"
+          aria-label={`${label} in ${unit}`}
+          min={min}
+          max={max}
+          value={Number.isFinite(value) ? value : ""}
+          onChange={(e) => onChange(e.target.value === "" ? NaN : Number(e.target.value))}
+          onBlur={() => onChange(Number.isFinite(value) ? clamp(Math.round(value)) : min)}
+          className={`rounded-xl bg-surface text-center font-semibold tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-brand ${
+            large ? "w-32 py-2 text-3xl" : "w-16 py-2 text-base"
+          }`}
+        />
+        <span className="text-sm text-muted">{unit}</span>
+      </label>
+      <button
+        type="button"
+        aria-label={`Increase ${label.toLowerCase()}`}
+        disabled={value >= max}
+        onClick={() => onChange(clamp(value + step))}
+        className={button}
+      >
+        <Icon name="plus" size={18} />
+      </button>
     </div>
   );
 }
