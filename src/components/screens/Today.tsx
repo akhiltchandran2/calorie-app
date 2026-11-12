@@ -98,7 +98,7 @@ function MinimalHero({
         aria-label={`Show ${showEaten ? "calories left" : "calories eaten"}`}
         className="mt-4 block text-left"
       >
-        <span className="block text-[88px] font-light leading-[0.9] tracking-tight text-brand tabular-nums">
+        <span className="block text-[88px] font-light leading-[0.9] tracking-[-0.06em] text-brand">
           {Math.round(showEaten ? kcal : Math.abs(left)).toLocaleString()}
         </span>
         <span className="mt-2 block text-sm text-muted">
@@ -131,30 +131,30 @@ function MinimalHero({
         <div className="col-span-2 flex items-start justify-between rounded-3xl bg-tile-1 p-4 text-tile-1-fg">
           <div>
             <p className="text-sm">Protein.</p>
-            <p className="mt-3 text-4xl font-light tabular-nums">
+            <p className="mt-3 text-4xl font-light tracking-[-0.04em]">
               {Math.round(protein)}
-              <span className="text-base"> / {goals.goal_protein_g} g</span>
+              <span className="text-base tracking-normal"> / {goals.goal_protein_g} g</span>
             </p>
           </div>
           <span className={pill}>{status(protein, goals.goal_protein_g)}</span>
         </div>
         <div className="row-span-2 flex min-h-48 flex-col justify-between rounded-3xl bg-tile-3 p-4 text-tile-3-fg">
           <p className="text-sm">Carbs</p>
-          <p className="text-4xl font-light tabular-nums">
+          <p className="text-4xl font-light tracking-[-0.04em]">
             {Math.round(carbs)}
-            <span className="block text-sm opacity-80">of {goals.goal_carbs_g} g</span>
+            <span className="block text-sm tracking-normal opacity-80">of {goals.goal_carbs_g} g</span>
           </p>
         </div>
         <div className="rounded-3xl bg-tile-2 p-4 text-tile-2-fg">
           <p className="text-sm">Fat</p>
-          <p className="mt-2 text-3xl font-light tabular-nums">
+          <p className="mt-2 text-3xl font-light tracking-[-0.04em]">
             {Math.round(fat)}
-            <span className="text-sm"> / {goals.goal_fat_g} g</span>
+            <span className="text-sm tracking-normal"> / {goals.goal_fat_g} g</span>
           </p>
         </div>
         <div className="rounded-3xl bg-tile-2 p-4 text-tile-2-fg">
           <p className="text-sm">Eaten</p>
-          <p className="mt-2 text-3xl font-light tabular-nums">{Math.round(kcal).toLocaleString()}</p>
+          <p className="mt-2 text-3xl font-light tracking-[-0.04em]">{Math.round(kcal).toLocaleString()}</p>
           <span className={pill}>{status(kcal, goals.goal_kcal)}</span>
         </div>
       </div>
