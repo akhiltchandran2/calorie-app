@@ -2,31 +2,37 @@
 
 :root {
   color-scheme: light;
-  --background: #fff8f1;
-  --foreground: #1f1a17;
+  --background: #f6f4f2;
+  --foreground: #141414;
   --surface: #fff;
-  --surface-2: #f3ebe3;
-  --muted: #6f655d;
-  --brand: #e8590c;
+  --surface-2: #f0eeec;
+  --muted: #7a7672;
+  --brand: #f26b1d;
+  --ink: #1c1c1e;
+  --ink-fg: #fff;
+  --peach: #fde8dc;
   --brand-ink: #fff;
-  --protein: #2f9e44;
-  --carbs: #f59f00;
-  --fat: #d6336c;
+  --protein: #34c759;
+  --carbs: #ffc107;
+  --fat: #ff5a6e;
   --danger: #c92a2a;
 }
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
-    --background: #15110e;
-    --foreground: #f3ece6;
-    --surface: #211b17;
-    --surface-2: #322a24;
-    --muted: #b8aaa0;
-    --brand: #ff8a3d;
-    --brand-ink: #1f1a17;
-    --protein: #51cf66;
-    --carbs: #fcc419;
-    --fat: #f06595;
+    --background: #111;
+    --foreground: #f5f5f5;
+    --surface: #1c1c1e;
+    --surface-2: #2c2c2e;
+    --muted: #a1a1a6;
+    --brand: #f26b1d;
+    --brand-ink: #1c1c1e;
+    --ink: #fff;
+    --ink-fg: #1c1c1e;
+    --peach: #4a3025;
+    --protein: #34c759;
+    --carbs: #ffc107;
+    --fat: #ff5a6e;
     --danger: #ff6b6b;
   }
 }
@@ -37,6 +43,8 @@
   --color-surface-2: var(--surface-2);
   --color-muted: var(--muted);
   --color-brand: var(--brand);
+  --color-ink: var(--ink);
+  --color-peach: var(--peach);
   --color-danger: var(--danger);
   --font-sans: var(--font-geist-sans);
 }
@@ -58,10 +66,8 @@ body {
 @layer components {
   .card {
     background: var(--surface);
-    border-radius: 1.5rem;
-    box-shadow:
-      0 1px 2px rgb(0 0 0 / 0.05),
-      0 8px 24px rgb(55 34 20 / 0.06);
+    border-radius: 22px;
+    box-shadow: 0 4px 24px rgb(28 28 30 / 0.045);
   }
   .field {
     background: var(--surface-2);
@@ -80,11 +86,38 @@ body {
       opacity 120ms ease;
   }
   .btn-primary {
-    background: var(--brand);
-    color: var(--brand-ink);
+    background: var(--ink);
+    color: var(--ink-fg);
     font-weight: 800;
-    border-radius: 1rem;
+    border-radius: 999px;
     padding: 0.8rem 1.25rem;
+  }
+  .btn-outline {
+    min-height: 44px;
+    border: 1px solid color-mix(in srgb, var(--muted), transparent 72%);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--foreground);
+    font-weight: 700;
+    padding: 0.65rem 1rem;
+  }
+  .icon-btn {
+    display: inline-flex;
+    width: 44px;
+    height: 44px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--foreground);
+    box-shadow: 0 3px 14px rgb(28 28 30 / 0.09);
+  }
+  .section-label {
+    color: var(--muted);
+    font-size: 0.7rem;
+    font-weight: 750;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
   }
   .btn-secondary {
     background: var(--surface);

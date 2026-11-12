@@ -10,7 +10,7 @@ export default function MacroRing({
   goal: number;
   color: string;
 }) {
-  const r = 24,
+  const r = 20,
     c = 2 * Math.PI * r,
     pct = Math.min(1, value / Math.max(goal, 1));
   return (
@@ -18,15 +18,15 @@ export default function MacroRing({
       className="flex min-w-0 items-center gap-2"
       aria-label={`${label}: ${Math.round(value)} of ${goal} grams`}
     >
-      <svg viewBox="0 0 56 56" className="h-12 w-12 shrink-0 -rotate-90" aria-hidden="true">
-        <circle cx="28" cy="28" r={r} fill="none" stroke={color} opacity=".15" strokeWidth="5" />
+      <svg viewBox="0 0 56 56" className="h-9 w-9 shrink-0 -rotate-90" aria-hidden="true">
+        <circle cx="28" cy="28" r={r} fill="none" stroke="var(--surface-2)" strokeWidth="4" />
         <circle
           cx="28"
           cy="28"
           r={r}
           fill="none"
           stroke={color}
-          strokeWidth="5"
+          strokeWidth="4"
           strokeLinecap="round"
           strokeDasharray={c}
           strokeDashoffset={c * (1 - pct)}
