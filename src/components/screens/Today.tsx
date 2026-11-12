@@ -405,7 +405,7 @@ export default function Today({
   return (
     // Phone: one column. iPad and wider: header and date strip across the
     // top, today's numbers on the left, meals and insights on the right.
-    <main className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-4 px-4 pb-28 pt-5 md:grid md:max-w-5xl md:grid-cols-2 md:content-start md:items-start md:gap-x-8 md:gap-y-5 md:px-8 md:pt-8">
+    <main className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-4 px-4 pb-[calc(7.5rem+env(safe-area-inset-bottom))] pt-5 md:grid md:max-w-5xl md:grid-cols-2 md:content-start md:items-start md:gap-x-8 md:gap-y-5 md:px-8 md:pt-8">
       <header className="flex items-center justify-between md:col-span-2">
         <button
           aria-label="Open profile"

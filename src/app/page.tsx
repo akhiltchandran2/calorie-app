@@ -213,7 +213,7 @@ export default function Page() {
             mealTypeRef.current = next.mealType as MealType | undefined;
             setReview({ photo: next.blob, mealType: mealTypeRef.current, queuedId: next.id });
           }}
-          className="fixed inset-x-4 bottom-28 z-30 mx-auto flex max-w-md items-center gap-3 rounded-2xl bg-ink px-4 py-3 text-left text-[var(--ink-fg)] shadow-lg"
+          className="fixed inset-x-4 bottom-[calc(6.5rem+env(safe-area-inset-bottom))] z-30 mx-auto flex max-w-md items-center gap-3 rounded-2xl bg-ink px-4 py-3 text-left text-[var(--ink-fg)] shadow-lg"
         >
           <Icon name="image" />
           <span className="flex-1 text-sm">

@@ -206,7 +206,7 @@ export default function Me() {
   return (
     // Phone: one column. iPad and wider: profile, goals, weight and reminders
     // on the left; settings on the right.
-    <main className="appear mx-auto flex w-full max-w-lg flex-1 flex-col gap-5 px-4 pb-32 pt-8 md:grid md:max-w-5xl md:grid-cols-2 md:content-start md:items-start md:gap-x-8 md:px-8">
+    <main className="appear mx-auto flex w-full max-w-lg flex-1 flex-col gap-5 px-4 pb-[calc(7.5rem+env(safe-area-inset-bottom))] pt-8 md:grid md:max-w-5xl md:grid-cols-2 md:content-start md:items-start md:gap-x-8 md:px-8">
       <header className="flex items-center justify-between md:col-span-2">
         <h1 className="text-[34px] font-black leading-tight tracking-tight">Me</h1>
         <button type="button" onClick={openEditor} aria-label="Edit goals" className="icon-btn">
