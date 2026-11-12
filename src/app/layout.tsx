@@ -37,11 +37,19 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             come from the theme the head script already applied. page.tsx
             fades it out once the session is known. */}
         <div id="splash" className="splash" role="status" aria-label="Loading Snap & Track">
+          {/* The app icon, animated: the arc fills like a day's goal and the dot pops in. */}
           <svg viewBox="0 0 48 48" className="splash-ring" aria-hidden="true">
-            <circle cx="24" cy="24" r="18" />
+            <circle cx="24" cy="24" r="18" className="splash-track" />
             <circle cx="24" cy="24" r="18" className="splash-arc" pathLength={100} />
+            <circle cx="24" cy="24" r="5" className="splash-dot" />
           </svg>
-          <span className="splash-name">Snap &amp; Track</span>
+          <span className="splash-name" aria-hidden="true">
+            {Array.from("Snap & Track").map((ch, i) => (
+              <span key={i} style={{ animationDelay: `${250 + i * 40}ms` }}>
+                {ch === " " ? "\u00a0" : ch}
+              </span>
+            ))}
+          </span>
         </div>
         {children}
       </body>
