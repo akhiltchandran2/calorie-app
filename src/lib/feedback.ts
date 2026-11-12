@@ -16,13 +16,29 @@ function audio(): AudioContext | null {
     return null;
   }
 }
-// iOS only lets audio start inside a user gesture: unlock on the first touch.
+// iOS only lets audio start inside a completed gesture (touchend or click,
+// not touchstart/pointerdown), and the context only wakes once something
+// actually plays. So on each such gesture, until the context is running,
+// resume it and play one silent sample.
 if (typeof window !== "undefined") {
   const unlock = () => {
-    audio();
-    window.removeEventListener("pointerdown", unlock);
+    const a = audio();
+    if (!a) return;
+    try {
+      const src = a.createBufferSource();
+      src.buffer = a.createBuffer(1, 1, 22050);
+      src.connect(a.destination);
+      src.start(0);
+    } catch {
+      // ignore
+    }
+    void a.resume().then(() => {
+      if (a.state !== "running") return;
+      for (const type of ["touchend", "click", "keydown"]) window.removeEventListener(type, unlock, true);
+    });
   };
-  window.addEventListener("pointerdown", unlock, { passive: true });
+  for (const type of ["touchend", "click", "keydown"])
+    window.addEventListener(type, unlock, { capture: true, passive: true });
 }
 
 function tone(
