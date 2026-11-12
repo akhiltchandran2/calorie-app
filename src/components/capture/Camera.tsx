@@ -21,6 +21,7 @@ export default function Camera({
   const [error, setError] = useState(false);
   const [torch, setTorch] = useState(false);
   const [torchAvailable, setTorchAvailable] = useState(false);
+  const [facingMode, setFacingMode] = useState<"environment" | "user">("environment");
 
   const stopCamera = useCallback(() => {
     streamRef.current?.getTracks().forEach((track) => track.stop());
@@ -32,7 +33,7 @@ export default function Camera({
     async function start() {
       try {
         const stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: "environment" },
+          video: { facingMode },
           audio: false,
         });
         if (cancelled) {
@@ -56,7 +57,14 @@ export default function Camera({
         return null;
       });
     };
-  }, [stopCamera]);
+  }, [facingMode, stopCamera]);
+
+  async function flipCamera() {
+    stopCamera();
+    setTorch(false);
+    setTorchAvailable(false);
+    setFacingMode((mode) => (mode === "environment" ? "user" : "environment"));
+  }
 
   async function capture() {
     const video = videoRef.current;
@@ -91,7 +99,7 @@ export default function Camera({
     setError(false);
     setTorchAvailable(false);
     navigator.mediaDevices
-      .getUserMedia({ video: { facingMode: "environment" }, audio: false })
+      .getUserMedia({ video: { facingMode }, audio: false })
       .then((stream) => {
         streamRef.current = stream;
         const track = stream.getVideoTracks()[0];
@@ -114,7 +122,7 @@ export default function Camera({
           autoPlay
           playsInline
           muted
-          className="absolute inset-0 h-full w-full object-cover"
+          className={`absolute inset-0 h-full w-full object-cover ${facingMode === "user" ? "-scale-x-100" : ""}`}
         />
       ) : null}
       <div className="absolute inset-0 bg-black/20" />
@@ -122,7 +130,7 @@ export default function Camera({
         <button
           onClick={onClose}
           aria-label="Close camera"
-          className="flex h-12 w-12 items-center justify-center rounded-full bg-black/35"
+          className="flex h-12 w-12 items-center justify-center rounded-full bg-white/20 text-white shadow-sm backdrop-blur-xl"
         >
           <Icon name="close" />
         </button>
@@ -130,9 +138,9 @@ export default function Camera({
           <button
             onClick={toggleTorch}
             aria-label={torch ? "Turn flash off" : "Turn flash on"}
-            className="flex h-12 w-12 items-center justify-center rounded-full bg-black/35 text-xl"
+            className="flex h-12 w-12 items-center justify-center rounded-full bg-white/20 text-white shadow-sm backdrop-blur-xl"
           >
-            {torch ? "⚡" : "♧"}
+            <Icon name="flash" />
           </button>
         )}
       </header>
@@ -149,26 +157,28 @@ export default function Camera({
           <div className="flex flex-col gap-3 self-end pb-4">
             <button
               onClick={() => photo && onCapture(photo)}
-              className="min-h-12 rounded-full bg-brand px-8 font-extrabold text-white"
+              className="min-h-12 rounded-full bg-white px-8 font-extrabold text-black shadow-lg"
             >
               Use photo
             </button>
-            <button onClick={retake} className="min-h-12 rounded-full bg-black/55 px-8 font-bold">
+            <button
+              onClick={retake}
+              className="min-h-12 rounded-full bg-white/20 px-8 font-bold text-white backdrop-blur-xl"
+            >
               Retake
             </button>
           </div>
         ) : (
           <>
-            <div className="mb-4 rounded-full bg-black/45 px-4 py-2 text-sm font-semibold">
+            <div className="mb-4 rounded-full bg-black/35 px-4 py-2 text-sm font-semibold backdrop-blur-md">
               Include a fork or hand for scale
             </div>
-            <div className="relative aspect-square w-full max-w-[330px] rounded-[2rem] border border-white/50">
+            <div className="relative aspect-square w-full max-w-[330px]">
               <span className="absolute -left-px -top-px h-9 w-9 rounded-tl-[2rem] border-l-[3px] border-t-[3px] border-white" />
               <span className="absolute -right-px -top-px h-9 w-9 rounded-tr-[2rem] border-r-[3px] border-t-[3px] border-white" />
               <span className="absolute -bottom-px -left-px h-9 w-9 rounded-bl-[2rem] border-b-[3px] border-l-[3px] border-white" />
               <span className="absolute -bottom-px -right-px h-9 w-9 rounded-br-[2rem] border-b-[3px] border-r-[3px] border-white" />
             </div>
-            <p className="mt-4 rounded-full bg-black/45 px-4 py-2 text-sm">Fit the whole plate in frame</p>
           </>
         )}
       </section>
@@ -177,9 +187,9 @@ export default function Camera({
           <button
             onClick={onGallery}
             aria-label="Choose from gallery"
-            className="flex h-12 w-12 items-center justify-center rounded-full bg-black/45 text-2xl"
+            className="flex h-12 w-12 items-center justify-center rounded-full bg-white/20 text-white shadow-sm backdrop-blur-xl"
           >
-            ▧
+            <Icon name="image" />
           </button>
           <button
             onClick={capture}
@@ -188,7 +198,13 @@ export default function Camera({
           >
             <span className="h-14 w-14 rounded-full bg-white" />
           </button>
-          <span className="h-12 w-12" />
+          <button
+            onClick={flipCamera}
+            aria-label="Flip camera"
+            className="flex h-12 w-12 items-center justify-center rounded-full bg-white/20 text-white shadow-sm backdrop-blur-xl"
+          >
+            <Icon name="flip" />
+          </button>
         </footer>
       )}
     </main>
