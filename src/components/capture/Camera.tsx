@@ -115,7 +115,8 @@ export default function Camera({
       aria-label="Meal camera"
     >
       {photoUrl ? (
-        <img src={photoUrl} alt="Captured meal" className="absolute inset-0 h-full w-full object-contain" />
+        // Cover, like the viewfinder, so the frozen frame matches what was framed.
+        <img src={photoUrl} alt="Captured meal" className="absolute inset-0 h-full w-full object-cover" />
       ) : !error ? (
         <video
           ref={videoRef}
@@ -125,7 +126,9 @@ export default function Camera({
           className={`absolute inset-0 h-full w-full object-cover ${facingMode === "user" ? "-scale-x-100" : ""}`}
         />
       ) : null}
-      <div className="absolute inset-0 bg-black/20" />
+      <div
+        className={`absolute inset-0 ${photo ? "bg-gradient-to-t from-black/60 via-transparent to-black/30" : "bg-black/20"}`}
+      />
       <header className="relative z-10 flex items-center justify-between px-5 pt-[max(1rem,env(safe-area-inset-top))]">
         <button
           onClick={onClose}
@@ -153,22 +156,7 @@ export default function Camera({
               Use device camera
             </button>
           </div>
-        ) : photo ? (
-          <div className="flex flex-col gap-3 self-end pb-4">
-            <button
-              onClick={() => photo && onCapture(photo)}
-              className="min-h-12 rounded-full bg-white px-8 font-extrabold text-black shadow-lg"
-            >
-              Use photo
-            </button>
-            <button
-              onClick={retake}
-              className="min-h-12 rounded-full bg-white/20 px-8 font-bold text-white backdrop-blur-xl"
-            >
-              Retake
-            </button>
-          </div>
-        ) : (
+        ) : photo ? null : (
           <>
             <div className="mb-4 rounded-full bg-black/35 px-4 py-2 text-sm font-semibold backdrop-blur-md">
               Include a fork or hand for scale
@@ -182,6 +170,25 @@ export default function Camera({
           </>
         )}
       </section>
+      {photo && (
+        // Bottom row, in thumb reach. Use photo is the bigger, primary action.
+        <footer className="relative z-10 mx-auto flex w-full max-w-lg gap-3 px-5 pb-[max(2rem,env(safe-area-inset-bottom))] pt-4">
+          <button
+            onClick={retake}
+            className="flex min-h-14 flex-1 items-center justify-center gap-2 rounded-full bg-white/20 font-bold text-white backdrop-blur-xl"
+          >
+            <Icon name="refresh" size={20} />
+            Retake
+          </button>
+          <button
+            onClick={() => onCapture(photo)}
+            className="flex min-h-14 flex-[1.6] items-center justify-center gap-2 rounded-full bg-white font-extrabold text-black shadow-lg"
+          >
+            <Icon name="check" size={20} />
+            Use photo
+          </button>
+        </footer>
+      )}
       {!photo && !error && (
         <footer className="relative z-10 flex items-center justify-center gap-12 pb-[max(2rem,env(safe-area-inset-bottom))] pt-4">
           <button
