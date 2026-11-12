@@ -18,6 +18,8 @@ import Sheet from "@/components/ui/Sheet";
 import Skeleton from "@/components/ui/Skeleton";
 import Toast from "@/components/ui/Toast";
 import type { MealType } from "@/components/ui/types";
+import { supabase } from "@/lib/supabase";
+import Icon from "@/components/ui/Icon";
 
 const TYPES: MealType[] = ["breakfast", "lunch", "dinner", "snack"];
 const titleCase = (value: string) => value[0].toUpperCase() + value.slice(1);
@@ -45,10 +47,14 @@ function MacroPill({ label, grams, color }: { label: string; grams: number; colo
 export default function Today({
   onSnap,
   onType,
+  onAddMeal,
+  onOpenMe,
   celebrate,
 }: {
   onSnap: (mealType?: MealType) => void;
   onType: (mealType?: MealType) => void;
+  onAddMeal: () => void;
+  onOpenMe: () => void;
   celebrate: boolean;
 }) {
   const [selected, setSelected] = useState(() => startOfDay(new Date())),
@@ -65,6 +71,10 @@ export default function Today({
     [showEaten, setShowEaten] = useState(false),
     [showMoreNutrients, setShowMoreNutrients] = useState(false),
     [notice, setNotice] = useState<string | null>(null);
+  const [email, setEmail] = useState("");
+  useEffect(() => {
+    supabase.auth.getUser().then(({ data }) => setEmail(data.user?.email ?? ""));
+  }, []);
   const clearNotice = useCallback(() => setNotice(null), []);
   const monday = useMemo(() => {
     const d = startOfDay(new Date());
@@ -147,23 +157,39 @@ export default function Today({
     }
   };
   return (
-    <main className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-5 px-4 pb-24 pt-6">
+    <main className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-4 px-4 pb-28 pt-5">
       <Toast message={notice} onDismiss={clearNotice} />
       <header className="flex items-center justify-between">
-        <div>
-          <p className="text-sm text-muted">{prettyDate(selected)}</p>
-          <h1 className="text-3xl font-black tracking-tight">{todayTitle}</h1>
-        </div>
-        {streak > 0 && (
-          <div
-            className="rounded-full bg-surface px-3 py-2 text-sm font-bold"
-            aria-label={`${streak} day streak`}
-          >
-            <span aria-hidden>🔥</span> {streak}
-          </div>
-        )}
+        <button
+          aria-label="Open profile"
+          onClick={onOpenMe}
+          className="h-11 w-11 rounded-full bg-[#FDE8DC] text-lg font-bold text-[#F26B1D]"
+        >
+          {email.slice(0, 1).toUpperCase() || "•"}
+        </button>
+        <button
+          aria-label="Jump to today"
+          className="icon-btn"
+          onClick={() => setSelected(startOfDay(new Date()))}
+        >
+          <Icon name="calendar" />
+        </button>
       </header>
-      <nav aria-label="This week" className="card grid grid-cols-7 gap-1 p-3">
+      <div>
+        <p className="text-sm text-muted">
+          {prettyDate(selected)}
+          {streak > 0 && (
+            <span
+              className="ml-2 rounded-full bg-surface px-2 py-1 text-xs font-bold"
+              aria-label={`${streak} day streak`}
+            >
+              🔥 {streak}
+            </span>
+          )}
+        </p>
+        <h1 className="text-[34px] font-black leading-tight tracking-tight">{todayTitle}</h1>
+      </div>
+      <nav aria-label="This week" className="card grid grid-cols-7 gap-1 p-2">
         {Array.from({ length: 7 }, (_, i) => {
           const date = new Date(monday);
           date.setDate(monday.getDate() + i);
@@ -181,17 +207,14 @@ export default function Today({
                 day: "numeric",
               })}
               aria-pressed={isSelected}
-              className={`flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl text-xs ${isSelected ? "bg-brand text-white" : "text-muted hover:bg-surface-2"}`}
+              className={`flex min-h-[60px] flex-col items-center justify-center gap-1 rounded-xl text-xs ${isSelected ? "bg-[#1C1C1E] text-white" : "text-muted hover:bg-surface-2"}`}
             >
               <span className="font-semibold">
                 {date.toLocaleDateString(undefined, { weekday: "narrow" })}
               </span>
-              <span className="relative h-2.5 w-2.5 rounded-full border border-current/30">
-                <span
-                  className="absolute inset-0 rounded-full bg-current"
-                  style={{ transform: `scale(${pct})`, opacity: pct }}
-                />
-              </span>
+              <span
+                className={`h-2 w-2 rounded-full ${pct > 0 ? "bg-current" : "border border-current/40"}`}
+              ></span>
             </button>
           );
         })}
@@ -203,7 +226,7 @@ export default function Today({
           <Skeleton className="h-3 w-2/3 mx-auto" />
         </section>
       ) : (
-        <section className="card flex flex-col items-center gap-4 p-5" aria-label="Daily progress">
+        <section className="flex flex-col items-center gap-4" aria-label="Daily progress">
           <button
             onClick={() => setShowEaten((v) => !v)}
             aria-pressed={showEaten}
@@ -211,7 +234,7 @@ export default function Today({
             className="rounded-3xl"
           >
             <Gauge value={day.kcal} goal={goals.goal_kcal} className={celebrate ? "ring-pop" : ""}>
-              <div className="text-5xl font-black tabular-nums">
+              <div className="text-[56px] font-black leading-none tabular-nums">
                 {Math.round(showEaten ? day.kcal : Math.abs(left))}
               </div>
               <div
@@ -219,37 +242,63 @@ export default function Today({
               >
                 {showEaten ? "kcal eaten" : left >= 0 ? "kcal left" : "kcal over"}
               </div>
-              <div className="mt-1 text-xs font-semibold text-muted">of {goals.goal_kcal} kcal</div>
+              <div className="mt-1 text-xs font-semibold text-muted">
+                Budget: {goals.goal_kcal.toLocaleString()} kcal
+              </div>
             </Gauge>
           </button>
           <div className="grid w-full grid-cols-3 gap-2">
-            <MacroRing
-              label="Protein"
-              value={day.protein_g}
-              goal={goals.goal_protein_g}
-              color="var(--protein)"
-            />
-            <MacroRing label="Carbs" value={day.carbs_g} goal={goals.goal_carbs_g} color="var(--carbs)" />
-            <MacroRing label="Fat" value={day.fat_g} goal={goals.goal_fat_g} color="var(--fat)" />
+            <div className="card p-3">
+              <MacroRing
+                label="Protein"
+                value={day.protein_g}
+                goal={goals.goal_protein_g}
+                color="var(--protein)"
+              />
+            </div>
+            <div className="card p-3">
+              <MacroRing label="Carbs" value={day.carbs_g} goal={goals.goal_carbs_g} color="var(--carbs)" />
+            </div>
+            <div className="card p-3">
+              <MacroRing label="Fat" value={day.fat_g} goal={goals.goal_fat_g} color="var(--fat)" />
+            </div>
           </div>
-          <div className="w-full">
+          <div className="card w-full p-3">
             <button
               type="button"
               aria-expanded={showMoreNutrients}
               onClick={() => setShowMoreNutrients((value) => !value)}
-              className="min-h-11 w-full text-sm font-semibold text-muted"
+              className="flex min-h-8 w-full items-center gap-2 text-sm font-semibold"
             >
-              {showMoreNutrients ? "Hide" : "More"} nutrients
+              <Icon name="bars" />
+              <span className="flex-1 text-left">More nutrients</span>
+              <span className={`transition-transform ${showMoreNutrients ? "rotate-180" : ""}`}>⌄</span>
             </button>
             {showMoreNutrients && (
-              <p className="text-center text-xs text-muted tabular-nums">
-                Fiber {Math.round(day.fiber_g)} g · Sugar {Math.round(day.sugar_g)} g · Sodium{" "}
-                {Math.round(day.sodium_mg)} mg
-              </p>
+              <div className="grid grid-cols-3 gap-2 pt-3 text-center text-xs text-muted tabular-nums">
+                <span>
+                  Fiber
+                  <br />
+                  <b className="text-foreground">{Math.round(day.fiber_g)} g</b>
+                </span>
+                <span>
+                  Sugar
+                  <br />
+                  <b className="text-foreground">{Math.round(day.sugar_g)} g</b>
+                </span>
+                <span>
+                  Sodium
+                  <br />
+                  <b className="text-foreground">{Math.round(day.sodium_mg)} mg</b>
+                </span>
+              </div>
             )}
           </div>
         </section>
       )}
+      <button className="btn-primary min-h-14 w-full rounded-full text-base" onClick={onAddMeal}>
+        + Add a meal
+      </button>
       {error && (
         <p role="alert" className="text-center text-sm text-danger">
           {error}
