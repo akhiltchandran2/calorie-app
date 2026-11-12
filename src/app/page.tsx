@@ -114,6 +114,8 @@ export default function Page() {
           key={refresh}
           onSnap={snap}
           onType={(mealType) => setReview({ photo: null, mealType })}
+          onAddMeal={() => setCaptureMenuOpen(true)}
+          onOpenMe={() => setTab("me")}
           celebrate={refresh > 0}
         />
       ) : (
