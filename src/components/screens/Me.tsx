@@ -84,19 +84,22 @@ export default function Me() {
 
   return (
     <main className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-5 px-4 pb-32 pt-8">
-      <header>
-        <p className="text-sm text-muted">Your account</p>
-        <h1 className="text-3xl font-black">Me</h1>
+      <header className="flex items-center justify-between">
+        <h1 className="text-[34px] font-black leading-tight tracking-tight">Me</h1>
+        <button type="button" onClick={openEditor} aria-label="Edit goals" className="icon-btn">
+          <Icon name="settings" size={21} />
+        </button>
       </header>
 
-      <section aria-label="Profile" className="card flex items-center gap-4 p-5">
-        <span className="flex size-14 shrink-0 items-center justify-center rounded-full bg-brand text-xl font-black text-white">
+      <section aria-label="Profile" className="card flex min-h-[92px] items-center gap-4 p-4">
+        <span className="flex size-14 shrink-0 items-center justify-center rounded-full bg-brand/15 text-xl font-black text-brand">
           {avatar}
         </span>
         <div className="min-w-0">
           <p className="truncate font-bold">{email || "Your account"}</p>
           <p className="mt-0.5 text-sm text-muted">Signed in</p>
         </div>
+        <Icon name="chevron" size={20} className="ml-auto shrink-0 text-muted" />
       </section>
 
       <section aria-label="Daily goal summary" className="card space-y-4 p-5">
@@ -106,33 +109,59 @@ export default function Me() {
             {loading ? (
               <Skeleton className="mt-2 h-10 w-36" />
             ) : (
-              <p className="mt-1 text-4xl font-black tabular-nums">
+              <p className="mt-1 text-4xl font-black tracking-tight tabular-nums">
                 {goals.goal_kcal.toLocaleString()}{" "}
                 <span className="text-base font-bold text-muted">kcal</span>
               </p>
             )}
           </div>
           {!loading && (
-            <button onClick={openEditor} className="btn-secondary min-h-11 shrink-0 gap-2 px-3 text-sm">
+            <button onClick={openEditor} className="btn-outline min-h-11 shrink-0 gap-2 px-3 text-sm">
               <Icon name="pencil" size={18} /> Edit goals
             </button>
           )}
         </div>
+        {!loading && (
+          <div
+            className="flex h-2.5 overflow-hidden rounded-full bg-surface-2"
+            role="img"
+            aria-label={`Macro calorie split: ${MACROS.map((macro) => {
+              const grams = goals[macro.key];
+              const percent = macroCalories
+                ? Math.round((grams * macro.kcalPerGram * 100) / macroCalories)
+                : 0;
+              return `${macro.label} ${percent}%`;
+            }).join(", ")}`}
+          >
+            {MACROS.map((macro) => {
+              const grams = goals[macro.key];
+              const percent = macroCalories ? (grams * macro.kcalPerGram * 100) / macroCalories : 0;
+              return <span key={macro.key} style={{ width: `${percent}%`, backgroundColor: macro.color }} />;
+            })}
+          </div>
+        )}
         <div className="grid grid-cols-3 gap-2">
           {MACROS.map((macro) => {
             const grams = goals[macro.key];
             const percent = macroCalories ? Math.round((grams * macro.kcalPerGram * 100) / macroCalories) : 0;
             return (
-              <div key={macro.key} className="rounded-2xl bg-surface-2 px-2 py-3 text-center">
-                <p className="text-xs font-bold" style={{ color: macro.color }}>
+              <div key={macro.key} className="min-w-0 rounded-2xl bg-surface-2 px-2 py-3">
+                <p className="flex items-center justify-center gap-1.5 text-xs font-bold">
+                  <span
+                    aria-hidden="true"
+                    className="size-2 shrink-0 rounded-full"
+                    style={{ backgroundColor: macro.color }}
+                  />
                   {macro.label}
                 </p>
                 {loading ? (
-                  <Skeleton className="mx-auto mt-2 h-5 w-14" />
+                  <Skeleton className="mx-auto mt-2 h-6 w-14" />
                 ) : (
                   <>
-                    <p className="mt-1 font-extrabold tabular-nums">{grams} g</p>
-                    <p className="text-xs font-semibold text-muted tabular-nums">{percent}% kcal</p>
+                    <p className="mt-2 text-center text-xl font-extrabold tabular-nums">{grams} g</p>
+                    <p className="text-center text-xs font-semibold text-muted tabular-nums">
+                      {percent}% kcal
+                    </p>
                   </>
                 )}
               </div>
@@ -148,7 +177,7 @@ export default function Me() {
 
       <SettingsGroup title="Goals">
         <SettingsRow
-          icon="pencil"
+          icon="target"
           title="Edit goals"
           detail="Daily calories and macros"
           onClick={openEditor}
@@ -158,7 +187,7 @@ export default function Me() {
       <SettingsGroup title="About">
         <div className="flex items-start gap-3 px-4 py-4">
           <span className="mt-0.5 text-muted">
-            <Icon name="user" size={20} />
+            <Icon name="shield" size={20} />
           </span>
           <div>
             <p className="font-semibold">Privacy</p>
@@ -237,7 +266,7 @@ export default function Me() {
 function SettingsGroup({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section>
-      <h2 className="mb-2 px-1 text-xs font-bold uppercase tracking-wider text-muted">{title}</h2>
+      <h2 className="section-label mb-2 px-1">{title}</h2>
       <div className="card divide-y divide-black/5 overflow-hidden dark:divide-white/5">{children}</div>
     </section>
   );
@@ -250,7 +279,7 @@ function SettingsRow({
   destructive = false,
   onClick,
 }: {
-  icon: "pencil" | "refresh";
+  icon: "pencil" | "refresh" | "target";
   title: string;
   detail?: string;
   destructive?: boolean;
