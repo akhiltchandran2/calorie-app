@@ -41,7 +41,9 @@ export default function Gauge({
               y1={y1}
               x2={x2}
               y2={y2}
-              stroke={i / (count - 1) < pct ? (over ? "var(--fat)" : "url(#gauge-fill)") : "var(--surface-2)"}
+              stroke={
+                i / (count - 1) < pct ? (over ? "var(--danger)" : "url(#gauge-fill)") : "var(--surface-2)"
+              }
               strokeWidth="2.2"
               strokeLinecap="round"
             />

@@ -112,10 +112,15 @@ function MinimalHero({
         aria-label={`Show ${showEaten ? "calories left" : "calories eaten"}`}
         className="mt-4 block text-left"
       >
-        <span className="block text-[88px] font-light leading-[0.9] tracking-[-0.06em] text-brand">
+        <span
+          className={`block text-[88px] font-light leading-[0.9] tracking-[-0.06em] ${left < 0 ? "text-danger" : "text-brand"}`}
+        >
           {Math.round(showEaten ? animatedKcal : Math.abs(goals.goal_kcal - animatedKcal)).toLocaleString()}
         </span>
-        <span className="mt-2 block text-sm text-muted">
+        <span
+          className={`mt-2 flex items-center gap-1 text-sm ${left < 0 ? "font-semibold text-danger" : "text-muted"}`}
+        >
+          {left < 0 && <Icon name="warning" size={16} />}
           {showEaten ? "kcal eaten" : left >= 0 ? "kcal left" : "kcal over"}
         </span>
       </button>
@@ -132,13 +137,15 @@ function MinimalHero({
             className="h-full rounded-full transition-[width] duration-700 motion-reduce:transition-none"
             style={{
               width: `${Math.min(100, (animatedKcal / Math.max(1, goals.goal_kcal)) * 100)}%`,
-              background: left < 0 ? "var(--fat)" : "var(--brand)",
+              background: left < 0 ? "var(--danger)" : "var(--brand)",
             }}
           />
         </div>
         <div className="mt-1.5 flex justify-between text-xs text-muted tabular-nums">
           <span>{Math.round(animatedKcal).toLocaleString()} eaten</span>
-          <span>{Math.round((animatedKcal / Math.max(1, goals.goal_kcal)) * 100)}% of budget</span>
+          <span className={left < 0 ? "font-semibold text-danger" : ""}>
+            {Math.round((animatedKcal / Math.max(1, goals.goal_kcal)) * 100)}% of budget
+          </span>
         </div>
       </div>
       <div className="mt-5 grid grid-cols-2 gap-2.5">
@@ -557,7 +564,7 @@ export default function Today({
                   {Math.round(showEaten ? animatedKcal : Math.abs(goals.goal_kcal - animatedKcal))}
                 </div>
                 <div
-                  className={`text-sm font-semibold ${!showEaten && left < 0 ? "text-[var(--fat)]" : "text-muted"}`}
+                  className={`text-sm font-semibold ${!showEaten && left < 0 ? "text-danger" : "text-muted"}`}
                 >
                   {showEaten ? "kcal eaten" : left >= 0 ? "kcal left" : "kcal over"}
                 </div>
