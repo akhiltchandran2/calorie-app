@@ -595,6 +595,14 @@ html {
 }
 
 /* Floating tab bar (ui/TabBar.tsx): frosted pill above the content. */
+/* Keep the floating tab bar on its own compositing layer. Without this,
+   iPad Safari can draw a fixed element with backdrop-filter as part of the
+   page during momentum scrolling, so it drifts with the content. */
+.tabbar-layer {
+  transform: translate3d(0, 0, 0);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
 .tabbar-float {
   background: color-mix(in oklab, var(--surface) 78%, transparent);
   -webkit-backdrop-filter: blur(18px) saturate(1.6);

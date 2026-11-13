@@ -44,7 +44,7 @@ export default function TabBar({
   return (
     <nav
       aria-label="Main navigation"
-      className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+      className="tabbar-layer pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
     >
       <div className="tabbar-float pointer-events-auto flex items-center gap-2 rounded-full p-1.5">
         {item("today", "home", "Today")}
