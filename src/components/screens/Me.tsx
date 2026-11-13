@@ -21,6 +21,7 @@ import Skeleton from "@/components/ui/Skeleton";
 import WeightCard from "@/components/WeightCard";
 import Reminders from "@/components/Reminders";
 import AppleHealth from "@/components/AppleHealth";
+import SmartTarget from "@/components/SmartTarget";
 import { exportCsv } from "@/lib/export";
 import { snack, useSnackError } from "@/lib/snackbar";
 import Avatar from "@/components/ui/Avatar";
@@ -337,6 +338,7 @@ export default function Me() {
         </section>
 
         <WeightCard />
+        <SmartTarget goals={goals} onGoals={setGoals} />
         <Reminders />
         <AppleHealth />
       </div>

@@ -3,31 +3,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { deleteWeight, getWeights, saveWeight, type Weight } from "@/lib/data";
 import { useSnackError } from "@/lib/snackbar";
+import { getTrend } from "@/lib/target";
 
-const dateKey = (date: Date) => date.toLocaleDateString("en-CA");
 const dateFromKey = (key: string) => new Date(`${key}T12:00:00`);
-
-function getTrend(weights: Weight[], days: number) {
-  const byDate = new Map(weights.map((weight) => [weight.measured_on, weight.kg]));
-  const today = new Date();
-  const start = new Date(today);
-  start.setDate(start.getDate() - days + 1);
-  const first = weights[0] ? dateFromKey(weights[0].measured_on) : start;
-  const cursor = first < start ? first : start;
-  let previous: number | null = null;
-  let carriedRaw: number | null = null;
-  const points: { date: string; raw: number | null; trend: number | null }[] = [];
-
-  for (let day = new Date(cursor); day <= today; day.setDate(day.getDate() + 1)) {
-    const date = dateKey(day);
-    const raw = byDate.get(date) ?? null;
-    if (raw !== null) carriedRaw = raw;
-    if (carriedRaw !== null)
-      previous = previous === null ? carriedRaw : previous + 0.1 * (carriedRaw - previous);
-    if (day >= start) points.push({ date, raw, trend: previous });
-  }
-  return points;
-}
 
 export default function WeightCard() {
   const [weights, setWeights] = useState<Weight[]>([]);
