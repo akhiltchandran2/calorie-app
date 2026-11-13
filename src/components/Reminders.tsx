@@ -88,31 +88,33 @@ export default function Reminders() {
           ? "Push reminders need a VAPID public key configured by the app owner."
           : "Get a notification when it is time to log a meal.";
 
+  const on = settings.reminders_enabled;
   return (
     <section className="card space-y-4 p-5" aria-label="Meal reminders">
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex items-start justify-between gap-4">
         <div>
-          <h2 className="text-lg font-bold">Meal reminders</h2>
-          <p className="mt-1 text-sm text-muted">{help}</p>
+          <h2 className="font-bold">Meal reminders</h2>
+          <p className="mt-0.5 text-sm text-muted">{help}</p>
         </div>
         <button
           type="button"
           role="switch"
-          aria-checked={settings.reminders_enabled}
+          aria-checked={on}
+          aria-label="Meal reminders"
           disabled={busy || support !== "ok"}
           onClick={toggle}
-          className={`min-h-11 rounded-full px-4 text-sm font-bold ${settings.reminders_enabled ? "bg-ink text-[var(--accent-fg)]" : "bg-surface-2"}`}
+          className={`min-h-9 min-w-12 shrink-0 rounded-full px-3 text-xs font-bold disabled:opacity-50 ${
+            on ? "bg-brand/15 text-brand" : "bg-surface-2 text-muted"
+          }`}
         >
-          {settings.reminders_enabled ? "On" : "Off"}
+          {on ? "On" : "Off"}
         </button>
       </div>
-      <div className="grid grid-cols-3 gap-2">
+      {/* One rounded tile per meal, like the stat tiles elsewhere. */}
+      <div className={`grid grid-cols-3 gap-2 transition-opacity ${on ? "" : "opacity-60"}`}>
         {MEALS.map((meal, i) => (
-          <label
-            key={meal}
-            className="chip flex min-h-11 flex-col items-center justify-center gap-1 px-2 py-2 text-xs font-semibold"
-          >
-            {meal}
+          <label key={meal} className="flex flex-col gap-1 rounded-2xl bg-surface-2 px-2.5 py-3">
+            <span className="text-xs font-semibold text-muted">{meal}</span>
             <input
               aria-label={`${meal} reminder time`}
               type="time"
@@ -124,22 +126,19 @@ export default function Reminders() {
                 setSettings({ ...settings, reminder_times });
               }}
               onBlur={() => void save(settings)}
-              className="w-full bg-transparent text-center text-sm text-ink"
+              className="w-full min-w-0 appearance-none bg-transparent text-left text-base [&::-webkit-calendar-picker-indicator]:hidden [&::-webkit-date-and-time-value]:text-left font-semibold tabular-nums text-foreground"
             />
           </label>
         ))}
       </div>
-      <div className="flex items-center justify-between gap-3">
-        <span />
-        <button
-          type="button"
-          onClick={sendTest}
-          disabled={busy || support !== "ok"}
-          className="btn-secondary min-h-11 shrink-0 px-4 text-sm"
-        >
-          Send test
-        </button>
-      </div>
+      <button
+        type="button"
+        onClick={sendTest}
+        disabled={busy || support !== "ok"}
+        className="btn-secondary min-h-11 w-full text-sm disabled:opacity-50"
+      >
+        Send a test reminder
+      </button>
     </section>
   );
 }
