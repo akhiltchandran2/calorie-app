@@ -24,12 +24,24 @@ export default function History({
   const [days, setDays] = useState<DayTotals[]>([]);
   const [error, setError] = useState("");
   useSnackError(error);
+  const [loadedKey, setLoadedKey] = useState("");
+  const monthKey = keyOf(month);
+  const loading = loadedKey !== monthKey;
   useEffect(() => {
     if (!open) return;
+    // Ignore a slower reply for a month the user has already left.
+    let live = true;
     const next = new Date(month.getFullYear(), month.getMonth() + 1, 1);
     getDayTotals(month, next)
-      .then(setDays)
-      .catch((e) => setError(e instanceof Error ? e.message : "Couldn't load history."));
+      .then((d) => {
+        if (!live) return;
+        setDays(d);
+        setLoadedKey(keyOf(month));
+      })
+      .catch((e) => live && setError(e instanceof Error ? e.message : "Couldn't load history."));
+    return () => {
+      live = false;
+    };
   }, [open, month]);
   const cells = useMemo(() => {
     const offset = (month.getDay() + 6) % 7;
@@ -68,7 +80,10 @@ export default function History({
             <Icon name="chevron-right" />
           </button>
         </div>
-        <div className="grid grid-cols-7 gap-1 text-center">
+        <div
+          className={`grid grid-cols-7 gap-1 text-center transition-opacity ${loading ? "opacity-40" : ""}`}
+          aria-busy={loading}
+        >
           {["M", "T", "W", "T", "F", "S", "S"].map((d, i) => (
             <span key={`${d}${i}`} className="py-2 text-xs text-muted">
               {d}

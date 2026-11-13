@@ -304,6 +304,66 @@ export async function getAllItemsForExport(): Promise<ExportMeal[]> {
   }
 }
 
+// Per-day records other than meals, for the CSV export. Tables from later
+// migrations may not exist yet; those come back empty.
+export type ExportDay = {
+  date: string;
+  weight_kg?: number;
+  water_ml?: number;
+  active_kcal?: number | null;
+  steps?: number | null;
+  exercise_min?: number | null;
+  workouts: string[];
+};
+export async function getDailyRecordsForExport(): Promise<ExportDay[]> {
+  const PAGE = 500;
+  const all = async (table: string, columns: string, order: string, optional: boolean) => {
+    const rows: Record<string, unknown>[] = [];
+    for (let from = 0; ; from += PAGE) {
+      const { data, error } = await supabase
+        .from(table)
+        .select(columns)
+        .order(order, { ascending: true })
+        .range(from, from + PAGE - 1);
+      if (error) {
+        if (optional) return rows;
+        throw error;
+      }
+      rows.push(...((data ?? []) as unknown as Record<string, unknown>[]));
+      if (!data || data.length < PAGE) return rows;
+    }
+  };
+  const [weights, water, activity, workouts] = await Promise.all([
+    all("weights", "measured_on,kg", "measured_on", false),
+    all("water", "logged_on,ml", "logged_on", true),
+    all("activity_days", "day,active_kcal,steps,exercise_min", "day", true),
+    all("workouts", "name,started_at,duration_min,kcal", "started_at", true),
+  ]);
+  const days = new Map<string, ExportDay>();
+  const day = (date: string) => {
+    let d = days.get(date);
+    if (!d) days.set(date, (d = { date, workouts: [] }));
+    return d;
+  };
+  const n = (v: unknown) => (v === null || v === undefined ? null : Number(v));
+  for (const w of weights) day(String(w.measured_on)).weight_kg = Number(w.kg);
+  for (const w of water) day(String(w.logged_on)).water_ml = Number(w.ml);
+  for (const a of activity)
+    Object.assign(day(String(a.day)), {
+      active_kcal: n(a.active_kcal),
+      steps: n(a.steps),
+      exercise_min: n(a.exercise_min),
+    });
+  for (const w of workouts) {
+    const start = new Date(String(w.started_at));
+    const parts = [String(w.name)];
+    if (w.duration_min != null) parts.push(`${Math.round(Number(w.duration_min))} min`);
+    if (w.kcal != null) parts.push(`${Math.round(Number(w.kcal))} kcal`);
+    day(start.toLocaleDateString("en-CA")).workouts.push(parts.join(" "));
+  }
+  return [...days.values()].sort((a, b) => a.date.localeCompare(b.date));
+}
+
 // Reminder settings (profiles columns).
 export type ReminderSettings = { reminders_enabled: boolean; reminder_times: string[]; time_zone: string };
 export async function getReminderSettings(): Promise<ReminderSettings> {
@@ -465,7 +525,12 @@ export async function updateWaterGoal(ml: number) {
 }
 
 // Apple Health (synced by an iOS Shortcut) ----------------------------------
-export type ActivityDay = { active_kcal: number | null; steps: number | null; exercise_min: number | null };
+export type ActivityDay = {
+  active_kcal: number | null;
+  steps: number | null;
+  exercise_min: number | null;
+  synced_at: string;
+};
 export type Workout = {
   id: string;
   name: string;
@@ -481,7 +546,11 @@ export async function getActivity(
   end: Date,
 ): Promise<{ activity: ActivityDay | null; workouts: Workout[] }> {
   const [activity, workouts] = await Promise.all([
-    supabase.from("activity_days").select("active_kcal,steps,exercise_min").eq("day", day).maybeSingle(),
+    supabase
+      .from("activity_days")
+      .select("active_kcal,steps,exercise_min,synced_at")
+      .eq("day", day)
+      .maybeSingle(),
     supabase
       .from("workouts")
       .select("id,name,started_at,duration_min,kcal,distance_km")
@@ -498,6 +567,7 @@ export async function getActivity(
           active_kcal: n(activity.data.active_kcal),
           steps: n(activity.data.steps),
           exercise_min: n(activity.data.exercise_min),
+          synced_at: activity.data.synced_at,
         }
       : null,
     workouts: (workouts.data ?? []).map((w) => ({

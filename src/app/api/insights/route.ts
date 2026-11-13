@@ -3,7 +3,14 @@ import { geminiJson, requireUser } from "@/lib/server";
 
 const Input = z.object({
   loggedDays: z.number().int().min(2).max(7),
-  averages: z.object({ kcal: z.number(), protein_g: z.number(), carbs_g: z.number(), fat_g: z.number() }),
+  averages: z.object({
+    kcal: z.number(),
+    protein_g: z.number(),
+    carbs_g: z.number(),
+    fat_g: z.number(),
+    fiber_g: z.number().min(0).optional(),
+    sodium_mg: z.number().min(0).optional(),
+  }),
   goals: z.object({ kcal: z.number(), protein_g: z.number(), carbs_g: z.number(), fat_g: z.number() }),
   proteinGoalDays: z.number().int().min(0).max(7),
   kcalTrendPercent: z.number().min(-1000).max(1000),

@@ -1,5 +1,6 @@
-import { getAllItemsForExport } from "@/lib/data";
+import { getAllItemsForExport, getDailyRecordsForExport } from "@/lib/data";
 
+const DAY_COLUMNS = ["date", "weight_kg", "water_ml", "active_kcal", "steps", "exercise_min", "workouts"];
 const COLUMNS = [
   "date",
   "time",
@@ -25,7 +26,7 @@ function cell(value: unknown): string {
 }
 
 export async function exportCsv(): Promise<void> {
-  const meals = await getAllItemsForExport();
+  const [meals, daily] = await Promise.all([getAllItemsForExport(), getDailyRecordsForExport()]);
   const rows = meals.flatMap((meal) => {
     const date = new Date(meal.eaten_at);
     const dateText = date.toLocaleDateString("en-CA");
@@ -48,7 +49,21 @@ export async function exportCsv(): Promise<void> {
       item.source,
     ]);
   });
-  const csv = `\uFEFF${[COLUMNS, ...rows].map((row) => row.map(cell).join(",")).join("\r\n")}`;
+  const dayRows = daily.map((d) => [
+    d.date,
+    d.weight_kg,
+    d.water_ml,
+    d.active_kcal,
+    d.steps,
+    d.exercise_min,
+    d.workouts.join("; "),
+  ]);
+  // One file, two tables: meal items first, then one row per day for weight,
+  // water and Apple Health activity, separated by a blank line.
+  const table = (rows: unknown[][]) => rows.map((row) => row.map(cell).join(",")).join("\r\n");
+  const csv = `\uFEFF${table([COLUMNS, ...rows])}${
+    dayRows.length ? `\r\n\r\n${table([DAY_COLUMNS, ...dayRows])}` : ""
+  }`;
   const filename = `snap-and-track-${new Date().toLocaleDateString("en-CA")}.csv`;
   const file = new File([csv], filename, { type: "text/csv;charset=utf-8" });
 

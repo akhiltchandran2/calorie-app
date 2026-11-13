@@ -518,6 +518,16 @@ export default function Today({
               </div>
             </section>
           </>
+        ) : error ? (
+          // A failed load must not look like an empty day.
+          <section className="card flex flex-col items-center gap-3 p-6 text-center" role="alert">
+            <Icon name="warning" size={32} className="text-muted" />
+            <p className="font-bold">Couldn&apos;t load this day</p>
+            <p className="text-sm text-muted">Check your connection, then try again.</p>
+            <button onClick={() => void load()} className="btn-primary min-h-11 px-6 text-sm">
+              Retry
+            </button>
+          </section>
         ) : (
           <section
             key={dayKey(selected)}
@@ -631,7 +641,7 @@ export default function Today({
                 <Skeleton key={n} className="h-20 w-full rounded-3xl" />
               ))}
             </>
-          ) : meals.length === 0 ? (
+          ) : meals.length === 0 && !error ? (
             <div className="card p-6 text-center">
               <Icon name="meal" size={32} className="mx-auto text-muted" />
               <p className="mt-2 font-bold">A fresh start for today</p>

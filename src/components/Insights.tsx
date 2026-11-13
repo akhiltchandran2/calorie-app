@@ -5,12 +5,17 @@ import { useState } from "react";
 import type { DayTotals, Goals } from "@/lib/data";
 import { useSnackError } from "@/lib/snackbar";
 
+const FIBER_AIM = 30; // g a day
+const SODIUM_LIMIT = 2000; // mg a day
+
 export default function Insights({ days, goals }: { days: DayTotals[]; goals: Goals }) {
   const recent = days.slice(-7),
     previous = days.slice(-14, -7);
   const logged = recent.filter((d) => d.meals > 0);
-  const avg = (rows: DayTotals[], key: "kcal" | "protein_g" | "carbs_g" | "fat_g") =>
-    rows.length ? rows.reduce((sum, d) => sum + d[key], 0) / rows.length : 0;
+  const avg = (
+    rows: DayTotals[],
+    key: "kcal" | "protein_g" | "carbs_g" | "fat_g" | "fiber_g" | "sodium_mg",
+  ) => (rows.length ? rows.reduce((sum, d) => sum + d[key], 0) / rows.length : 0);
   const kcal = avg(logged, "kcal"),
     before = avg(
       previous.filter((d) => d.meals > 0),
@@ -36,6 +41,8 @@ export default function Insights({ days, goals }: { days: DayTotals[]; goals: Go
             protein_g: avg(logged, "protein_g"),
             carbs_g: avg(logged, "carbs_g"),
             fat_g: avg(logged, "fat_g"),
+            fiber_g: avg(logged, "fiber_g"),
+            sodium_mg: avg(logged, "sodium_mg"),
           },
           goals: {
             kcal: goals.goal_kcal,
@@ -76,6 +83,15 @@ export default function Insights({ days, goals }: { days: DayTotals[]; goals: Go
             {key === "kcal" ? " kcal" : " g"}
           </p>
         ))}
+        {/* No user goals for these: compare with common guidance (ICMR-NIN fibre, WHO sodium). */}
+        <p className="rounded-xl bg-surface-2 p-2">
+          Fibre: <b>{Math.round(avg(logged, "fiber_g"))}</b> g{" "}
+          <span className="text-muted">· aim {FIBER_AIM}+</span>
+        </p>
+        <p className="rounded-xl bg-surface-2 p-2">
+          Sodium: <b>{Math.round(avg(logged, "sodium_mg")).toLocaleString()}</b> mg{" "}
+          <span className="text-muted">· under {SODIUM_LIMIT.toLocaleString()}</span>
+        </p>
       </div>
       <p className="text-sm">
         Protein goal: {logged.filter((d) => d.protein_g >= goals.goal_protein_g).length} of {logged.length}{" "}

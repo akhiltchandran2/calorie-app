@@ -5,6 +5,16 @@ import { getActivity, type ActivityDay, type Workout } from "@/lib/data";
 import Icon from "@/components/ui/Icon";
 import CountUp from "@/components/ui/CountUp";
 
+// "9:02 PM" today, "yesterday 9:02 PM", else "12 Nov".
+function syncedText(iso: string) {
+  const t = new Date(iso);
+  const time = t.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  const days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(t).setHours(0, 0, 0, 0)) / 86400000);
+  if (days === 0) return time;
+  if (days === 1) return `yesterday ${time}`;
+  return t.toLocaleDateString(undefined, { day: "numeric", month: "short" });
+}
+
 // Apple Health activity for one day, synced by the iOS Shortcut. Hidden until
 // there is something to show (or if Health sync is not set up).
 export default function ActivityCard({ day, start }: { day: string; start: Date }) {
@@ -48,7 +58,9 @@ export default function ActivityCard({ day, start }: { day: string; start: Date 
       <p className="px-1 text-sm leading-tight">
         Activity.
         <br />
-        <span className="text-muted">From Apple Health.</span>
+        <span className="text-muted">
+          From Apple Health{a?.synced_at ? `, synced ${syncedText(a.synced_at)}` : ""}.
+        </span>
       </p>
       {a && (
         <div className="grid grid-cols-3 gap-2.5">
