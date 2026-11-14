@@ -24,12 +24,21 @@ export async function buildCoachContext(today: Date) {
   ]);
   if (foodResult.error) throw foodResult.error;
 
-  const totals = meals.flatMap((meal) => meal.meal_items).reduce(
-    (sum, item) => ({ kcal: sum.kcal + Number(item.kcal || 0), protein_g: sum.protein_g + Number(item.protein_g || 0) }),
-    { kcal: 0, protein_g: 0 },
-  );
+  const totals = meals
+    .flatMap((meal) => meal.meal_items)
+    .reduce(
+      (sum, item) => ({
+        kcal: sum.kcal + Number(item.kcal || 0),
+        protein_g: sum.protein_g + Number(item.protein_g || 0),
+      }),
+      { kcal: 0, protein_g: 0 },
+    );
   const foods = new Map<string, { name: string; kcal: number; protein_g: number }>();
-  for (const item of (foodResult.data ?? []) as unknown as { name: string; kcal: number; protein_g: number }[]) {
+  for (const item of (foodResult.data ?? []) as unknown as {
+    name: string;
+    kcal: number;
+    protein_g: number;
+  }[]) {
     const name = item.name.trim().slice(0, 80);
     if (!name) continue;
     const existing = foods.get(name.toLowerCase()) ?? { name, kcal: 0, protein_g: 0 };
@@ -47,7 +56,12 @@ export async function buildCoachContext(today: Date) {
         protein_g: round(goals.goal_protein_g - totals.protein_g),
       },
     },
-    last14Days: days.map((day) => ({ date: day.date, meals: day.meals, kcal: round(day.kcal), protein_g: round(day.protein_g) })),
+    last14Days: days.map((day) => ({
+      date: day.date,
+      meals: day.meals,
+      kcal: round(day.kcal),
+      protein_g: round(day.protein_g),
+    })),
     savedMeals: savedMeals.slice(0, 8).map((meal) => ({
       name: meal.name.slice(0, 60),
       kcal: round(meal.items.reduce((sum, item) => sum + Number(item.kcal || 0), 0)),
@@ -56,6 +70,10 @@ export async function buildCoachContext(today: Date) {
     topFoods: [...foods.values()]
       .sort((a, b) => b.kcal - a.kcal)
       .slice(0, 5)
-      .map((food) => ({ name: food.name.slice(0, 60), kcal: round(food.kcal), protein_g: round(food.protein_g) })),
+      .map((food) => ({
+        name: food.name.slice(0, 60),
+        kcal: round(food.kcal),
+        protein_g: round(food.protein_g),
+      })),
   };
 }

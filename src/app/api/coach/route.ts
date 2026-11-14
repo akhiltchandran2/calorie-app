@@ -7,9 +7,16 @@ const Context = z.object({
     consumed: z.object({ kcal: z.number(), protein_g: z.number() }),
     remaining: z.object({ kcal: z.number(), protein_g: z.number() }),
   }),
-  last14Days: z.array(z.object({
-    date: z.string().max(10), meals: z.number().int().min(0), kcal: z.number(), protein_g: z.number(),
-  })).max(14),
+  last14Days: z
+    .array(
+      z.object({
+        date: z.string().max(10),
+        meals: z.number().int().min(0),
+        kcal: z.number(),
+        protein_g: z.number(),
+      }),
+    )
+    .max(14),
   savedMeals: z.array(z.object({ name: z.string().max(60), kcal: z.number(), protein_g: z.number() })).max(8),
   topFoods: z.array(z.object({ name: z.string().max(80), kcal: z.number(), protein_g: z.number() })).max(5),
 });
