@@ -74,15 +74,36 @@ export async function updateGoals(goals: Goals) {
   const { error } = await supabase.from("profiles").upsert({ id: user.id, ...goals });
   if (error) throw error;
 }
+// True when a query failed because a table or column from a migration the
+// user has not run yet is missing.
+export const isMissingSchema = (e: unknown) =>
+  ["42P01", "42703", "PGRST204", "PGRST205"].includes(String((e as { code?: string } | null)?.code));
+
+// Micronutrient columns come from migration 005. Until it has been run, read
+// meal items without them instead of failing (42703: undefined column).
+const MICROS = ",iron_mg,calcium_mg,folate_ug,b12_ug";
+let hasMicros = true;
+async function withMicros<R extends { error: { code?: string } | null }>(
+  run: (micros: string) => PromiseLike<R>,
+): Promise<R> {
+  if (hasMicros) {
+    const result = await run(MICROS);
+    if (result.error?.code !== "42703") return result;
+    hasMicros = false;
+  }
+  return run("");
+}
 export async function getMeals(start: Date, end: Date): Promise<Meal[]> {
-  const { data, error } = await supabase
-    .from("meals")
-    .select(
-      "id,eaten_at,meal_type,photo_path,title,note,meal_items(id,name,grams,kcal,protein_g,carbs_g,fat_g,fiber_g,sugar_g,sodium_mg,iron_mg,calcium_mg,folate_ug,b12_ug)",
-    )
-    .gte("eaten_at", start.toISOString())
-    .lt("eaten_at", end.toISOString())
-    .order("eaten_at", { ascending: false });
+  const { data, error } = await withMicros((micros) =>
+    supabase
+      .from("meals")
+      .select(
+        `id,eaten_at,meal_type,photo_path,title,note,meal_items(id,name,grams,kcal,protein_g,carbs_g,fat_g,fiber_g,sugar_g,sodium_mg${micros})`,
+      )
+      .gte("eaten_at", start.toISOString())
+      .lt("eaten_at", end.toISOString())
+      .order("eaten_at", { ascending: false }),
+  );
   if (error) throw error;
   const meals = (data ?? []) as unknown as Meal[];
   const paths = meals.flatMap((m) => (m.photo_path ? [m.photo_path] : []));
@@ -298,14 +319,16 @@ export async function getAllItemsForExport(): Promise<ExportMeal[]> {
   const PAGE = 500;
   const all: ExportMeal[] = [];
   for (let from = 0; ; from += PAGE) {
-    const { data, error } = await supabase
-      .from("meals")
-      .select(
-        "eaten_at,meal_type,title,note,meal_items(name,grams,kcal,protein_g,carbs_g,fat_g,fiber_g,sugar_g,sodium_mg,iron_mg,calcium_mg,folate_ug,b12_ug,source)",
-      )
-      .order("eaten_at", { ascending: true })
-      .order("id", { ascending: true }) // stable order across pages
-      .range(from, from + PAGE - 1);
+    const { data, error } = await withMicros((micros) =>
+      supabase
+        .from("meals")
+        .select(
+          `eaten_at,meal_type,title,note,meal_items(name,grams,kcal,protein_g,carbs_g,fat_g,fiber_g,sugar_g,sodium_mg${micros},source)`,
+        )
+        .order("eaten_at", { ascending: true })
+        .order("id", { ascending: true }) // stable order across pages
+        .range(from, from + PAGE - 1),
+    );
     if (error) throw error;
     all.push(...((data ?? []) as unknown as ExportMeal[]));
     if (!data || data.length < PAGE) return all;
@@ -437,19 +460,25 @@ export async function searchFoodHistory(query: string): Promise<FoodSuggestion[]
   const q = query.trim();
   if (q.length < 2) return [];
   const pattern = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`; // match literally
-  const { data, error } = await supabase
-    .from("meal_items")
-    .select(
-      "name,grams,kcal,protein_g,carbs_g,fat_g,fiber_g,sugar_g,sodium_mg,iron_mg,calcium_mg,folate_ug,b12_ug",
-    )
-    .ilike("name", pattern)
-    .gt("grams", 0)
-    .order("created_at", { ascending: false })
-    .limit(40);
+  const { data, error } = await withMicros((micros) =>
+    supabase
+      .from("meal_items")
+      .select(`name,grams,kcal,protein_g,carbs_g,fat_g,fiber_g,sugar_g,sodium_mg${micros}`)
+      .ilike("name", pattern)
+      .gt("grams", 0)
+      .order("created_at", { ascending: false })
+      .limit(40),
+  );
   if (error) throw error;
+  type Row = Record<"name", string> &
+    Record<
+      "grams" | "kcal" | "protein_g" | "carbs_g" | "fat_g" | "fiber_g" | "sugar_g" | "sodium_mg",
+      number
+    > &
+    Partial<Record<"iron_mg" | "calcium_mg" | "folate_ug" | "b12_ug", number | null>>;
   const seen = new Set<string>();
   const foods: FoodSuggestion[] = [];
-  for (const row of data ?? []) {
+  for (const row of (data ?? []) as unknown as Row[]) {
     const key = row.name.trim().toLowerCase();
     if (seen.has(key)) continue;
     seen.add(key);

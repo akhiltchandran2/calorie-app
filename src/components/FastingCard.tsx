@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { fastingState, getFastingSettings } from "@/lib/fasting";
+import { isMissingSchema } from "@/lib/data";
 import { snackError } from "@/lib/snackbar";
 
 export default function FastingCard() {
@@ -11,7 +12,7 @@ export default function FastingCard() {
     let live = true;
     getFastingSettings()
       .then((value) => live && setSettings(value))
-      .catch(() => live && snackError("Couldn't load fasting window."));
+      .catch((e) => live && !isMissingSchema(e) && snackError("Couldn't load fasting window."));
     return () => {
       live = false;
     };

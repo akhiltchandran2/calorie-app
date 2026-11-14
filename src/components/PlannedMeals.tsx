@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { deletePlanned, getPlanned, logPlanned, type PlannedMeal } from "@/lib/plan";
+import { isMissingSchema } from "@/lib/data";
 import { snackError } from "@/lib/snackbar";
 
 export default function PlannedMeals({ day, onLogged }: { day: string; onLogged: (kcal: number) => void }) {
@@ -15,7 +16,9 @@ export default function PlannedMeals({ day, onLogged }: { day: string; onLogged:
     try {
       setRows(await getPlanned(day));
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not load planned meals.");
+      // Before migration 005 there is nothing planned: show nothing.
+      if (isMissingSchema(e)) setRows([]);
+      else setError(e instanceof Error ? e.message : "Could not load planned meals.");
     } finally {
       setLoading(false);
     }
