@@ -26,6 +26,10 @@ function toPer100(food: UsdaFood): Per100 | null {
     fiber_g: n.get(1079) ?? 0,
     sugar_g: n.get(2000) ?? n.get(1063) ?? 0,
     sodium_mg: n.get(1093) ?? 0,
+    iron_mg: n.has(1089) ? n.get(1089)! : null,
+    calcium_mg: n.has(1087) ? n.get(1087)! : null,
+    folate_ug: n.has(1190) ? n.get(1190)! : n.has(1177) ? n.get(1177)! : null,
+    b12_ug: n.has(1178) ? n.get(1178)! : null,
   };
 }
 

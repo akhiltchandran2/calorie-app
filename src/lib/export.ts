@@ -16,6 +16,10 @@ const COLUMNS = [
   "fiber_g",
   "sugar_g",
   "sodium_mg",
+  "iron_mg",
+  "calcium_mg",
+  "folate_ug",
+  "b12_ug",
   "source",
 ];
 
@@ -46,6 +50,10 @@ export async function exportCsv(): Promise<void> {
       item.fiber_g,
       item.sugar_g,
       item.sodium_mg,
+      item.iron_mg,
+      item.calcium_mg,
+      item.folate_ug,
+      item.b12_ug,
       item.source,
     ]);
   });

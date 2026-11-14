@@ -40,6 +40,9 @@ export const NUTRIENT_KEYS = [
   "sodium_mg",
 ] as const;
 export type NutrientKey = (typeof NUTRIENT_KEYS)[number];
+export const MICRO_KEYS = ["iron_mg", "calcium_mg", "folate_ug", "b12_ug"] as const;
+export type MicroKey = (typeof MICRO_KEYS)[number];
+export type MicrosPerGram = Record<MicroKey, number | null>;
 
 // One editable row on the review screen.
 export type DraftItem = Omit<DetectedItem, "box"> & { box: [number, number, number, number] | null } & {
@@ -48,6 +51,11 @@ export type DraftItem = Omit<DetectedItem, "box"> & { box: [number, number, numb
   // Nutrients per gram at the time of detection/entry, so a grams change
   // rescales every nutrient proportionally.
   perGram: Record<NutrientKey, number>;
+  iron_mg?: number | null;
+  calcium_mg?: number | null;
+  folate_ug?: number | null;
+  b12_ug?: number | null;
+  microsPerGram?: MicrosPerGram | null;
   // Fixed reference portion (as detected, picked, or added). The slider range
   // and the ½x/1x/2x buttons use it, never the live grams, so they can't feed
   // back into themselves.
@@ -91,7 +99,8 @@ export function defaultPieceGrams(name: string): number | null {
 const finite = (v: number, fallback: number) => (Number.isFinite(v) ? v : fallback);
 
 export function toDraft(
-  item: DetectedItem | (Omit<DetectedItem, "box"> & { box?: null }),
+  item: (DetectedItem | (Omit<DetectedItem, "box"> & { box?: null })) &
+    Partial<Record<MicroKey, number | null>>,
   source: ItemSource,
 ): DraftItem {
   const g = item.grams > 0 ? item.grams : 1;
@@ -106,6 +115,9 @@ export function toDraft(
     key: crypto.randomUUID(),
     source,
     perGram,
+    microsPerGram: Object.fromEntries(
+      MICRO_KEYS.map((k) => [k, item[k] == null ? null : item[k] / g]),
+    ) as MicrosPerGram,
     baseGrams: item.grams > 0 ? item.grams : 100,
     pieceGrams: defaultPieceGrams(item.name),
   };
@@ -115,6 +127,10 @@ export function rescale(item: DraftItem, grams: number): DraftItem {
   grams = Math.min(MAX_GRAMS, Math.max(0, round1(finite(grams, item.grams))));
   const next = { ...item, grams };
   for (const k of NUTRIENT_KEYS) next[k] = round1(item.perGram[k] * grams);
+  if (item.microsPerGram) {
+    for (const k of MICRO_KEYS)
+      next[k] = item.microsPerGram[k] == null ? null : round1(item.microsPerGram[k]! * grams);
+  }
   return next;
 }
 

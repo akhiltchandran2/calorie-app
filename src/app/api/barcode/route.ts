@@ -32,6 +32,10 @@ export async function GET(req: Request) {
   if (result.status !== 1 || !product?.product_name)
     return Response.json({ error: "Product not found" }, { status: 404 });
   const n = product.nutriments ?? {};
+  const value = (...keys: string[]) => {
+    for (const key of keys) if (n[key] != null && Number.isFinite(Number(n[key]))) return Number(n[key]);
+    return null;
+  };
   const serving = Number(product.serving_quantity);
   const food: FoodSuggestion = {
     name: product.product_name,
@@ -46,6 +50,13 @@ export async function GET(req: Request) {
       fiber_g: Number(n.fiber_100g ?? 0),
       sugar_g: Number(n.sugars_100g ?? 0),
       sodium_mg: Number(n.sodium_100g ?? 0) * 1000,
+      iron_mg: value("iron_100g") == null ? null : value("iron_100g")! * 1000,
+      calcium_mg: value("calcium_100g") == null ? null : value("calcium_100g")! * 1000,
+      folate_ug:
+        value("folates_100g", "vitamin-b9_100g") == null
+          ? null
+          : value("folates_100g", "vitamin-b9_100g")! * 1_000_000,
+      b12_ug: value("vitamin-b12_100g") == null ? null : value("vitamin-b12_100g")! * 1_000_000,
     },
   };
   return Response.json(food);
