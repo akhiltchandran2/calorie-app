@@ -2,7 +2,15 @@ import { createClient } from "@supabase/supabase-js";
 import webpush from "web-push";
 import { vapidPublicKey } from "@/lib/vapid";
 
-type Profile = { id: string; reminders_enabled: boolean; reminder_times: string[]; time_zone: string };
+type Profile = {
+  id: string;
+  reminders_enabled: boolean;
+  reminder_times: string[];
+  time_zone: string;
+  fasting_enabled: boolean;
+  eating_start: string;
+  eating_end: string;
+};
 type Subscription = { id: string; user_id: string; endpoint: string; p256dh: string; auth: string };
 
 type PushEnv = { url: string; key: string; publicKey: string; privateKey: string; subject: string };
@@ -60,8 +68,8 @@ export async function GET(request: Request) {
   const db = setupPush(env);
   const { data: profiles, error: profileError } = await db
     .from("profiles")
-    .select("id,reminders_enabled,reminder_times,time_zone")
-    .eq("reminders_enabled", true);
+    .select("id,reminders_enabled,reminder_times,time_zone,fasting_enabled,eating_start,eating_end")
+    .or("reminders_enabled.eq.true,fasting_enabled.eq.true");
   if (profileError) return json({ error: profileError.message }, 500);
   const enabled = (profiles ?? []) as Profile[];
   if (!enabled.length) return json({ sent: 0, removed: 0, failed: 0, profiles: 0 });
@@ -86,32 +94,44 @@ export async function GET(request: Request) {
   let removed = 0;
   let failed = 0;
   for (const profile of enabled) {
-    let dueIndex = -1;
+    let minutes: number;
     try {
-      const minutes = localMinutes(now, profile.time_zone);
-      dueIndex = profile.reminder_times.findIndex((time) => matchesWindow(minutes, time));
+      minutes = localMinutes(now, profile.time_zone);
     } catch {
       continue;
     }
-    if (dueIndex < 0) continue;
-    const { count, error: mealError } = await db
-      .from("meals")
-      .select("id", { count: "exact", head: true })
-      .eq("user_id", profile.id)
-      .gte("eaten_at", since);
-    if (mealError) {
-      failed++;
-      continue;
+    const messages: { title: string; body: string }[] = [];
+    if (profile.reminders_enabled) {
+      const dueIndex = (profile.reminder_times ?? []).findIndex((time) => matchesWindow(minutes, time));
+      if (dueIndex >= 0) {
+        const { count, error: mealError } = await db
+          .from("meals")
+          .select("id", { count: "exact", head: true })
+          .eq("user_id", profile.id)
+          .gte("eaten_at", since);
+        if (mealError) failed++;
+        else if ((count ?? 0) === 0) {
+          const meal = ["breakfast", "lunch", "dinner"][dueIndex] ?? "meal";
+          messages.push({ title: "Meal reminder", body: `Time to log ${meal}?` });
+        }
+      }
     }
-    if ((count ?? 0) > 0) continue;
-    const meal = ["breakfast", "lunch", "dinner"][dueIndex] ?? "meal";
+    if (profile.fasting_enabled) {
+      if (matchesWindow(minutes, profile.eating_start))
+        messages.push({ title: "Eating window open", body: "Your eating window is open." });
+      if (matchesWindow(minutes, profile.eating_end))
+        messages.push({ title: "Fasting started", body: "Your fasting window has started." });
+    }
+    if (!messages.length) continue;
     for (const sub of subscriptionsByUser.get(profile.id) ?? []) {
       try {
-        await webpush.sendNotification(
-          { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
-          JSON.stringify({ title: "Meal reminder", body: `Time to log ${meal}?`, url: "/" }),
-        );
-        sent++;
+        for (const message of messages) {
+          await webpush.sendNotification(
+            { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
+            JSON.stringify({ ...message, url: "/" }),
+          );
+          sent++;
+        }
       } catch (error) {
         const statusCode = (error as { statusCode?: number }).statusCode;
         if (statusCode === 404 || statusCode === 410) {
