@@ -1,6 +1,10 @@
 import { connection } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 
+// Everything on this page depends on the link's token, so there is no static
+// shell to prerender: render it on request.
+export const instant = false;
+
 export const metadata = {
   title: "Shared food and wellness summary | Snap & Track",
   robots: { index: false, follow: false },
