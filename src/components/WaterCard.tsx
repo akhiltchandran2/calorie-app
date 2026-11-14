@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { addWater, DEFAULT_WATER_GOAL, getWater, updateWaterGoal } from "@/lib/data";
 import { feedback } from "@/lib/feedback";
+import { liveActivity } from "@/lib/live";
 import { useSnackError } from "@/lib/snackbar";
 import { useCountUp } from "@/components/ui/CountUp";
 import Icon from "@/components/ui/Icon";
@@ -53,6 +54,7 @@ export default function WaterCard({ day }: { day: string }) {
     const id = ++latest.current;
     setMl(next);
     setError("");
+    liveActivity({ kind: "water", ml: next, goal });
     if (delta > 0 && before < goal && next >= goal) feedback("success", [10, 40, 10]);
     else feedback(delta > 0 ? "pop" : "tap", 8);
     try {

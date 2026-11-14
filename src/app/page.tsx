@@ -12,6 +12,8 @@ import Me from "@/components/screens/Me";
 import TabBar from "@/components/ui/TabBar";
 import Snackbar from "@/components/ui/Snackbar";
 import PullToRefresh from "@/components/PullToRefresh";
+import LiveActivities from "@/components/LiveActivities";
+import { liveActivity } from "@/lib/live";
 import { snack, snackError } from "@/lib/snackbar";
 import Sheet from "@/components/ui/Sheet";
 import Icon from "@/components/ui/Icon";
@@ -115,7 +117,7 @@ export default function Page() {
   }
   const logged = (kcal?: number) => {
     setRefresh((v) => v + 1);
-    snack(`Logged! ${Math.round(kcal ?? 0)} kcal`);
+    liveActivity({ kind: "meal", title: "Meal", kcal: kcal ?? 0 });
     feedback("success", [12, 60, 18]);
   };
   const snap = (mealType?: MealType) => {
@@ -222,6 +224,7 @@ export default function Page() {
           <span className="text-sm font-semibold">Review</span>
         </button>
       )}
+      <LiveActivities />
       {!cameraOpen && <TabBar tab={tab} onTab={setTab} onCamera={() => setCaptureMenuOpen(true)} />}
       <Sheet open={captureMenuOpen} onClose={() => setCaptureMenuOpen(false)} title="Add a meal">
         <div className="grid gap-2">

@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Vendored islandcn engine (MIT, https://github.com/opencoredev/islandcn), kept unmodified.
+    "src/lib/island/**",
   ]),
 ]);
 
