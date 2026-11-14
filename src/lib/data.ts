@@ -15,6 +15,10 @@ export type MealItem = {
   fiber_g: number;
   sugar_g: number;
   sodium_mg: number;
+  iron_mg?: number | null;
+  calcium_mg?: number | null;
+  folate_ug?: number | null;
+  b12_ug?: number | null;
 };
 export type Meal = {
   id: string;
@@ -74,7 +78,7 @@ export async function getMeals(start: Date, end: Date): Promise<Meal[]> {
   const { data, error } = await supabase
     .from("meals")
     .select(
-      "id,eaten_at,meal_type,photo_path,title,note,meal_items(id,name,grams,kcal,protein_g,carbs_g,fat_g,fiber_g,sugar_g,sodium_mg)",
+      "id,eaten_at,meal_type,photo_path,title,note,meal_items(id,name,grams,kcal,protein_g,carbs_g,fat_g,fiber_g,sugar_g,sodium_mg,iron_mg,calcium_mg,folate_ug,b12_ug)",
     )
     .gte("eaten_at", start.toISOString())
     .lt("eaten_at", end.toISOString())
@@ -113,6 +117,10 @@ const cleanItem = (i: ItemInput): ItemInput => ({
   fiber_g: round1(i.fiber_g),
   sugar_g: round1(i.sugar_g),
   sodium_mg: round1(i.sodium_mg),
+  iron_mg: i.iron_mg == null ? null : round1(i.iron_mg),
+  calcium_mg: i.calcium_mg == null ? null : round1(i.calcium_mg),
+  folate_ug: i.folate_ug == null ? null : round1(i.folate_ug),
+  b12_ug: i.b12_ug == null ? null : round1(i.b12_ug),
   confidence: i.confidence == null ? null : Math.min(1, Math.max(0, Math.round(i.confidence * 100) / 100)),
   source: i.source,
 });
@@ -293,7 +301,7 @@ export async function getAllItemsForExport(): Promise<ExportMeal[]> {
     const { data, error } = await supabase
       .from("meals")
       .select(
-        "eaten_at,meal_type,title,note,meal_items(name,grams,kcal,protein_g,carbs_g,fat_g,fiber_g,sugar_g,sodium_mg,source)",
+        "eaten_at,meal_type,title,note,meal_items(name,grams,kcal,protein_g,carbs_g,fat_g,fiber_g,sugar_g,sodium_mg,iron_mg,calcium_mg,folate_ug,b12_ug,source)",
       )
       .order("eaten_at", { ascending: true })
       .order("id", { ascending: true }) // stable order across pages
@@ -431,7 +439,9 @@ export async function searchFoodHistory(query: string): Promise<FoodSuggestion[]
   const pattern = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`; // match literally
   const { data, error } = await supabase
     .from("meal_items")
-    .select("name,grams,kcal,protein_g,carbs_g,fat_g,fiber_g,sugar_g,sodium_mg")
+    .select(
+      "name,grams,kcal,protein_g,carbs_g,fat_g,fiber_g,sugar_g,sodium_mg,iron_mg,calcium_mg,folate_ug,b12_ug",
+    )
     .ilike("name", pattern)
     .gt("grams", 0)
     .order("created_at", { ascending: false })
@@ -457,6 +467,10 @@ export async function searchFoodHistory(query: string): Promise<FoodSuggestion[]
         fiber_g: Number(row.fiber_g) * f,
         sugar_g: Number(row.sugar_g) * f,
         sodium_mg: Number(row.sodium_mg) * f,
+        iron_mg: row.iron_mg == null ? null : Number(row.iron_mg) * f,
+        calcium_mg: row.calcium_mg == null ? null : Number(row.calcium_mg) * f,
+        folate_ug: row.folate_ug == null ? null : Number(row.folate_ug) * f,
+        b12_ug: row.b12_ug == null ? null : Number(row.b12_ug) * f,
       },
     });
     if (foods.length === 4) break;

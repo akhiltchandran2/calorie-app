@@ -1,5 +1,13 @@
 import { z } from "zod";
-import { NUTRIENT_KEYS, defaultPieceGrams, rescale, type DraftItem, type NutrientKey } from "@/lib/nutrition";
+import {
+  MICRO_KEYS,
+  NUTRIENT_KEYS,
+  defaultPieceGrams,
+  rescale,
+  type DraftItem,
+  type MicroKey,
+  type NutrientKey,
+} from "@/lib/nutrition";
 
 // Nutrition for 100 g of a food, in the same units as meal_items.
 export const Per100Schema = z.object({
@@ -10,6 +18,10 @@ export const Per100Schema = z.object({
   fiber_g: z.number(),
   sugar_g: z.number(),
   sodium_mg: z.number(),
+  iron_mg: z.number().nullable().optional(),
+  calcium_mg: z.number().nullable().optional(),
+  folate_ug: z.number().nullable().optional(),
+  b12_ug: z.number().nullable().optional(),
 });
 export type Per100 = z.infer<typeof Per100Schema>;
 
@@ -31,11 +43,14 @@ export function applyFood(item: DraftItem, food: FoodSuggestion): DraftItem {
     number
   >;
   const pieceGrams = food.pieceGrams || defaultPieceGrams(food.name);
+  const microsPerGram = Object.fromEntries(
+    MICRO_KEYS.map((k) => [k, food.per100[k] == null ? null : food.per100[k]! / 100]),
+  ) as Record<MicroKey, number | null>;
   // A fresh placeholder takes the food's own portion: last logged, or one piece.
   const fresh = item.kcal === 0;
   const grams = fresh ? (food.typicalGrams ?? pieceGrams ?? item.grams) : item.grams;
   return rescale(
-    { ...item, name: food.name, perGram, pieceGrams, baseGrams: grams > 0 ? grams : 100 },
+    { ...item, name: food.name, perGram, microsPerGram, pieceGrams, baseGrams: grams > 0 ? grams : 100 },
     grams,
   );
 }

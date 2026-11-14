@@ -230,6 +230,10 @@ export default function Review({
           fiber_g: round1(i.fiber_g),
           sugar_g: round1(i.sugar_g),
           sodium_mg: round1(i.sodium_mg),
+          iron_mg: i.iron_mg ?? null,
+          calcium_mg: i.calcium_mg ?? null,
+          folate_ug: i.folate_ug ?? null,
+          b12_ug: i.b12_ug ?? null,
           confidence: i.source === "manual" ? null : round1(i.confidence * 10) / 10,
           source: i.source,
         })),
@@ -667,6 +671,20 @@ function ItemCard({
                   </span>
                 </label>
               ))}
+              {(["iron_mg", "calcium_mg", "folate_ug", "b12_ug"] as const).map((key) =>
+                item[key] == null ? null : (
+                  <div key={key} className="rounded-xl bg-surface-2 px-3 py-2 text-sm">
+                    {key === "iron_mg"
+                      ? "Iron"
+                      : key === "calcium_mg"
+                        ? "Calcium"
+                        : key === "folate_ug"
+                          ? "Folate"
+                          : "Vitamin B12"}
+                    : {round1(item[key]!)} {key.endsWith("_mg") ? "mg" : "µg"}
+                  </div>
+                ),
+              )}
             </div>
           )}
         </>
