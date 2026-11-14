@@ -61,6 +61,16 @@ export default function Page() {
     if (!splash) return;
     splash.dataset.done = ""; // hidden via CSS; React owns the node, so it stays in the DOM
   }, [session]);
+  // "/?snap=1" (home screen Shortcut, manifest shortcut) opens the camera once signed in.
+  useEffect(() => {
+    if (!session) return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("snap") !== "1") return;
+    url.searchParams.delete("snap");
+    window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+    const frame = requestAnimationFrame(() => setCameraOpen(true));
+    return () => cancelAnimationFrame(frame);
+  }, [session]);
   // Photos taken offline wait in IndexedDB; check again whenever we come online.
   useEffect(() => {
     if (!session) return;
