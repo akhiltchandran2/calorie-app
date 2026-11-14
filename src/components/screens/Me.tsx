@@ -21,6 +21,8 @@ import Skeleton from "@/components/ui/Skeleton";
 import WeightCard from "@/components/WeightCard";
 import Reminders from "@/components/Reminders";
 import AppleHealth from "@/components/AppleHealth";
+import FastingSettings from "@/components/FastingSettings";
+import ShareLink from "@/components/ShareLink";
 import SmartTarget from "@/components/SmartTarget";
 import { exportCsv } from "@/lib/export";
 import { snack, useSnackError } from "@/lib/snackbar";
@@ -340,7 +342,9 @@ export default function Me() {
         <WeightCard />
         <SmartTarget goals={goals} onGoals={setGoals} />
         <Reminders />
+        <FastingSettings />
         <AppleHealth />
+        <ShareLink />
       </div>
       <div className="appear flex min-w-0 flex-col gap-5">
         <SettingsGroup title="Goals">
@@ -424,6 +428,14 @@ export default function Me() {
           </p>
         </SettingsGroup>
 
+        <SettingsGroup title="Shortcuts">
+          <SettingsRow
+            icon="camera"
+            title="Snap a Meal Shortcut"
+            detail="Opens the camera from your Home Screen or Lock Screen. Opens in Safari, so sign in there once."
+            onClick={() => window.location.assign("/snap-a-meal.shortcut")}
+          />
+        </SettingsGroup>
         <SettingsGroup title="About">
           <button
             type="button"
@@ -669,7 +681,7 @@ function SettingsRow({
   destructive = false,
   onClick,
 }: {
-  icon: "pencil" | "refresh" | "target";
+  icon: "pencil" | "refresh" | "target" | "camera";
   title: string;
   detail?: string;
   destructive?: boolean;

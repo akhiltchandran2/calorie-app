@@ -19,11 +19,31 @@ import Camera from "@/components/capture/Camera";
 import DescribeMeal from "@/components/DescribeMeal";
 import BarcodeScanner from "@/components/BarcodeScanner";
 import SavedMeals from "@/components/SavedMeals";
+import MenuScan from "@/components/MenuScan";
 import type { MealType } from "@/components/ui/types";
-import type { Meal } from "@/lib/data";
+import { getGoals, getMeals, type Meal } from "@/lib/data";
+import { totals } from "@/lib/nutrition";
 import { applyFood } from "@/lib/foods";
 import { toDraft, type DraftItem } from "@/lib/nutrition";
 import { getQueued, queuePhoto, removeQueued, type QueuedPhoto } from "@/lib/offline";
+
+// Calories and protein still left today, for ranking menu dishes.
+async function remainingToday() {
+  const start = new Date();
+  start.setHours(0, 0, 0, 0);
+  const end = new Date(start);
+  end.setDate(end.getDate() + 1);
+  try {
+    const [goals, meals] = await Promise.all([getGoals(), getMeals(start, end)]);
+    const eaten = totals(meals.flatMap((m) => m.meal_items));
+    return {
+      kcal: Math.max(0, goals.goal_kcal - eaten.kcal),
+      protein_g: Math.max(0, goals.goal_protein_g - eaten.protein_g),
+    };
+  } catch {
+    return { kcal: 0, protein_g: 0 };
+  }
+}
 
 type ReviewState = {
   photo: Blob | null;
@@ -32,7 +52,7 @@ type ReviewState = {
   prefill?: { title: string; items: DraftItem[] };
   queuedId?: string; // offline photo to drop from the queue once logged
 };
-type Overlay = "describe" | "barcode" | "saved" | null;
+type Overlay = "describe" | "barcode" | "saved" | "menu" | null;
 
 const MENU_BUTTON = "flex min-h-[60px] items-center gap-4 rounded-2xl bg-surface-2 px-4 text-left font-bold";
 
@@ -45,7 +65,8 @@ export default function Page() {
     [overlay, setOverlay] = useState<Overlay>(null),
     [queued, setQueued] = useState<QueuedPhoto[]>([]),
     [refresh, setRefresh] = useState(0),
-    [pulls, setPulls] = useState(0);
+    [pulls, setPulls] = useState(0),
+    [menuRemaining, setMenuRemaining] = useState({ kcal: 0, protein_g: 0 });
   const fileRef = useRef<HTMLInputElement>(null),
     galleryRef = useRef<HTMLInputElement>(null),
     mealTypeRef = useRef<MealType | undefined>(undefined);
@@ -296,12 +317,32 @@ export default function Page() {
             <Icon name="star" />
             Saved meals
           </button>
+          <button
+            className={MENU_BUTTON}
+            onClick={() => {
+              setCaptureMenuOpen(false);
+              setOverlay("menu");
+              void remainingToday().then(setMenuRemaining);
+            }}
+          >
+            <Icon name="meal" />
+            Scan a restaurant menu
+          </button>
         </div>
       </Sheet>
       <DescribeMeal
         open={overlay === "describe"}
         onClose={() => setOverlay(null)}
         onResult={(prefill) => {
+          setOverlay(null);
+          setReview({ photo: null, prefill });
+        }}
+      />
+      <MenuScan
+        open={overlay === "menu"}
+        onClose={() => setOverlay(null)}
+        remaining={menuRemaining}
+        onPick={(prefill) => {
           setOverlay(null);
           setReview({ photo: null, prefill });
         }}

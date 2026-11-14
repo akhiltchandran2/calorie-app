@@ -6,7 +6,6 @@ import {
   deleteMeal,
   getGoals,
   getMeals,
-  getStreak,
   getWeekKcal,
   logAgain,
   getDayTotals,
@@ -26,6 +25,13 @@ import Icon from "@/components/ui/Icon";
 import History from "@/components/History";
 import Insights from "@/components/Insights";
 import WaterCard from "@/components/WaterCard";
+import FastingCard from "@/components/FastingCard";
+import MicrosCard from "@/components/MicrosCard";
+import PlannedMeals from "@/components/PlannedMeals";
+import WeeklySummary from "@/components/WeeklySummary";
+import Coach from "@/components/Coach";
+import Planner from "@/components/Planner";
+import { getStreakWithFreeze } from "@/lib/insights";
 import ActivityCard from "@/components/ActivityCard";
 import { motionEnabled } from "@/lib/prefs";
 import { feedback, haptic, play } from "@/lib/feedback";
@@ -218,6 +224,9 @@ export default function Today({
     setNotice = (message: string) => snack(message);
   useSnackError(error);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [coachOpen, setCoachOpen] = useState(false);
+  const [plannerOpen, setPlannerOpen] = useState(false);
+  const [plannedKey, setPlannedKey] = useState(0); // remounts planned meals after the planner closes
   const [insightDays, setInsightDays] = useState<DayTotals[]>([]);
   const [email, setEmail] = useState("");
   const [avatar, setAvatar] = useState<string | null | undefined>(undefined); // undefined: loading
@@ -273,7 +282,7 @@ export default function Today({
         getMeals(selected, end),
         getGoals(),
         getWeekKcal(monday, weekEnd),
-        getStreak(),
+        getStreakWithFreeze().then((r) => r.days),
       ]);
       setMeals(m);
       setGoals(g);
@@ -630,10 +639,13 @@ export default function Today({
             </div>
           </section>
         )}
+        {selectedIsToday && <FastingCard />}
         <WaterCard key={`water-${dayKey(selected)}`} day={dayKey(selected)} />
+        {!loading && !error && <MicrosCard meals={meals} />}
         <ActivityCard key={`activity-${dayKey(selected)}`} day={dayKey(selected)} start={selected} />
       </div>
       <div className="flex min-w-0 flex-col gap-4">
+        {selectedIsToday && !loading && <WeeklySummary goals={goals} />}
         <button
           className="btn-primary flex min-h-14 w-full items-center justify-center gap-2 rounded-full text-base"
           onClick={onAddMeal}
@@ -641,6 +653,32 @@ export default function Today({
           <Icon name="plus" size={20} />
           Add a meal
         </button>
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={() => setCoachOpen(true)}
+            className="btn-secondary inline-flex min-h-11 items-center justify-center gap-2 text-sm"
+          >
+            <Icon name="sparkle" size={18} />
+            Ask coach
+          </button>
+          <button
+            type="button"
+            onClick={() => setPlannerOpen(true)}
+            className="btn-secondary inline-flex min-h-11 items-center justify-center gap-2 text-sm"
+          >
+            <Icon name="calendar" size={18} />
+            Plan meals
+          </button>
+        </div>
+        <PlannedMeals
+          key={`planned-${dayKey(selected)}-${plannedKey}`}
+          day={dayKey(selected)}
+          onLogged={(kcal) => {
+            snack(`Logged! ${Math.round(kcal)} kcal`);
+            void load();
+          }}
+        />
         <section key={`meals-${dayKey(selected)}`} className="appear flex flex-col gap-3" aria-label="Meals">
           <h2 className="text-xl font-extrabold">Meals</h2>
           {loading ? (
@@ -851,6 +889,16 @@ export default function Today({
         onSelect={(date) => setSelected(startOfDay(date))}
         goal={goals.goal_kcal}
       />
+      {coachOpen && <Coach open onClose={() => setCoachOpen(false)} />}
+      {plannerOpen && (
+        <Planner
+          open
+          onClose={() => {
+            setPlannerOpen(false);
+            setPlannedKey((k) => k + 1);
+          }}
+        />
+      )}
     </main>
   );
 }

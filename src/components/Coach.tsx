@@ -38,7 +38,11 @@ function CoachSession({ onClose }: { onClose: () => void }) {
     };
   }, []);
 
-  useEffect(() => messagesEnd.current?.scrollIntoView({ behavior: "smooth" }), [messages, loading]);
+  // Braces matter: scrollIntoView returns a Promise in newer browsers, and an
+  // effect may only return a cleanup function.
+  useEffect(() => {
+    messagesEnd.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages, loading]);
 
   const send = async (value = question) => {
     const text = value.trim();

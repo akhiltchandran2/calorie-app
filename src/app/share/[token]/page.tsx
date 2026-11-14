@@ -4,6 +4,8 @@ import { createClient } from "@supabase/supabase-js";
 export const metadata = {
   title: "Shared food and wellness summary | Snap & Track",
   robots: { index: false, follow: false },
+  // The token is in the URL: never send it to other sites as a referrer.
+  referrer: "no-referrer" as const,
 };
 
 type Meal = {
@@ -26,7 +28,7 @@ type Summary = {
 
 function Expired() {
   return (
-    <main className="mx-auto max-w-xl p-6">
+    <main className="share-page mx-auto max-w-xl p-6">
       <section className="card p-6">
         <h1 className="text-xl font-bold">This link has expired or was revoked</h1>
       </section>
@@ -64,7 +66,7 @@ export default async function SharedSummaryPage({ params }: { params: Promise<{ 
   });
 
   return (
-    <main className="mx-auto max-w-2xl space-y-4 p-4 sm:p-6">
+    <main className="share-page mx-auto max-w-2xl space-y-4 p-4 sm:p-6">
       <header>
         <p className="text-sm font-semibold text-muted">Snap &amp; Track</p>
         <h1 className="text-2xl font-bold">Shared summary</h1>
