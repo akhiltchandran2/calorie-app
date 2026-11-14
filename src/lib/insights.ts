@@ -1,0 +1,127 @@
+import { supabase } from "@/lib/supabase";
+import { getDayTotals, getWeights, type Goals } from "@/lib/data";
+import { getTrend } from "@/lib/target";
+
+export type TopFood = { name: string; count: number; kcal: number; protein_g: number; sodium_mg: number };
+export type WeekSummary = {
+  daysLogged: number;
+  averageKcal: number;
+  averageProtein: number;
+  kcalGoalDays: number;
+  proteinGoalDays: number;
+  trendWeightChange: number | null;
+  averageWater: number | null;
+};
+
+const startOfDay = (date: Date) => {
+  const result = new Date(date);
+  result.setHours(0, 0, 0, 0);
+  return result;
+};
+
+export async function getTopFoods(days = 14): Promise<TopFood[]> {
+  const end = new Date();
+  const start = new Date(end);
+  start.setDate(start.getDate() - days);
+  const { data, error } = await supabase
+    .from("meal_items")
+    .select("name,kcal,protein_g,sodium_mg,meals!inner(eaten_at)")
+    .gte("meals.eaten_at", start.toISOString())
+    .lt("meals.eaten_at", end.toISOString());
+  if (error) throw error;
+  const foods = new Map<string, TopFood>();
+  for (const row of (data ?? []) as unknown as Omit<TopFood, "count">[]) {
+    const name = row.name.trim();
+    const key = name.toLocaleLowerCase();
+    if (!key) continue;
+    const food = foods.get(key) ?? { name, count: 0, kcal: 0, protein_g: 0, sodium_mg: 0 };
+    food.count++;
+    food.kcal += Number(row.kcal || 0);
+    food.protein_g += Number(row.protein_g || 0);
+    food.sodium_mg += Number(row.sodium_mg || 0);
+    foods.set(key, food);
+  }
+  return [...foods.values()];
+}
+
+// Counts logged days while allowing at most one missed day in each rolling week.
+export function countStreakWithFreeze(loggedDays: Set<string>, today = new Date()) {
+  const cursor = startOfDay(today);
+  if (!loggedDays.has(cursor.toLocaleDateString("en-CA"))) cursor.setDate(cursor.getDate() - 1);
+  const misses: number[] = [];
+  let days = 0;
+  let freezesUsed = 0;
+  for (let offset = 0; offset < 367; offset++) {
+    const date = new Date(cursor);
+    date.setDate(date.getDate() - offset);
+    if (loggedDays.has(date.toLocaleDateString("en-CA"))) days++;
+    else {
+      misses.push(offset);
+      while (misses.length && offset - misses[0] >= 7) misses.shift();
+      if (misses.length > 1) break;
+      freezesUsed++;
+    }
+  }
+  return { days, freezesUsed };
+}
+
+export async function getStreakWithFreeze(today = new Date()) {
+  const start = startOfDay(today);
+  start.setDate(start.getDate() - 366);
+  const end = startOfDay(today);
+  end.setDate(end.getDate() + 1);
+  const { data, error } = await supabase
+    .from("meals")
+    .select("eaten_at")
+    .gte("eaten_at", start.toISOString())
+    .lt("eaten_at", end.toISOString());
+  if (error) throw error;
+  const loggedDays = new Set((data ?? []).map((meal) => new Date(meal.eaten_at).toLocaleDateString("en-CA")));
+  return countStreakWithFreeze(loggedDays, today);
+}
+
+export async function getWeekSummary(weekStart: Date, goals: Goals): Promise<WeekSummary> {
+  const end = startOfDay(weekStart);
+  const start = new Date(end);
+  start.setDate(start.getDate() - 7);
+  const totals = await getDayTotals(start, end);
+  const logged = totals.filter((day) => day.meals > 0);
+  const average = (key: "kcal" | "protein_g") =>
+    logged.length ? logged.reduce((sum, day) => sum + day[key], 0) / logged.length : 0;
+  let trendWeightChange: number | null = null;
+  try {
+    const weights = await getWeights(180);
+    const trend = getTrend(weights, 180, new Date(end.getTime() - 86400000));
+    const first = trend.find(
+      (point) => point.date >= start.toLocaleDateString("en-CA") && point.trend !== null,
+    );
+    const last = trend
+      .filter((point) => point.date < end.toLocaleDateString("en-CA") && point.trend !== null)
+      .at(-1);
+    if (first?.trend != null && last?.trend != null) trendWeightChange = last.trend - first.trend;
+  } catch {
+    // Weight history is optional for this summary.
+  }
+  let averageWater: number | null = null;
+  try {
+    const { data, error } = await supabase
+      .from("water")
+      .select("logged_on,ml")
+      .gte("logged_on", start.toLocaleDateString("en-CA"))
+      .lt("logged_on", end.toLocaleDateString("en-CA"));
+    if (error) throw error;
+    if (data?.length) averageWater = data.reduce((sum, day) => sum + Number(day.ml || 0), 0) / data.length;
+  } catch {
+    // Older databases may not have the optional water table.
+  }
+  return {
+    daysLogged: logged.length,
+    averageKcal: average("kcal"),
+    averageProtein: average("protein_g"),
+    kcalGoalDays: logged.filter((day) => Math.abs(day.kcal - goals.goal_kcal) <= goals.goal_kcal * 0.1)
+      .length,
+    proteinGoalDays: logged.filter((day) => day.protein_g >= goals.goal_protein_g).length,
+    trendWeightChange,
+    averageWater,
+  };
+}

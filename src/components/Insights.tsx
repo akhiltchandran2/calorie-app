@@ -4,6 +4,7 @@ import { apiHeaders } from "@/lib/api";
 import { useState } from "react";
 import type { DayTotals, Goals } from "@/lib/data";
 import { useSnackError } from "@/lib/snackbar";
+import TopFoods from "@/components/TopFoods";
 
 const FIBER_AIM = 30; // g a day
 const SODIUM_LIMIT = 2000; // mg a day
@@ -64,46 +65,49 @@ export default function Insights({ days, goals }: { days: DayTotals[]; goals: Go
     }
   };
   return (
-    <section className="card w-full space-y-3 p-4" aria-label="Weekly insights">
-      <div>
-        <h2 className="font-extrabold">Your week</h2>
-        <p className="text-xs text-muted">Averages over {logged.length} logged days</p>
-      </div>
-      <div className="grid grid-cols-2 gap-2 text-sm">
-        {(
-          [
-            ["Calories", "kcal", goals.goal_kcal],
-            ["Protein", "protein_g", goals.goal_protein_g],
-            ["Carbs", "carbs_g", goals.goal_carbs_g],
-            ["Fat", "fat_g", goals.goal_fat_g],
-          ] as const
-        ).map(([label, key, goal]) => (
-          <p key={key} className="rounded-xl bg-surface-2 p-2">
-            {label}: <b>{Math.round(avg(logged, key))}</b> / {goal}
-            {key === "kcal" ? " kcal" : " g"}
+    <div className="w-full space-y-3">
+      <section className="card w-full space-y-3 p-4" aria-label="Weekly insights">
+        <div>
+          <h2 className="font-extrabold">Your week</h2>
+          <p className="text-xs text-muted">Averages over {logged.length} logged days</p>
+        </div>
+        <div className="grid grid-cols-2 gap-2 text-sm">
+          {(
+            [
+              ["Calories", "kcal", goals.goal_kcal],
+              ["Protein", "protein_g", goals.goal_protein_g],
+              ["Carbs", "carbs_g", goals.goal_carbs_g],
+              ["Fat", "fat_g", goals.goal_fat_g],
+            ] as const
+          ).map(([label, key, goal]) => (
+            <p key={key} className="rounded-xl bg-surface-2 p-2">
+              {label}: <b>{Math.round(avg(logged, key))}</b> / {goal}
+              {key === "kcal" ? " kcal" : " g"}
+            </p>
+          ))}
+          {/* No user goals for these: compare with common guidance (ICMR-NIN fibre, WHO sodium). */}
+          <p className="rounded-xl bg-surface-2 p-2">
+            Fibre: <b>{Math.round(avg(logged, "fiber_g"))}</b> g{" "}
+            <span className="text-muted">· aim {FIBER_AIM}+</span>
           </p>
-        ))}
-        {/* No user goals for these: compare with common guidance (ICMR-NIN fibre, WHO sodium). */}
-        <p className="rounded-xl bg-surface-2 p-2">
-          Fibre: <b>{Math.round(avg(logged, "fiber_g"))}</b> g{" "}
-          <span className="text-muted">· aim {FIBER_AIM}+</span>
+          <p className="rounded-xl bg-surface-2 p-2">
+            Sodium: <b>{Math.round(avg(logged, "sodium_mg")).toLocaleString()}</b> mg{" "}
+            <span className="text-muted">· under {SODIUM_LIMIT.toLocaleString()}</span>
+          </p>
+        </div>
+        <p className="text-sm">
+          Protein goal: {logged.filter((d) => d.protein_g >= goals.goal_protein_g).length} of {logged.length}{" "}
+          days · Calories{" "}
+          {before
+            ? `${trend > 0 ? "up" : trend < 0 ? "down" : "steady"} ${Math.abs(trend)}% vs previous week`
+            : "trend available next week"}
         </p>
-        <p className="rounded-xl bg-surface-2 p-2">
-          Sodium: <b>{Math.round(avg(logged, "sodium_mg")).toLocaleString()}</b> mg{" "}
-          <span className="text-muted">· under {SODIUM_LIMIT.toLocaleString()}</span>
-        </p>
-      </div>
-      <p className="text-sm">
-        Protein goal: {logged.filter((d) => d.protein_g >= goals.goal_protein_g).length} of {logged.length}{" "}
-        days · Calories{" "}
-        {before
-          ? `${trend > 0 ? "up" : trend < 0 ? "down" : "steady"} ${Math.abs(trend)}% vs previous week`
-          : "trend available next week"}
-      </p>
-      <button className="btn-secondary min-h-11 w-full" onClick={() => void getTip()} disabled={busy}>
-        {busy ? "Thinking…" : "Get AI tip"}
-      </button>
-      {tip && <p className="rounded-xl bg-surface-2 p-3 text-sm">{tip}</p>}
-    </section>
+        <button className="btn-secondary min-h-11 w-full" onClick={() => void getTip()} disabled={busy}>
+          {busy ? "Thinking…" : "Get AI tip"}
+        </button>
+        {tip && <p className="rounded-xl bg-surface-2 p-3 text-sm">{tip}</p>}
+      </section>
+      <TopFoods />
+    </div>
   );
 }
