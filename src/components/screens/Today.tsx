@@ -32,6 +32,7 @@ import { feedback, haptic, play } from "@/lib/feedback";
 import { snack, useSnackError } from "@/lib/snackbar";
 import CountUp from "@/components/ui/CountUp";
 import Avatar from "@/components/ui/Avatar";
+import MealPhoto from "@/components/ui/MealPhoto";
 
 const TYPES: MealType[] = ["breakfast", "lunch", "dinner", "snack"];
 const titleCase = (value: string) => value[0].toUpperCase() + value.slice(1);
@@ -675,19 +676,14 @@ export default function Today({
                           className="card flex min-h-20 w-full items-center gap-3 p-3 text-left"
                         >
                           <span
-                            className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-surface-2 text-2xl"
-                            style={
-                              m.photo_url
-                                ? {
-                                    backgroundImage: `url(${m.photo_url})`,
-                                    backgroundSize: "cover",
-                                    backgroundPosition: "center",
-                                  }
-                                : {}
-                            }
+                            className="relative flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-surface-2 text-2xl"
                             aria-label={m.photo_url ? "Meal photo" : "Manual meal"}
                           >
-                            {m.photo_url ? null : <Icon name="meal" size={24} className="text-muted" />}
+                            {m.photo_url ? (
+                              <MealPhoto url={m.photo_url} />
+                            ) : (
+                              <Icon name="meal" size={24} className="text-muted" />
+                            )}
                           </span>
                           <span className="min-w-0 flex-1">
                             <span className="block truncate font-bold">
@@ -751,10 +747,9 @@ export default function Today({
           <div className="max-h-[70vh] space-y-4 overflow-y-auto pb-2">
             {detail.note && <p className="text-sm text-muted">{detail.note}</p>}
             {detail.photo_url && (
-              <div
-                className="h-44 rounded-2xl bg-cover bg-center"
-                style={{ backgroundImage: `url(${detail.photo_url})` }}
-              />
+              <div className="relative h-44 overflow-hidden rounded-2xl bg-surface-2">
+                <MealPhoto url={detail.photo_url} spinner="size-8" />
+              </div>
             )}
             <p className="text-sm text-muted">
               {titleCase(detail.meal_type)} ·{" "}
