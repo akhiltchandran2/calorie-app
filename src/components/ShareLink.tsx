@@ -85,19 +85,27 @@ export default function ShareLink() {
               <label className="sr-only" htmlFor="share-expiry">
                 Link expiry
               </label>
-              <select
-                id="share-expiry"
-                className="min-h-11 rounded-full bg-surface-2 px-3 text-sm"
-                value={days ?? "never"}
-                onChange={(event) =>
-                  setDays(event.target.value === "never" ? null : (Number(event.target.value) as 7 | 30))
-                }
-              >
-                <option value={7}>Expires in 7 days</option>
-                <option value={30}>Expires in 30 days</option>
-                <option value="never">No expiry</option>
-              </select>
-              <button onClick={create} disabled={busy} className="btn-primary min-h-11 px-4 text-sm">
+              {/* appearance-none: iOS draws its own short select and ignores the height. */}
+              <span className="relative flex">
+                <select
+                  id="share-expiry"
+                  className="h-12 appearance-none rounded-full bg-surface-2 pl-4 pr-10 text-sm"
+                  value={days ?? "never"}
+                  onChange={(event) =>
+                    setDays(event.target.value === "never" ? null : (Number(event.target.value) as 7 | 30))
+                  }
+                >
+                  <option value={7}>Expires in 7 days</option>
+                  <option value={30}>Expires in 30 days</option>
+                  <option value="never">No expiry</option>
+                </select>
+                <Icon
+                  name="chevron-down"
+                  size={16}
+                  className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-muted"
+                />
+              </span>
+              <button onClick={create} disabled={busy} className="btn-primary h-12 px-5 py-0 text-sm">
                 Create link
               </button>
             </div>
