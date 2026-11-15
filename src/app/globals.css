@@ -764,22 +764,15 @@ body:has(.share-page) .splash {
 }
 
 /* Two-column screens (Today, Me) on tablet and wider: the left column stays
-   put while the right column scrolls. It ends where the page's bottom padding
-   (the tab bar's space) starts, so at the end of the page it is not pushed up
-   and cut off. If it is taller than that, it scrolls on its own and its last
-   1.5rem fades out. */
+   put while the right column scrolls. A column that fits on screen sticks at
+   the top. A taller one scrolls with the page until its last card is above
+   the tab bar's space, then sticks there. useStickyColumn sets --column-h. */
 @media (min-width: 48rem) {
   .sticky-column {
     position: sticky;
-    top: max(1.25rem, env(safe-area-inset-top));
-    max-height: calc(100dvh - max(1.25rem, env(safe-area-inset-top)) - 7.5rem - env(safe-area-inset-bottom));
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    padding-bottom: 1.5rem;
-    mask-image: linear-gradient(to bottom, #000 calc(100% - 1.5rem), transparent);
-    scrollbar-width: none;
-  }
-  .sticky-column::-webkit-scrollbar {
-    display: none;
+    top: min(
+      max(1.25rem, env(safe-area-inset-top)),
+      calc(100dvh - 7.5rem - env(safe-area-inset-bottom) - var(--column-h, 0px))
+    );
   }
 }

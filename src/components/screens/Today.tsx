@@ -39,6 +39,7 @@ import { snack, useSnackError } from "@/lib/snackbar";
 import CountUp from "@/components/ui/CountUp";
 import Avatar from "@/components/ui/Avatar";
 import MealPhoto from "@/components/ui/MealPhoto";
+import { useStickyColumn } from "@/lib/useStickyColumn";
 
 const TYPES: MealType[] = ["breakfast", "lunch", "dinner", "snack"];
 const titleCase = (value: string) => value[0].toUpperCase() + value.slice(1);
@@ -210,6 +211,7 @@ export default function Today({
   // False while the Me tab is shown. This screen stays mounted then.
   active: boolean;
 }) {
+  const stickyColumn = useStickyColumn<HTMLDivElement>();
   const [selected, setSelected] = useState(() => startOfDay(new Date())),
     [meals, setMeals] = useState<Meal[]>([]),
     [goals, setGoals] = useState<Goals>(DEFAULT_GOALS),
@@ -526,7 +528,7 @@ export default function Today({
           );
         })}
       </nav>
-      <div className="flex sticky-column min-w-0 flex-col gap-4">
+      <div ref={stickyColumn} className="flex sticky-column min-w-0 flex-col gap-4">
         {loading ? (
           <>
             <section className="only-classic card space-y-4 p-5" aria-busy="true">

@@ -27,6 +27,7 @@ import SmartTarget from "@/components/SmartTarget";
 import { exportCsv } from "@/lib/export";
 import { snack, useSnackError } from "@/lib/snackbar";
 import Avatar from "@/components/ui/Avatar";
+import { useStickyColumn } from "@/lib/useStickyColumn";
 
 const FIELDS: { key: keyof Goals; label: string; min: number; max: number }[] = [
   { key: "goal_kcal", label: "Daily calories", min: 500, max: 10000 },
@@ -79,6 +80,7 @@ export default function Me() {
   const haptics = usePref("haptics");
   const motion = usePref("motion");
   const aiModel = usePref("aiModel");
+  const stickyColumn = useStickyColumn<HTMLDivElement>();
   const [theme, setTheme] = useTheme();
   const [style, setStyle] = useStyle();
   const [accent, setAccent] = useAccent();
@@ -218,7 +220,7 @@ export default function Me() {
         </button>
       </header>
 
-      <div className="appear flex sticky-column min-w-0 flex-col gap-5">
+      <div ref={stickyColumn} className="appear flex sticky-column min-w-0 flex-col gap-5">
         <section aria-label="Profile" className="card flex min-h-[92px] flex-wrap items-center gap-4 p-4">
           <input
             ref={fileInput}
