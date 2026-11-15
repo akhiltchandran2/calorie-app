@@ -196,7 +196,7 @@ export default function Page() {
       </>
     );
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="flex h-dvh flex-col overflow-hidden">
       <input
         ref={fileRef}
         type="file"

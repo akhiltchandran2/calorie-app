@@ -6,6 +6,10 @@ import { feedback, haptic, play, pullTick } from "@/lib/feedback";
 // Pull down at the top of the page to refresh. The indicator is the app icon:
 // its arc fills as you pull, clicks rise in pitch, it "locks" with a haptic at
 // the threshold, and spins while refreshing.
+//
+// It is also the app's scroll container. The page itself never scrolls, so
+// the fixed tab bar cannot drift with the content: iPad home-screen apps can
+// move position:fixed elements along with a scrolling document.
 const THRESHOLD = 72; // px of (resisted) pull needed to refresh
 const MAX = 120;
 
@@ -29,6 +33,7 @@ export default function PullToRefresh({
     pull: 0,
   });
   const busy = useRef(false);
+  const scroller = useRef<HTMLDivElement>(null);
   const refreshRef = useRef(onRefresh);
   useEffect(() => {
     refreshRef.current = onRefresh;
@@ -36,6 +41,7 @@ export default function PullToRefresh({
 
   useEffect(() => {
     const s = state.current;
+    const scrolled = () => (scroller.current?.scrollTop ?? 0) > 0;
     const reset = () => {
       s.active = false;
       s.pull = 0;
@@ -43,7 +49,7 @@ export default function PullToRefresh({
       setPull(0);
     };
     const onStart = (e: TouchEvent) => {
-      if (busy.current || e.touches.length !== 1 || window.scrollY > 0) return;
+      if (busy.current || e.touches.length !== 1 || scrolled()) return;
       // Not inside sheets, dialogs, the camera or other overlays.
       if ((e.target as Element).closest("[role=dialog], .fixed")) return;
       s.startX = e.touches[0].clientX;
@@ -61,7 +67,7 @@ export default function PullToRefresh({
         if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
         s.decided = true;
         // Only a downward, mostly vertical drag from the very top is a pull.
-        if (dy <= 0 || Math.abs(dx) > Math.abs(dy) || window.scrollY > 0) return reset();
+        if (dy <= 0 || Math.abs(dx) > Math.abs(dy) || scrolled()) return reset();
         setDragging(true);
       }
       e.preventDefault(); // stop the page from scrolling or bouncing while pulling
@@ -158,13 +164,16 @@ export default function PullToRefresh({
           </svg>
         </span>
       </div>
-      <div
-        style={{
-          transform: pull ? `translateY(${pull}px)` : undefined,
-          transition: dragging ? "none" : "transform 0.35s cubic-bezier(0.2, 0.9, 0.3, 1)",
-        }}
-      >
-        {children}
+      <div ref={scroller} data-scroller className="h-dvh overflow-y-auto overscroll-y-contain">
+        <div
+          className="flex min-h-full flex-col"
+          style={{
+            transform: pull ? `translateY(${pull}px)` : undefined,
+            transition: dragging ? "none" : "transform 0.35s cubic-bezier(0.2, 0.9, 0.3, 1)",
+          }}
+        >
+          {children}
+        </div>
       </div>
     </>
   );
