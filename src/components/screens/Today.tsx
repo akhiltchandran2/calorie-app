@@ -199,6 +199,7 @@ export default function Today({
   onEditMeal,
   onOpenMe,
   celebrate,
+  active,
 }: {
   onSnap: (mealType?: MealType) => void;
   onType: (mealType?: MealType) => void;
@@ -206,6 +207,8 @@ export default function Today({
   onEditMeal?: (meal: Meal) => void;
   onOpenMe: () => void;
   celebrate: boolean;
+  // False while the Me tab is shown. This screen stays mounted then.
+  active: boolean;
 }) {
   const [selected, setSelected] = useState(() => startOfDay(new Date())),
     [meals, setMeals] = useState<Meal[]>([]),
@@ -303,6 +306,17 @@ export default function Today({
     // eslint-disable-next-line react-hooks/set-state-in-effect -- load selected day and dashboard data
     void load();
   }, [load]);
+  // Goals can change on the Me tab while this screen stays mounted. Reload them
+  // quietly on return, without the loading state.
+  const wasActive = useRef(active);
+  useEffect(() => {
+    if (active && !wasActive.current) {
+      getGoals()
+        .then(setGoals)
+        .catch(() => {});
+    }
+    wasActive.current = active;
+  }, [active]);
   const day = totals(meals.flatMap((m) => m.meal_items)),
     left = goals.goal_kcal - day.kcal;
   const selectedIsToday = dayKey(selected) === dayKey(new Date());

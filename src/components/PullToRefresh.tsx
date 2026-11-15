@@ -166,7 +166,7 @@ export default function PullToRefresh({
       </div>
       <div ref={scroller} data-scroller className="h-dvh overflow-y-auto overscroll-y-contain">
         <div
-          className="flex min-h-full flex-col"
+          className="relative flex min-h-full flex-col"
           style={{
             transform: pull ? `translateY(${pull}px)` : undefined,
             transition: dragging ? "none" : "transform 0.35s cubic-bezier(0.2, 0.9, 0.3, 1)",

@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
 import { compressImage } from "@/lib/image";
@@ -56,6 +56,9 @@ type Overlay = "describe" | "barcode" | "saved" | "menu" | null;
 
 const MENU_BUTTON = "flex min-h-[60px] items-center gap-4 rounded-2xl bg-surface-2 px-4 text-left font-bold";
 
+const SCREEN_SHOWN = "flex flex-1 flex-col",
+  SCREEN_HIDDEN = "invisible absolute inset-x-0 top-0 h-0 overflow-hidden";
+
 export default function Page() {
   const [session, setSession] = useState<Session | null | undefined>(undefined),
     [tab, setTab] = useState<"today" | "me">("today"),
@@ -70,6 +73,18 @@ export default function Page() {
   const fileRef = useRef<HTMLInputElement>(null),
     galleryRef = useRef<HTMLInputElement>(null),
     mealTypeRef = useRef<MealType | undefined>(undefined);
+  // Both screens stay mounted, so switching tabs keeps their data and state.
+  // They share one scroll container, so each tab's scroll position is kept here.
+  const tabScroll = useRef({ today: 0, me: 0 });
+  const switchTab = (next: "today" | "me") => {
+    const scroller = document.querySelector<HTMLElement>("[data-scroller]");
+    if (scroller) tabScroll.current[tab] = scroller.scrollTop;
+    setTab(next);
+  };
+  useLayoutEffect(() => {
+    const scroller = document.querySelector<HTMLElement>("[data-scroller]");
+    if (scroller) scroller.scrollTop = tabScroll.current[tab];
+  }, [tab]);
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSession(data.session));
     const { data } = supabase.auth.onAuthStateChange((_event, s) => setSession(s));
@@ -223,19 +238,23 @@ export default function Page() {
           setQueued(await getQueued());
         }}
       >
-        {tab === "today" ? (
+        {/* The hidden screen stays mounted but takes no space. visibility, not
+            display:none, so its appear animations don't replay when shown. */}
+        <div className={tab === "today" ? SCREEN_SHOWN : SCREEN_HIDDEN} inert={tab !== "today"}>
           <Today
             key={`${refresh}-${pulls}`}
+            active={tab === "today"}
             onSnap={snap}
             onType={(mealType) => setReview({ photo: null, mealType })}
             onAddMeal={() => setCaptureMenuOpen(true)}
-            onOpenMe={() => setTab("me")}
+            onOpenMe={() => switchTab("me")}
             onEditMeal={(meal) => setReview({ photo: null, editMeal: meal })}
             celebrate={refresh > 0}
           />
-        ) : (
-          <Me key={pulls} />
-        )}
+        </div>
+        <div className={tab === "me" ? SCREEN_SHOWN : SCREEN_HIDDEN} inert={tab !== "me"}>
+          <Me key={`${refresh}-${pulls}`} />
+        </div>
       </PullToRefresh>
       {queued.length > 0 && !cameraOpen && (
         <button
@@ -253,7 +272,7 @@ export default function Page() {
           <span className="text-sm font-semibold">Review</span>
         </button>
       )}
-      {!cameraOpen && <TabBar tab={tab} onTab={setTab} onCamera={() => setCaptureMenuOpen(true)} />}
+      {!cameraOpen && <TabBar tab={tab} onTab={switchTab} onCamera={() => setCaptureMenuOpen(true)} />}
       <Sheet open={captureMenuOpen} onClose={() => setCaptureMenuOpen(false)} title="Add a meal">
         <div className="grid gap-2">
           <button
