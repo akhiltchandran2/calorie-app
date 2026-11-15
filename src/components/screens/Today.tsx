@@ -526,7 +526,7 @@ export default function Today({
           );
         })}
       </nav>
-      <div className="flex min-w-0 flex-col gap-4">
+      <div className="flex sticky-column min-w-0 flex-col gap-4">
         {loading ? (
           <>
             <section className="only-classic card space-y-4 p-5" aria-busy="true">

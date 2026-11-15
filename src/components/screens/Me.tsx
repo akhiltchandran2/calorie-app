@@ -218,7 +218,7 @@ export default function Me() {
         </button>
       </header>
 
-      <div className="appear flex min-w-0 flex-col gap-5">
+      <div className="appear flex sticky-column min-w-0 flex-col gap-5">
         <section aria-label="Profile" className="card flex min-h-[92px] flex-wrap items-center gap-4 p-4">
           <input
             ref={fileInput}

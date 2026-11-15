@@ -762,3 +762,21 @@ body:has(.share-page) .splash {
     visibility: hidden;
   }
 }
+
+/* Two-column screens (Today, Me) on tablet and wider: the left column stays
+   put while the right column scrolls. If the left column is taller than the
+   screen it scrolls on its own, with room at the bottom for the tab bar. */
+@media (min-width: 48rem) {
+  .sticky-column {
+    position: sticky;
+    top: max(1.25rem, env(safe-area-inset-top));
+    max-height: calc(100dvh - max(1.25rem, env(safe-area-inset-top)));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-bottom: calc(7.5rem + env(safe-area-inset-bottom));
+    scrollbar-width: none;
+  }
+  .sticky-column::-webkit-scrollbar {
+    display: none;
+  }
+}
