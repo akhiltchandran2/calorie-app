@@ -43,9 +43,16 @@ export default function ActivityCard({ day, start }: { day: string; start: Date 
     unit: string,
     delay: number,
   ) => (
-    <div className={`card ${cls} flex min-h-28 flex-col justify-between rounded-3xl p-4`}>
+    <div className={`card ${cls} @container flex min-h-28 min-w-0 flex-col justify-between rounded-3xl p-4`}>
       <p className="text-sm">{label}</p>
-      <p className="text-3xl font-light tracking-[-0.04em]">
+      {/* Long numbers (14,698 steps) shrink to fit the tile: each light digit is
+          about 0.6em wide, so the size is capped at the tile width / digits. */}
+      <p
+        className="whitespace-nowrap font-light tracking-[-0.04em]"
+        style={{
+          fontSize: `min(1.875rem, calc(100cqi / ${0.6 * Math.max(3, (value ?? 0).toLocaleString().length)}))`,
+        }}
+      >
         {value === null || value === undefined ? "–" : <CountUp value={value} delay={delay} />}
         {unit && <span className="block text-sm tracking-normal opacity-80">{unit}</span>}
       </p>
