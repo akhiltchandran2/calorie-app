@@ -74,6 +74,16 @@ function queueText(queued: QueuedPhoto[]) {
   return parts.join(" · ");
 }
 
+async function notifyReady(body: string) {
+  try {
+    if (!("Notification" in window) || Notification.permission !== "granted") return;
+    const registration = await navigator.serviceWorker?.getRegistration();
+    await registration?.showNotification("Snap & Track", { body, tag: "queued-meals", data: { url: "/" } });
+  } catch {
+    // Notifications are a bonus; the snackbar and queue bar still show it.
+  }
+}
+
 export default function Page() {
   const [session, setSession] = useState<Session | null | undefined>(undefined),
     [tab, setTab] = useState<"today" | "me">("today"),
@@ -127,6 +137,7 @@ export default function Page() {
   // opens, comes back online or returns to the foreground. The user is told
   // when meals are ready to review; nothing is logged without them.
   const processingRef = useRef(false);
+  const remindedAtRef = useRef(0);
   const reviewQueuedIdRef = useRef<string | undefined>(undefined);
   useEffect(() => {
     reviewQueuedIdRef.current = review?.queuedId;
@@ -141,7 +152,7 @@ export default function Page() {
       let ready = 0;
       try {
         for (const item of items) {
-          if (item.analysis || item.id === reviewQueuedIdRef.current) continue;
+          if (!item.blob || item.analysis || item.id === reviewQueuedIdRef.current) continue;
           try {
             await saveQueuedAnalysis(item, await analyzePhoto(item.blob));
             ready++;
@@ -153,25 +164,36 @@ export default function Page() {
       } finally {
         processingRef.current = false;
       }
-      if (ready === 0) return;
-      setQueued(await getQueued());
-      snack(
-        ready === 1
-          ? "A saved photo has been analysed. Review it to log the meal."
-          : `${ready} saved photos have been analysed. Review them to log the meals.`,
-        {
-          kind: "info",
-          duration: null,
-          action: {
-            label: "Review",
-            onClick: () =>
-              void getQueued().then((latest) => {
-                const next = latest.find((q) => q.analysis);
-                if (next) openQueued(next);
-              }),
-          },
+      const latest = await getQueued();
+      setQueued(latest);
+      const total = latest.filter((q) => q.analysis).length;
+      // Say so when photos were just analysed, and remind about meals still
+      // waiting when the app opens again (at most every 10 minutes).
+      if (ready === 0 && (total === 0 || Date.now() - remindedAtRef.current < 10 * 60_000)) return;
+      remindedAtRef.current = Date.now();
+      const message =
+        ready > 0
+          ? ready === 1
+            ? "A saved photo has been analysed. Review it to log the meal."
+            : `${ready} saved photos have been analysed. Review them to log the meals.`
+          : total === 1
+            ? "A meal from a saved photo is ready to review and log."
+            : `${total} meals from saved photos are ready to review and log.`;
+      snack(message, {
+        kind: "info",
+        duration: null,
+        action: {
+          label: "Review",
+          onClick: () =>
+            void getQueued().then((items) => {
+              const next = items.find((q) => q.analysis);
+              if (next) openQueued(next);
+            }),
         },
-      );
+      });
+      // Closed or switched away while it finished: also post a notification,
+      // if notifications are allowed (Settings > Reminders).
+      if (ready > 0 && document.visibilityState === "hidden") void notifyReady(message);
     };
     const onVisible = () => {
       if (document.visibilityState === "visible") void process();
