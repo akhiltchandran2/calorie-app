@@ -15,3 +15,10 @@ export async function apiHeaders(json = true): Promise<Record<string, string>> {
   if (json) headers["content-type"] = "application/json";
   return headers;
 }
+
+// The AI models (ids, without "auto") that answered the server's last check.
+export async function getAvailableModels(): Promise<string[]> {
+  const res = await fetch("/api/models", { headers: await apiHeaders(false) });
+  if (!res.ok) throw new Error("Couldn't check the AI models.");
+  return ((await res.json()) as { available: string[] }).available;
+}

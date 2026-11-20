@@ -25,7 +25,9 @@ import { getGoals, getMeals, type Meal } from "@/lib/data";
 import { totals } from "@/lib/nutrition";
 import { applyFood } from "@/lib/foods";
 import { toDraft, type DraftItem } from "@/lib/nutrition";
-import { getQueued, queuePhoto, removeQueued, type QueuedPhoto } from "@/lib/offline";
+import { getQueued, queuePhoto, removeQueued, saveQueuedAnalysis, type QueuedPhoto } from "@/lib/offline";
+import { analyzePhoto, AnalysisError } from "@/lib/analyze";
+import type { Analysis } from "@/lib/nutrition";
 
 // Calories and protein still left today, for ranking menu dishes.
 async function remainingToday() {
@@ -50,7 +52,8 @@ type ReviewState = {
   mealType?: MealType;
   editMeal?: Meal;
   prefill?: { title: string; items: DraftItem[] };
-  queuedId?: string; // offline photo to drop from the queue once logged
+  queuedId?: string; // queued photo to drop from the queue once logged
+  analysis?: Analysis; // already analysed in the background
 };
 type Overlay = "describe" | "barcode" | "saved" | "menu" | null;
 
@@ -58,6 +61,18 @@ const MENU_BUTTON = "flex min-h-[60px] items-center gap-4 rounded-2xl bg-surface
 
 const SCREEN_SHOWN = "flex flex-1 flex-col",
   SCREEN_HIDDEN = "invisible absolute inset-x-0 top-0 h-0 overflow-hidden";
+
+// "2 meals ready to review · 1 photo waiting to be analysed"
+function queueText(queued: QueuedPhoto[]) {
+  const ready = queued.filter((q) => q.analysis).length,
+    waiting = queued.length - ready;
+  const parts = [
+    ready && (ready === 1 ? "1 meal ready to review" : `${ready} meals ready to review`),
+    waiting &&
+      (waiting === 1 ? "1 photo waiting to be analysed" : `${waiting} photos waiting to be analysed`),
+  ].filter(Boolean);
+  return parts.join(" · ");
+}
 
 export default function Page() {
   const [session, setSession] = useState<Session | null | undefined>(undefined),
@@ -107,13 +122,56 @@ export default function Page() {
     const frame = requestAnimationFrame(() => setCameraOpen(true));
     return () => cancelAnimationFrame(frame);
   }, [session]);
-  // Photos taken offline wait in IndexedDB; check again whenever we come online.
+  // Photos taken offline, or whose analysis failed (no connection, busy AI),
+  // wait in IndexedDB. They are analysed in the background when the app
+  // opens, comes back online or returns to the foreground. The user is told
+  // when meals are ready to review; nothing is logged without them.
+  const processingRef = useRef(false);
+  const reviewQueuedIdRef = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    reviewQueuedIdRef.current = review?.queuedId;
+  }, [review]);
   useEffect(() => {
     if (!session) return;
-    const load = () => void getQueued().then(setQueued);
-    load();
-    window.addEventListener("online", load);
-    return () => window.removeEventListener("online", load);
+    const process = async () => {
+      const items = await getQueued();
+      setQueued(items);
+      if (processingRef.current || !navigator.onLine) return;
+      processingRef.current = true;
+      let ready = 0;
+      try {
+        for (const item of items) {
+          if (item.analysis || item.id === reviewQueuedIdRef.current) continue;
+          try {
+            await saveQueuedAnalysis(item, await analyzePhoto(item.blob));
+            ready++;
+          } catch (e) {
+            // Still offline or the AI is still busy: stop and try next time.
+            if (e instanceof AnalysisError && e.retryable) break;
+          }
+        }
+      } finally {
+        processingRef.current = false;
+      }
+      if (ready === 0) return;
+      setQueued(await getQueued());
+      snack(
+        ready === 1
+          ? "A saved photo has been analysed. Review it to log the meal."
+          : `${ready} saved photos have been analysed. Review them to log the meals.`,
+        { kind: "info", duration: null },
+      );
+    };
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void process();
+    };
+    void process();
+    window.addEventListener("online", process);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.removeEventListener("online", process);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   }, [session, refresh]);
   // A new deploy is announced in the snackbar with an Update button. If the
   // user ignores it, it applies itself the next time the app goes to the
@@ -144,7 +202,12 @@ export default function Page() {
     if (!navigator.onLine) {
       await queuePhoto(photo, mealTypeRef.current);
       setQueued(await getQueued());
-      snack("You're offline. Photo saved; analyse it when you're back online.", { kind: "info" });
+      snack(
+        "You're offline. Photo saved. The app will analyse it when you're back online and let you know.",
+        {
+          kind: "info",
+        },
+      );
       return;
     }
     setReview({ photo, mealType: mealTypeRef.current });
@@ -195,6 +258,16 @@ export default function Page() {
           mealType={review.mealType}
           editMeal={review.editMeal}
           prefill={review.prefill}
+          analysis={review.analysis}
+          onSaveForLater={async () => {
+            if (!review.photo) return false;
+            if (review.queuedId) return true;
+            const id = await queuePhoto(review.photo, review.mealType);
+            if (!id) return false;
+            setReview((r) => (r ? { ...r, queuedId: id } : r));
+            setQueued(await getQueued());
+            return true;
+          }}
           onClose={(saved, kcal) => {
             const { queuedId, editMeal } = review;
             setReview(null);
@@ -259,16 +332,19 @@ export default function Page() {
       {queued.length > 0 && !cameraOpen && (
         <button
           onClick={() => {
-            const next = queued[0];
+            const next = queued.find((q) => q.analysis) ?? queued[0];
             mealTypeRef.current = next.mealType as MealType | undefined;
-            setReview({ photo: next.blob, mealType: mealTypeRef.current, queuedId: next.id });
+            setReview({
+              photo: next.blob,
+              mealType: mealTypeRef.current,
+              queuedId: next.id,
+              analysis: next.analysis,
+            });
           }}
           className="fixed inset-x-4 bottom-[calc(6.5rem+env(safe-area-inset-bottom))] z-30 mx-auto flex max-w-md items-center gap-3 rounded-2xl bg-ink px-4 py-3 text-left text-[var(--ink-fg)] shadow-lg"
         >
           <Icon name="image" />
-          <span className="flex-1 text-sm">
-            {queued.length === 1 ? "1 photo" : `${queued.length} photos`} waiting to be analysed
-          </span>
+          <span className="flex-1 text-sm">{queueText(queued)}</span>
           <span className="text-sm font-semibold">Review</span>
         </button>
       )}

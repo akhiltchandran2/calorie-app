@@ -6,7 +6,6 @@ export const AI_MODELS = [
   { id: "gemini-3.1-flash-lite", label: "Gemini 3.1 Flash-Lite", note: "Fast, older" },
   { id: "gemini-3.5-flash", label: "Gemini 3.5 Flash", note: "More accurate, slower" },
   { id: "gemini-3.8-flash", label: "Gemini 3.8 Flash", note: "Most capable, can be slow or busy" },
-  { id: "gemini-2.5-flash", label: "Gemini 2.5 Flash", note: "Stable older model" },
 ] as const;
 export type AiModelId = (typeof AI_MODELS)[number]["id"];
 export const MODEL_HEADER = "x-ai-model";

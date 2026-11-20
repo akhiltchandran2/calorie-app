@@ -11,7 +11,7 @@ import {
 } from "@/lib/data";
 import AvatarCropper from "@/components/AvatarCropper";
 import { AI_MODELS } from "@/lib/models";
-import { usePref, setPref } from "@/lib/prefs";
+import { usePref, setPref, getPref } from "@/lib/prefs";
 import { haptic, play } from "@/lib/feedback";
 import { supabase } from "@/lib/supabase";
 import { ACCENTS, useAccent, useStyle, useTheme, type StylePref, type ThemePref } from "@/lib/theme";
@@ -26,6 +26,7 @@ import ShareLink from "@/components/ShareLink";
 import SmartTarget from "@/components/SmartTarget";
 import { exportCsv } from "@/lib/export";
 import { snack, useSnackError } from "@/lib/snackbar";
+import { getAvailableModels } from "@/lib/api";
 import Avatar from "@/components/ui/Avatar";
 import { useStickyColumn } from "@/lib/useStickyColumn";
 
@@ -99,6 +100,31 @@ export default function Me() {
   const [avatarError, setAvatarError] = useState("");
   useSnackError(avatarError);
   const [modelOpen, setModelOpen] = useState(false);
+  // Models that answered the server's check; null while checking. If the
+  // check fails, every model is offered (the server still falls back).
+  const [workingModels, setWorkingModels] = useState<string[] | null>(null);
+  useEffect(() => {
+    let active = true;
+    getAvailableModels()
+      .catch(() => AI_MODELS.map((m) => m.id as string))
+      .then((ids) => {
+        if (!active) return;
+        setWorkingModels(ids);
+        const picked = getPref("aiModel");
+        if (picked !== "auto" && !ids.includes(picked)) {
+          setPref("aiModel", "auto");
+          const label = AI_MODELS.find((m) => m.id === picked)?.label ?? "Your AI model";
+          snack(`${label} isn't working right now, so the app switched to Auto.`, { kind: "info" });
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+  const modelChoices = AI_MODELS.filter(
+    (m) => m.id === "auto" || workingModels === null || workingModels.includes(m.id),
+  );
+  const hiddenModels = workingModels === null ? 0 : AI_MODELS.length - modelChoices.length;
   const fileInput = useRef<HTMLInputElement>(null);
   useEffect(() => {
     let active = true;
@@ -603,7 +629,10 @@ export default function Me() {
       </Sheet>
       <Sheet open={modelOpen} onClose={() => setModelOpen(false)} title="AI model">
         <div role="radiogroup" aria-label="AI model" className="divide-y divide-black/5 dark:divide-white/5">
-          {AI_MODELS.map((model) => (
+          {workingModels === null && (
+            <p className="pb-3 text-sm text-muted">Checking which models are working…</p>
+          )}
+          {modelChoices.map((model) => (
             <button
               key={model.id}
               type="button"
@@ -622,6 +651,12 @@ export default function Me() {
               {aiModel === model.id && <Icon name="check" size={20} className="text-brand" />}
             </button>
           ))}
+          {hiddenModels > 0 && (
+            <p className="pt-3 text-sm text-muted">
+              {hiddenModels === 1 ? "1 model is" : `${hiddenModels} models are`} hidden because{" "}
+              {hiddenModels === 1 ? "it isn't" : "they aren't"} responding right now.
+            </p>
+          )}
         </div>
       </Sheet>
       {cropFile && (

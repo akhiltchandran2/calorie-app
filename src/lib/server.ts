@@ -74,7 +74,7 @@ export async function geminiJson<T>(
   let lastStatus: number | undefined;
   let lastError: unknown;
   let quotaRetryAfter: number | undefined;
-  for (const model of models) {
+  for (const [index, model] of models.entries()) {
     try {
       // generateContent measured ~5s per photo; the Interactions API took ~40s.
       const result = await gemini.models.generateContent({
@@ -102,7 +102,10 @@ export async function geminiJson<T>(
         break;
       }
       console.error("Gemini API error", model, lastStatus, description.slice(0, 200));
-      if (lastStatus === undefined || !RETRYABLE.has(lastStatus)) break;
+      // A model picked in Settings may be retired or not open to this key:
+      // whatever its error, fall back to the default models.
+      const pickedFailed = index === 0 && models !== MODELS;
+      if (!pickedFailed && (lastStatus === undefined || !RETRYABLE.has(lastStatus))) break;
     }
   }
   if (text === undefined) {
@@ -137,4 +140,25 @@ export async function geminiJson<T>(
     };
   }
   return { data: parsed.data };
+}
+
+// Which pickable models answer right now: a one-word request to each, in
+// parallel. A model that errors or takes over 8s counts as unavailable.
+export async function availableModels(ids: readonly string[]): Promise<string[]> {
+  const results = await Promise.all(
+    ids.map((model) =>
+      gemini.models
+        .generateContent({
+          model,
+          contents: [{ role: "user", parts: [{ text: "Reply with OK." }] }],
+          config: { abortSignal: AbortSignal.timeout(8_000) },
+        })
+        .then(() => true)
+        .catch((err) => {
+          console.error("Gemini model check failed", model, errorText(err).slice(0, 200));
+          return false;
+        }),
+    ),
+  );
+  return ids.filter((_, i) => results[i]);
 }

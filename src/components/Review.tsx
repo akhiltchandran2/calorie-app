@@ -1,10 +1,9 @@
 "use client";
 
-import { apiHeaders } from "@/lib/api";
 import { feedback } from "@/lib/feedback";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { saveMeal, saveMealWithPhoto, type Meal } from "@/lib/data";
-import { blobToBase64 } from "@/lib/image";
+import { analyzePhoto, AnalysisError } from "@/lib/analyze";
 import type { MealType } from "@/components/ui/types";
 import Icon, { type IconName } from "@/components/ui/Icon";
 import FoodSearch from "@/components/FoodSearch";
@@ -51,26 +50,34 @@ export default function Review({
   mealType: initialMealType,
   editMeal,
   prefill,
+  analysis: readyAnalysis,
+  onSaveForLater,
   onClose,
 }: {
   photo: Blob | null;
   mealType?: MealType;
   editMeal?: Meal;
   prefill?: { title: string; items: DraftItem[] };
+  // A queued photo that was already analysed in the background.
+  analysis?: Analysis;
+  // Keeps the photo to analyse again later. Resolves false if it couldn't be kept.
+  onSaveForLater?: () => Promise<boolean>;
   onClose: (saved: boolean, kcal?: number) => void;
 }) {
   const [items, setItems] = useState<DraftItem[]>(() =>
     editMeal
       ? editMeal.meal_items.map((i) => toDraft({ ...i, box: null, confidence: 1 }, "manual"))
-      : (prefill?.items ?? []),
+      : readyAnalysis
+        ? readyAnalysis.items.map((i) => toDraft(i, "photo"))
+        : (prefill?.items ?? []),
   );
-  const [title, setTitle] = useState(editMeal?.title ?? prefill?.title ?? "");
+  const [title, setTitle] = useState(editMeal?.title ?? readyAnalysis?.meal_title ?? prefill?.title ?? "");
   const [note, setNote] = useState(editMeal?.note ?? "");
   const [mealType, setMealType] = useState<MealType>(
     editMeal?.meal_type ?? initialMealType ?? guessMealType(),
   );
   const [status, setStatus] = useState<"analyzing" | "ready" | "saving">(
-    photo && !editMeal && !prefill ? "analyzing" : "ready",
+    photo && !editMeal && !prefill && !readyAnalysis ? "analyzing" : "ready",
   );
   const [error, setError] = useState("");
   const [analysisFailed, setAnalysisFailed] = useState(false);
@@ -125,14 +132,7 @@ export default function Review({
     setError("");
     setAnalysisFailed(false);
     try {
-      const res = await fetch("/api/analyze", {
-        method: "POST",
-        headers: await apiHeaders(),
-        body: JSON.stringify({ image: await blobToBase64(photo), note: withNote }),
-      });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error ?? "Analysis failed");
-      const analysis = json as Analysis;
+      const analysis = await analyzePhoto(photo, withNote);
       if (!analysis.is_food) setError("No food spotted. Add items by hand or retake.");
       setTitle(analysis.meal_title);
       // Keep manual items; replace only the previous photo guesses.
@@ -141,7 +141,14 @@ export default function Review({
         ...analysis.items.map((i) => toDraft(i, "photo")),
       ]);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Analysis failed");
+      const message = e instanceof Error ? e.message : "Analysis failed.";
+      // Connection or busy AI: keep the photo so the app analyses it later.
+      const kept = e instanceof AnalysisError && e.retryable && (await onSaveForLater?.());
+      setError(
+        kept
+          ? `${message} Photo saved. The app will analyse it automatically when it can, and let you know.`
+          : message,
+      );
       setAnalysisFailed(true);
     } finally {
       setStatus("ready");
@@ -149,7 +156,7 @@ export default function Review({
   }
 
   useEffect(() => {
-    if (photo && !editMeal && !prefill && !started.current) {
+    if (photo && !editMeal && !prefill && !readyAnalysis && !started.current) {
       started.current = true;
       void analyze("");
     }

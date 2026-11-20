@@ -1,4 +1,15 @@
-export type QueuedPhoto = { id: string; blob: Blob; mealType?: string; createdAt: number };
+import type { Analysis } from "@/lib/nutrition";
+
+// Photos waiting to be analysed: taken offline, or whose analysis failed for
+// a reason that may pass (no connection, busy AI). analysis is set once a
+// later try succeeds, so the meal is ready to review and log.
+export type QueuedPhoto = {
+  id: string;
+  blob: Blob;
+  mealType?: string;
+  createdAt: number;
+  analysis?: Analysis;
+};
 const DB_NAME = "snap-and-track-offline";
 const STORE = "photos";
 
@@ -28,13 +39,23 @@ async function run<T>(
   }
 }
 
-export async function queuePhoto(blob: Blob, mealType?: string): Promise<void> {
+// Returns the new id, or null if the photo couldn't be stored.
+export async function queuePhoto(blob: Blob, mealType?: string): Promise<string | null> {
+  const id = crypto.randomUUID();
   try {
-    await run("readwrite", (store) =>
-      store.put({ id: crypto.randomUUID(), blob, mealType, createdAt: Date.now() }),
-    );
+    await run("readwrite", (store) => store.put({ id, blob, mealType, createdAt: Date.now() }));
+    return id;
   } catch {
     // Private browsing can disable persistent storage; queuing is best effort.
+    return null;
+  }
+}
+
+export async function saveQueuedAnalysis(item: QueuedPhoto, analysis: Analysis): Promise<void> {
+  try {
+    await run("readwrite", (store) => store.put({ ...item, analysis }));
+  } catch {
+    // Best effort: the photo stays queued and is analysed again next time.
   }
 }
 
