@@ -159,7 +159,18 @@ export default function Page() {
         ready === 1
           ? "A saved photo has been analysed. Review it to log the meal."
           : `${ready} saved photos have been analysed. Review them to log the meals.`,
-        { kind: "info", duration: null },
+        {
+          kind: "info",
+          duration: null,
+          action: {
+            label: "Review",
+            onClick: () =>
+              void getQueued().then((latest) => {
+                const next = latest.find((q) => q.analysis);
+                if (next) openQueued(next);
+              }),
+          },
+        },
       );
     };
     const onVisible = () => {
@@ -197,6 +208,16 @@ export default function Page() {
     document.addEventListener("visibilitychange", onHide);
     return () => document.removeEventListener("visibilitychange", onHide);
   }, [updateAvailable]);
+  // Opens a queued photo in Review, with its saved analysis if it has one.
+  function openQueued(item: QueuedPhoto) {
+    mealTypeRef.current = item.mealType as MealType | undefined;
+    setReview({
+      photo: item.blob,
+      mealType: mealTypeRef.current,
+      queuedId: item.id,
+      analysis: item.analysis,
+    });
+  }
   // Offline: keep the photo for later instead of failing the analysis.
   async function reviewPhoto(photo: Blob) {
     if (!navigator.onLine) {
@@ -331,16 +352,7 @@ export default function Page() {
       </PullToRefresh>
       {queued.length > 0 && !cameraOpen && (
         <button
-          onClick={() => {
-            const next = queued.find((q) => q.analysis) ?? queued[0];
-            mealTypeRef.current = next.mealType as MealType | undefined;
-            setReview({
-              photo: next.blob,
-              mealType: mealTypeRef.current,
-              queuedId: next.id,
-              analysis: next.analysis,
-            });
-          }}
+          onClick={() => openQueued(queued.find((q) => q.analysis) ?? queued[0])}
           className="fixed inset-x-4 bottom-[calc(6.5rem+env(safe-area-inset-bottom))] z-30 mx-auto flex max-w-md items-center gap-3 rounded-2xl bg-ink px-4 py-3 text-left text-[var(--ink-fg)] shadow-lg"
         >
           <Icon name="image" />
