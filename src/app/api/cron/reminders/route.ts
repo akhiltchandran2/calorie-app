@@ -10,6 +10,8 @@ type Profile = {
   fasting_enabled: boolean;
   eating_start: string;
   eating_end: string;
+  goal_kcal: number | null;
+  goal_protein_g: number | null;
 };
 type Subscription = { id: string; user_id: string; endpoint: string; p256dh: string; auth: string };
 
@@ -46,6 +48,32 @@ function matchesWindow(now: number, time: string) {
   return (now - target + 1440) % 1440 < 15;
 }
 
+// Today's calories and protein against the goals. `since` is local midnight.
+async function dayRecap(db: ReturnType<typeof setupPush>, profile: Profile, since: Date) {
+  const { data, error } = await db
+    .from("meals")
+    .select("meal_items(kcal,protein_g)")
+    .eq("user_id", profile.id)
+    .gte("eaten_at", since.toISOString());
+  if (error) return null;
+  const items = ((data ?? []) as { meal_items: { kcal: number; protein_g: number }[] }[]).flatMap(
+    (meal) => meal.meal_items,
+  );
+  if (!items.length)
+    return { title: "Today's recap", body: "Nothing logged today. Add what you ate before bed?" };
+  const kcal = Math.round(items.reduce((n, item) => n + Number(item.kcal || 0), 0));
+  const protein = Math.round(items.reduce((n, item) => n + Number(item.protein_g || 0), 0));
+  const goalKcal = Number(profile.goal_kcal || 2000);
+  const goalProtein = Number(profile.goal_protein_g || 120);
+  const kcalText =
+    kcal > goalKcal * 1.05
+      ? `${kcal.toLocaleString("en")} kcal, ${(kcal - goalKcal).toLocaleString("en")} over budget`
+      : `${kcal.toLocaleString("en")} of ${goalKcal.toLocaleString("en")} kcal`;
+  const proteinText =
+    protein >= goalProtein ? `protein goal hit (${protein} g)` : `protein ${goalProtein - protein} g short`;
+  return { title: "Today's recap", body: `${kcalText} · ${proteinText}.` };
+}
+
 function json(body: unknown, status = 200) {
   return Response.json(body, { status });
 }
@@ -68,7 +96,9 @@ export async function GET(request: Request) {
   const db = setupPush(env);
   const { data: profiles, error: profileError } = await db
     .from("profiles")
-    .select("id,reminders_enabled,reminder_times,time_zone,fasting_enabled,eating_start,eating_end")
+    .select(
+      "id,reminders_enabled,reminder_times,time_zone,fasting_enabled,eating_start,eating_end,goal_kcal,goal_protein_g",
+    )
     .or("reminders_enabled.eq.true,fasting_enabled.eq.true");
   if (profileError) return json({ error: profileError.message }, 500);
   const enabled = (profiles ?? []) as Profile[];
@@ -102,7 +132,10 @@ export async function GET(request: Request) {
     }
     const messages: { title: string; body: string }[] = [];
     if (profile.reminders_enabled) {
-      const dueIndex = (profile.reminder_times ?? []).findIndex((time) => matchesWindow(minutes, time));
+      // Entries 0-2 are meal reminders; entry 3 is the evening recap.
+      const dueIndex = (profile.reminder_times ?? [])
+        .slice(0, 3)
+        .findIndex((time) => matchesWindow(minutes, time));
       if (dueIndex >= 0) {
         const { count, error: mealError } = await db
           .from("meals")
@@ -115,6 +148,11 @@ export async function GET(request: Request) {
           messages.push({ title: "Meal reminder", body: `Time to log ${meal}?` });
         }
       }
+    }
+    if (profile.reminders_enabled && matchesWindow(minutes, profile.reminder_times?.[3] ?? "21:00")) {
+      const recap = await dayRecap(db, profile, new Date(now.getTime() - minutes * 60000));
+      if (recap) messages.push(recap);
+      else failed++;
     }
     if (profile.fasting_enabled) {
       if (matchesWindow(minutes, profile.eating_start))

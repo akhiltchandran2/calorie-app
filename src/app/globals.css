@@ -19,6 +19,11 @@
   --carbs: #ffc107;
   --fat: #ff5a6e;
   --danger: #c92a2a;
+  /* One accent per meal, used on meal headers, cards, the week chart and the share image. */
+  --meal-breakfast: #e8930c;
+  --meal-lunch: #0f9d84;
+  --meal-dinner: #5b5fe0;
+  --meal-snack: #d6457f;
 }
 /* Dark theme: <html data-theme="dark"> is set by the inline script in
    src/lib/theme-script.ts from the saved preference or the phone setting. */
@@ -38,6 +43,10 @@
   --carbs: #ffc107;
   --fat: #ff5a6e;
   --danger: #ff6b6b;
+  --meal-breakfast: #ffb340;
+  --meal-lunch: #3ccfb1;
+  --meal-dinner: #8d90ff;
+  --meal-snack: #ff7aae;
 }
 /* Minimal style: flat surfaces, light-weight type, one accent color
    (Me > Appearance). Every color derives from --accent, so an accent only

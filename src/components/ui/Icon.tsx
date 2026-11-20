@@ -1,6 +1,8 @@
 import type { ComponentProps } from "react";
 import {
   ArrowClockwise,
+  ClockCounterClockwise,
+  Export,
   ArrowUp,
   Bread,
   CalendarBlank,
@@ -85,6 +87,8 @@ const icons = {
   steps: Footprints,
   timer: Timer,
   copy: Copy,
+  share: Export,
+  recent: ClockCounterClockwise,
   // food types for item rows and photo tags
   "food-grain": BowlSteam,
   "food-protein": Egg,

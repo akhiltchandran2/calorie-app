@@ -7,7 +7,10 @@ import { supabase } from "@/lib/supabase";
 import { snack, snackError } from "@/lib/snackbar";
 
 const MEALS = ["Breakfast", "Lunch", "Dinner"];
-const DEFAULT_TIMES = ["08:30", "13:30", "20:00"];
+// reminder_times[3] is the evening recap: a time, or "off". The reminders job
+// reads a missing entry as 21:00.
+const DEFAULT_TIMES = ["08:30", "13:30", "20:00", "21:00"];
+const RECAP = 3;
 
 export default function Reminders() {
   const [settings, setSettings] = useState<ReminderSettings>({
@@ -24,7 +27,7 @@ export default function Reminders() {
       .then((value) => {
         setSettings({
           ...value,
-          reminder_times: MEALS.map((_, i) => value.reminder_times[i] || DEFAULT_TIMES[i]),
+          reminder_times: DEFAULT_TIMES.map((time, i) => value.reminder_times[i] || time),
         });
       })
       .catch((error) => snackError(error instanceof Error ? error.message : "Couldn't load reminders."));
@@ -89,6 +92,12 @@ export default function Reminders() {
           : "Get a notification when it is time to log a meal.";
 
   const on = settings.reminders_enabled;
+  const recapOn = settings.reminder_times[RECAP] !== "off";
+  const setRecap = (time: string) => {
+    const reminder_times = [...settings.reminder_times];
+    reminder_times[RECAP] = time;
+    setSettings({ ...settings, reminder_times });
+  };
   return (
     <section className="card space-y-4 p-5" aria-label="Meal reminders">
       <div className="flex items-start justify-between gap-4">
@@ -130,6 +139,44 @@ export default function Reminders() {
             />
           </label>
         ))}
+      </div>
+      <div
+        className={`flex items-center gap-3 rounded-2xl bg-surface-2 px-3 py-3 transition-opacity ${on ? "" : "opacity-60"}`}
+      >
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-semibold">Evening recap</p>
+          <p className="text-xs text-muted">
+            Calories and protein for the day, or a nudge if nothing is logged.
+          </p>
+        </div>
+        {recapOn && (
+          <input
+            aria-label="Evening recap time"
+            type="time"
+            value={settings.reminder_times[RECAP]}
+            disabled={busy}
+            onChange={(event) => setRecap(event.target.value)}
+            onBlur={() => void save(settings)}
+            className="w-24 min-w-0 appearance-none bg-transparent text-right text-base [&::-webkit-calendar-picker-indicator]:hidden [&::-webkit-date-and-time-value]:text-right font-semibold tabular-nums text-foreground"
+          />
+        )}
+        <button
+          type="button"
+          role="switch"
+          aria-checked={recapOn}
+          aria-label="Evening recap"
+          disabled={busy}
+          onClick={() => {
+            const reminder_times = [...settings.reminder_times];
+            reminder_times[RECAP] = recapOn ? "off" : DEFAULT_TIMES[RECAP];
+            void save({ ...settings, reminder_times });
+          }}
+          className={`min-h-9 min-w-12 shrink-0 rounded-full px-3 text-xs font-bold ${
+            recapOn ? "bg-brand/15 text-brand" : "bg-surface text-muted"
+          }`}
+        >
+          {recapOn ? "On" : "Off"}
+        </button>
       </div>
       <button
         type="button"

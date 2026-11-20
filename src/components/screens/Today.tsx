@@ -10,6 +10,7 @@ import {
   logAgain,
   getDayTotals,
   getAvatarUrl,
+  getActivity,
   saveFavorite,
   type DayTotals,
   type Goals,
@@ -40,6 +41,8 @@ import CountUp from "@/components/ui/CountUp";
 import Avatar from "@/components/ui/Avatar";
 import MealPhoto from "@/components/ui/MealPhoto";
 import { useStickyColumn } from "@/lib/useStickyColumn";
+import WeekChart from "@/components/WeekChart";
+import { shareDayCard } from "@/lib/shareCard";
 
 const TYPES: MealType[] = ["breakfast", "lunch", "dinner", "snack"];
 const titleCase = (value: string) => value[0].toUpperCase() + value.slice(1);
@@ -236,6 +239,9 @@ export default function Today({
   const [email, setEmail] = useState("");
   const [avatar, setAvatar] = useState<string | null | undefined>(undefined); // undefined: loading
   const [animatedKcal, setAnimatedKcal] = useState(0);
+  // Active energy from Apple Health for the selected day; null when not synced.
+  const [burned, setBurned] = useState<{ day: string; kcal: number } | null>(null);
+  const [sharing, setSharing] = useState(false);
   const stripRef = useRef<HTMLElement>(null);
   const settleRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastCrossedRef = useRef("");
@@ -308,6 +314,21 @@ export default function Today({
     // eslint-disable-next-line react-hooks/set-state-in-effect -- load selected day and dashboard data
     void load();
   }, [load]);
+  useEffect(() => {
+    let live = true;
+    const key = dayKey(selected);
+    const end = new Date(selected);
+    end.setDate(end.getDate() + 1);
+    getActivity(key, selected, end)
+      .then(
+        ({ activity }) =>
+          live && setBurned(activity?.active_kcal ? { day: key, kcal: activity.active_kcal } : null),
+      )
+      .catch(() => live && setBurned(null)); // Health sync not set up: no net line
+    return () => {
+      live = false;
+    };
+  }, [selected]);
   // Goals can change on the Me tab while this screen stays mounted. Reload them
   // quietly on return, without the loading state.
   const wasActive = useRef(active);
@@ -322,6 +343,18 @@ export default function Today({
   const day = totals(meals.flatMap((m) => m.meal_items)),
     left = goals.goal_kcal - day.kcal;
   const selectedIsToday = dayKey(selected) === dayKey(new Date());
+  const burnedKcal = burned?.day === dayKey(selected) ? burned.kcal : 0;
+  const share = async () => {
+    setSharing(true);
+    try {
+      const result = await shareDayCard(selected, meals, goals);
+      if (result === "saved") snack("Image saved.");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't share this day.");
+    } finally {
+      setSharing(false);
+    }
+  };
   const stripDays = useMemo(
     () =>
       Array.from(
@@ -599,6 +632,26 @@ export default function Today({
                 </div>
               </Gauge>
             </button>
+            {burnedKcal > 0 && (
+              <p
+                className="flex w-full flex-wrap items-center justify-center gap-x-3 gap-y-1 text-sm text-muted tabular-nums md:justify-start"
+                aria-label={`Burned ${Math.round(burnedKcal)} kcal, net ${Math.round(day.kcal - burnedKcal)} kcal`}
+              >
+                <span className="inline-flex items-center gap-1">
+                  <Icon name="flame" size={16} filled className="text-brand" />
+                  Burned{" "}
+                  <b className="font-semibold text-foreground">{Math.round(burnedKcal).toLocaleString()}</b>
+                </span>
+                <span aria-hidden>·</span>
+                <span>
+                  Net{" "}
+                  <b className="font-semibold text-foreground">
+                    {Math.round(day.kcal - burnedKcal).toLocaleString()}
+                  </b>{" "}
+                  kcal
+                </span>
+              </p>
+            )}
             <div className="only-classic grid w-full grid-cols-3 gap-2">
               <div className="card p-3">
                 <MacroRing
@@ -696,7 +749,20 @@ export default function Today({
           }}
         />
         <section key={`meals-${dayKey(selected)}`} className="appear flex flex-col gap-3" aria-label="Meals">
-          <h2 className="text-xl font-extrabold">Meals</h2>
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-xl font-extrabold">Meals</h2>
+            {!loading && meals.length > 0 && (
+              <button
+                type="button"
+                onClick={() => void share()}
+                disabled={sharing}
+                className="btn-ghost inline-flex min-h-11 items-center gap-1.5 px-3 text-sm font-semibold"
+              >
+                <Icon name="share" size={18} />
+                {sharing ? "Preparing…" : "Share day"}
+              </button>
+            )}
+          </div>
           {loading ? (
             <>
               {[1, 2].map((n) => (
@@ -714,8 +780,16 @@ export default function Today({
               const group = meals.filter((m) => m.meal_type === type);
               return (
                 <div key={type} className="space-y-2">
-                  <h3 className="px-1 text-xs font-bold uppercase tracking-wider text-muted">
-                    {titleCase(type)}
+                  <h3 className="flex items-center gap-2 px-1 text-xs font-bold uppercase tracking-wider text-muted">
+                    <span
+                      className="size-2 rounded-full"
+                      style={{ background: `var(--meal-${type})` }}
+                      aria-hidden
+                    />
+                    <span style={{ color: `var(--meal-${type})` }}>{titleCase(type)}</span>
+                    <span className="ml-auto tabular-nums normal-case tracking-normal">
+                      {Math.round(totals(group.flatMap((m) => m.meal_items)).kcal).toLocaleString()} kcal
+                    </span>
                   </h3>
                   {group.length > 0 &&
                     group.map((m) => {
@@ -727,16 +801,32 @@ export default function Today({
                             setDetail(m);
                             setConfirmDelete(false);
                           }}
-                          className="card flex min-h-20 w-full items-center gap-3 p-3 text-left"
+                          className="card relative isolate flex min-h-20 w-full items-center gap-3 overflow-hidden p-3 text-left"
                         >
+                          {m.photo_url && (
+                            // The meal photo, blurred, washes the card in its colours.
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={m.photo_url}
+                              alt=""
+                              aria-hidden
+                              decoding="async"
+                              className="pointer-events-none absolute inset-0 -z-10 size-full scale-125 object-cover opacity-20 blur-2xl saturate-150 dark:opacity-30"
+                            />
+                          )}
                           <span
-                            className="relative flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-surface-2 text-2xl"
+                            className="relative flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl text-2xl"
+                            style={{
+                              background: m.photo_url
+                                ? "var(--surface-2)"
+                                : `color-mix(in srgb, var(--meal-${m.meal_type}) 16%, var(--surface-2))`,
+                            }}
                             aria-label={m.photo_url ? "Meal photo" : "Manual meal"}
                           >
                             {m.photo_url ? (
                               <MealPhoto url={m.photo_url} />
                             ) : (
-                              <Icon name="meal" size={24} className="text-muted" />
+                              <Icon name="meal" size={24} style={{ color: `var(--meal-${m.meal_type})` }} />
                             )}
                           </span>
                           <span className="min-w-0 flex-1">
@@ -765,6 +855,19 @@ export default function Today({
               );
             })}
         </section>
+        {!loading && !error && (
+          <WeekChart
+            week={week}
+            goal={goals.goal_kcal}
+            selected={dayKey(selected)}
+            today={dayKey(new Date())}
+            onSelect={(key) => {
+              const [year, month, date] = key.split("-").map(Number);
+              feedback("tap");
+              setSelected(new Date(year, month - 1, date));
+            }}
+          />
+        )}
         {!loading && (
           <div key={`insights-${dayKey(selected)}`} className="appear">
             <Insights days={insightDays} goals={goals} />
