@@ -52,6 +52,7 @@ export default function Review({
   prefill,
   analysis: readyAnalysis,
   onSaveForLater,
+  onDiscard,
   onClose,
 }: {
   photo: Blob | null;
@@ -62,6 +63,8 @@ export default function Review({
   analysis?: Analysis;
   // Keeps the photo to analyse again later. Resolves false if it couldn't be kept.
   onSaveForLater?: () => Promise<boolean>;
+  // A queued photo: drop it without logging (already logged another way).
+  onDiscard?: () => void;
   onClose: (saved: boolean, kcal?: number) => void;
 }) {
   const [items, setItems] = useState<DraftItem[]>(() =>
@@ -367,6 +370,10 @@ export default function Review({
     </>
   );
 
+  const discard = () => {
+    if (window.confirm("Discard this saved photo without logging it?")) onDiscard?.();
+  };
+
   // Photo meals: full-screen photo with food pins, details in a bottom sheet.
   if (photoUrl) {
     // Wide screens (iPad landscape): photo on the left, details in a side panel.
@@ -404,7 +411,17 @@ export default function Review({
             placeholder="Your meal"
             className="min-w-0 flex-1 truncate rounded-full bg-black/45 px-4 py-2.5 text-center font-semibold text-white outline-none backdrop-blur-md placeholder:text-white/60"
           />
-          <span className="w-11 shrink-0" />
+          {onDiscard ? (
+            <button
+              onClick={discard}
+              aria-label="Discard photo without logging"
+              className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-black/45 text-white backdrop-blur-md"
+            >
+              <Icon name="trash" />
+            </button>
+          ) : (
+            <span className="w-11 shrink-0" />
+          )}
         </header>
         {status !== "analyzing" && (
           <BottomSheet
@@ -420,7 +437,13 @@ export default function Review({
             {details}
           </BottomSheet>
         )}
-        {status === "analyzing" && <AnalyzingScreen photoUrl={photoUrl} onCancel={() => onClose(false)} />}
+        {status === "analyzing" && (
+          <AnalyzingScreen
+            photoUrl={photoUrl}
+            onCancel={() => onClose(false)}
+            onSkip={onDiscard && discard}
+          />
+        )}
       </div>
     );
   }
@@ -439,7 +462,13 @@ export default function Review({
           placeholder="Add food"
           className="w-56 bg-transparent text-center text-lg font-bold outline-none"
         />
-        <span className="w-9" />
+        {onDiscard ? (
+          <button onClick={discard} className="btn-ghost" aria-label="Discard photo without logging">
+            <Icon name="trash" />
+          </button>
+        ) : (
+          <span className="w-9" />
+        )}
       </header>
       <div className="card px-4 py-3">{totalsRow}</div>
       {details}

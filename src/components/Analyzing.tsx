@@ -80,7 +80,16 @@ async function sketchPhoto(src: string): Promise<Sketch> {
   return { mask: canvas.toDataURL("image/png"), width: w, height: h, sparkles };
 }
 
-export function AnalyzingScreen({ photoUrl, onCancel }: { photoUrl: string; onCancel: () => void }) {
+// onSkip: a saved photo can be discarded instead of waiting for its analysis.
+export function AnalyzingScreen({
+  photoUrl,
+  onCancel,
+  onSkip,
+}: {
+  photoUrl: string;
+  onCancel: () => void;
+  onSkip?: () => void;
+}) {
   const [sketch, setSketch] = useState<Sketch | null>(null);
   const [step, setStep] = useState(0);
   const [tick, setTick] = useState(0);
@@ -171,6 +180,15 @@ export function AnalyzingScreen({ photoUrl, onCancel }: { photoUrl: string; onCa
       >
         <Icon name="close" />
       </button>
+      {onSkip && (
+        <button
+          onClick={onSkip}
+          className="absolute right-4 top-[max(1rem,env(safe-area-inset-top))] flex h-11 items-center gap-2 rounded-full bg-black/50 px-4 text-sm font-semibold text-white backdrop-blur-md"
+        >
+          <Icon name="trash" size={18} />
+          Skip and discard
+        </button>
+      )}
 
       <div className="absolute inset-x-0 bottom-0 mx-auto max-w-sm px-6 pb-[max(2.5rem,env(safe-area-inset-bottom))] text-white">
         <p key={step} className="analyze-title text-center text-2xl font-semibold" aria-live="polite">

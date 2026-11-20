@@ -311,6 +311,16 @@ export default function Page() {
             setQueued(await getQueued());
             return true;
           }}
+          onDiscard={
+            review.queuedId
+              ? () => {
+                  const id = review.queuedId!;
+                  setReview(null);
+                  void removeQueued(id).then(async () => setQueued(await getQueued()));
+                  snack("Saved photo discarded. Nothing was logged.", { kind: "info" });
+                }
+              : undefined
+          }
           onClose={(saved, kcal) => {
             const { queuedId, editMeal } = review;
             setReview(null);
