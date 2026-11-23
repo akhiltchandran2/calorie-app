@@ -218,7 +218,8 @@ export default function Today({
   const [selected, setSelected] = useState(() => startOfDay(new Date())),
     [meals, setMeals] = useState<Meal[]>([]),
     [goals, setGoals] = useState<Goals>(DEFAULT_GOALS),
-    [week, setWeek] = useState<{ date: string; kcal: number }[]>([]),
+    // Calories per day for the whole date strip and the selected week.
+    [dayKcal, setDayKcal] = useState<{ date: string; kcal: number }[]>([]),
     [streak, setStreak] = useState(0),
     [loading, setLoading] = useState(true),
     [error, setError] = useState(""),
@@ -292,12 +293,16 @@ export default function Today({
       const [m, g, w, s] = await Promise.all([
         getMeals(selected, end),
         getGoals(),
-        getWeekKcal(monday, weekEnd),
+        // The strip shows at least the last 90 days, plus the selected week.
+        getWeekKcal(
+          new Date(Math.min(monday.getTime(), startOfDay(new Date()).getTime() - 89 * 86400000)),
+          new Date(Math.max(weekEnd.getTime(), startOfDay(new Date()).getTime() + 86400000)),
+        ),
         getStreakWithFreeze().then((r) => r.days),
       ]);
       setMeals(m);
       setGoals(g);
-      setWeek(w);
+      setDayKcal(w);
       setStreak(s);
       const insightsEnd = startOfDay(new Date());
       insightsEnd.setDate(insightsEnd.getDate() + 1);
@@ -343,6 +348,17 @@ export default function Today({
   const day = totals(meals.flatMap((m) => m.meal_items)),
     left = goals.goal_kcal - day.kcal;
   const selectedIsToday = dayKey(selected) === dayKey(new Date());
+  const kcalByDay = useMemo(() => new Map(dayKcal.map((d) => [d.date, d])), [dayKcal]);
+  const week = useMemo(
+    () =>
+      Array.from({ length: 7 }, (_, i) => {
+        const date = new Date(monday);
+        date.setDate(date.getDate() + i);
+        const key = dayKey(date);
+        return kcalByDay.get(key) ?? { date: key, kcal: 0 };
+      }),
+    [kcalByDay, monday],
+  );
   const burnedKcal = burned?.day === dayKey(selected) ? burned.kcal : 0;
   const share = async () => {
     setSharing(true);
@@ -533,7 +549,7 @@ export default function Today({
       >
         {stripDays.map((date) => {
           const key = dayKey(date),
-            entry = week.find((d) => d.date === key),
+            entry = kcalByDay.get(key),
             pct = Math.min(1, (entry?.kcal ?? 0) / Math.max(1, goals.goal_kcal)),
             isSelected = key === dayKey(selected);
           return (
