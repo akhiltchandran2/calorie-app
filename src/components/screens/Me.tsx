@@ -520,7 +520,7 @@ export default function Me() {
                   Cancel
                 </button>
                 <button
-                  onClick={() => void supabase.auth.signOut()}
+                  onClick={() => void supabase.auth.signOut({ scope: "local" })}
                   className="btn-primary min-h-11 flex-1 bg-danger"
                 >
                   Sign out

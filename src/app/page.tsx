@@ -2,6 +2,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
+import { ownSession } from "@/lib/session";
 import { compressImage } from "@/lib/image";
 import { feedback } from "@/lib/feedback";
 import { useUpdateAvailable } from "@/lib/useAppUpdate";
@@ -111,7 +112,10 @@ export default function Page() {
     if (scroller) scroller.scrollTop = tabScroll.current[tab];
   }, [tab]);
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => setSession(data.session));
+    supabase.auth.getSession().then(({ data }) => {
+      setSession(data.session);
+      void ownSession();
+    });
     const { data } = supabase.auth.onAuthStateChange((_event, s) => setSession(s));
     return () => data.subscription.unsubscribe();
   }, []);
