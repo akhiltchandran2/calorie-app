@@ -17,7 +17,6 @@ import { snack, snackError } from "@/lib/snackbar";
 import Sheet from "@/components/ui/Sheet";
 import Icon from "@/components/ui/Icon";
 import Camera from "@/components/capture/Camera";
-import DescribeMeal from "@/components/DescribeMeal";
 import BarcodeScanner from "@/components/BarcodeScanner";
 import SavedMeals from "@/components/SavedMeals";
 import MenuScan from "@/components/MenuScan";
@@ -56,7 +55,7 @@ type ReviewState = {
   queuedId?: string; // queued photo to drop from the queue once logged
   analysis?: Analysis; // already analysed in the background
 };
-type Overlay = "describe" | "barcode" | "saved" | "menu" | null;
+type Overlay = "barcode" | "saved" | "menu" | null;
 
 const MENU_BUTTON = "flex min-h-[60px] items-center gap-4 rounded-2xl bg-surface-2 px-4 text-left font-bold";
 
@@ -428,17 +427,7 @@ export default function Page() {
             }}
           >
             <Icon name="pencil" />
-            Type it
-          </button>
-          <button
-            className={MENU_BUTTON}
-            onClick={() => {
-              setCaptureMenuOpen(false);
-              setOverlay("describe");
-            }}
-          >
-            <Icon name="mic" />
-            Describe or say it
+            Type or say it
           </button>
           <button
             className={MENU_BUTTON}
@@ -473,14 +462,6 @@ export default function Page() {
           </button>
         </div>
       </Sheet>
-      <DescribeMeal
-        open={overlay === "describe"}
-        onClose={() => setOverlay(null)}
-        onResult={(prefill) => {
-          setOverlay(null);
-          setReview({ photo: null, prefill });
-        }}
-      />
       <MenuScan
         open={overlay === "menu"}
         onClose={() => setOverlay(null)}

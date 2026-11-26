@@ -7,6 +7,7 @@ import { analyzePhoto, AnalysisError } from "@/lib/analyze";
 import type { MealType } from "@/components/ui/types";
 import Icon, { type IconName } from "@/components/ui/Icon";
 import FoodSearch from "@/components/FoodSearch";
+import QuickAdd from "@/components/QuickAdd";
 import { AnalyzingScreen } from "@/components/Analyzing";
 import { BottomSheet, PhotoStage, useSheet } from "@/components/PhotoSheet";
 import { useViewport } from "@/lib/useViewport";
@@ -18,6 +19,7 @@ import {
   rescale,
   MAX_GRAMS,
   defaultPieceGrams,
+  emptyItem,
   round1,
   setNutrient,
   toDraft,
@@ -171,24 +173,19 @@ export default function Review({
   }
 
   function addManual() {
-    const item = toDraft(
-      {
-        box: null,
-        name: "",
-        grams: 100,
-        kcal: 0,
-        protein_g: 0,
-        carbs_g: 0,
-        fat_g: 0,
-        fiber_g: 0,
-        sugar_g: 0,
-        sodium_mg: 0,
-        confidence: 1,
-      },
-      "manual",
-    );
+    const item = emptyItem();
     setItems((prev) => [...prev, item]);
     setExpandedItem(item.key);
+  }
+
+  // Items from the quick-add box: added collapsed, the last one flashes.
+  function addQuick(added: DraftItem[], suggestedTitle?: string) {
+    setItems((prev) => [...prev, ...added]);
+    if (suggestedTitle && !title) setTitle(suggestedTitle);
+    const last = added.at(-1)?.key;
+    if (!last) return;
+    setHighlight(last);
+    window.setTimeout(() => setHighlight(""), 1500);
   }
 
   function addFat(name: string, kcal: number, fat: number, sodium: number) {
@@ -470,7 +467,8 @@ export default function Review({
           <span className="w-9" />
         )}
       </header>
-      <div className="card px-4 py-3">{totalsRow}</div>
+      <QuickAdd onAdd={addQuick} added={items.map((i) => i.name)} autoFocus={items.length === 0} />
+      {items.length > 0 && <div className="card px-4 py-3">{totalsRow}</div>}
       {details}
       <div className="fixed inset-x-0 bottom-0 z-20 bg-gradient-to-t from-background via-background to-transparent p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
         {footer}

@@ -98,6 +98,26 @@ export function defaultPieceGrams(name: string): number | null {
 
 const finite = (v: number, fallback: number) => (Number.isFinite(v) ? v : fallback);
 
+// A blank hand-entered item: 100 g, no nutrients yet.
+export function emptyItem(): DraftItem {
+  return toDraft(
+    {
+      box: null,
+      name: "",
+      grams: 100,
+      kcal: 0,
+      protein_g: 0,
+      carbs_g: 0,
+      fat_g: 0,
+      fiber_g: 0,
+      sugar_g: 0,
+      sodium_mg: 0,
+      confidence: 1,
+    },
+    "manual",
+  );
+}
+
 export function toDraft(
   item: (DetectedItem | (Omit<DetectedItem, "box"> & { box?: null })) &
     Partial<Record<MicroKey, number | null>>,

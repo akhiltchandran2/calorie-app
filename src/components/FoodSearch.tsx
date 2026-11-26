@@ -11,16 +11,28 @@ const authHeader = () => apiHeaders(false);
 
 // Food name field with suggestions: your past foods, then USDA matches, then
 // an "Estimate with AI" row for anything else. Picking one fills the nutrients.
+// With onAi, the last row (and Return with nothing highlighted) hands the whole
+// text to the caller instead, e.g. to read several foods out of one sentence.
 export default function FoodSearch({
   value,
   onChange,
   onPick,
   autoFocus,
+  onAi,
+  aiLabel = (query) => `Estimate “${query}” with AI`,
+  placeholder = "Food name",
+  inputRef,
+  className = "w-full bg-transparent text-base font-semibold outline-none placeholder:text-muted",
 }: {
   value: string;
   onChange: (name: string) => void;
   onPick: (food: FoodSuggestion) => void;
   autoFocus?: boolean;
+  onAi?: (query: string) => Promise<void>;
+  aiLabel?: (query: string) => string;
+  placeholder?: string;
+  inputRef?: React.Ref<HTMLInputElement>;
+  className?: string;
 }) {
   const listId = useId();
   const [open, setOpen] = useState(false);
@@ -75,6 +87,12 @@ export default function FoodSearch({
   async function estimate() {
     setEstimating(true);
     setError("");
+    if (onAi) {
+      setOpen(false);
+      typed.current = false;
+      await onAi(query).finally(() => setEstimating(false));
+      return;
+    }
     try {
       const res = await fetch("/api/estimate", {
         method: "POST",
@@ -97,6 +115,11 @@ export default function FoodSearch({
   }
 
   function onKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
+    if (e.key === "Enter" && onAi && active < 0 && showAi && !estimating) {
+      e.preventDefault();
+      void estimate();
+      return;
+    }
     if (!open || rowCount === 0) return;
     if (e.key === "ArrowDown") {
       e.preventDefault();
@@ -122,10 +145,12 @@ export default function FoodSearch({
         aria-expanded={expanded}
         aria-controls={listId}
         aria-activedescendant={expanded && active >= 0 ? `${listId}-${active}` : undefined}
+        ref={inputRef}
         value={value}
-        placeholder="Food name"
+        placeholder={placeholder}
         autoFocus={autoFocus}
         autoComplete="off"
+        enterKeyHint={onAi ? "go" : undefined}
         onChange={(e) => {
           typed.current = true;
           setOpen(true);
@@ -135,7 +160,7 @@ export default function FoodSearch({
         onFocus={() => typed.current && setOpen(true)}
         onBlur={() => setOpen(false)}
         onKeyDown={onKeyDown}
-        className="w-full bg-transparent text-base font-semibold outline-none placeholder:text-muted"
+        className={className}
       />
       {expanded && (
         <ul
@@ -184,7 +209,7 @@ export default function FoodSearch({
           >
             <Icon name="target" size={18} className="shrink-0" />
             <span className="min-w-0 flex-1 truncate text-sm font-semibold">
-              {estimating ? "Estimating…" : `Estimate “${query}” with AI`}
+              {estimating ? "Estimating…" : aiLabel(query)}
             </span>
           </li>
         </ul>

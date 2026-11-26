@@ -456,6 +456,36 @@ export async function getWeekKcal(start: Date, end: Date): Promise<DayKcal[]> {
 
 // Foods you logged before whose name contains `query`, newest first, one per
 // name, with nutrition converted to per 100 g from the saved portion.
+const FOOD_FIELDS = "name,grams,kcal,protein_g,carbs_g,fat_g,fiber_g,sugar_g,sodium_mg";
+type FoodRow = Record<"name", string> &
+  Record<"grams" | "kcal" | "protein_g" | "carbs_g" | "fat_g" | "fiber_g" | "sugar_g" | "sodium_mg", number> &
+  Partial<Record<"iron_mg" | "calcium_mg" | "folate_ug" | "b12_ug", number | null>>;
+
+// A logged item as a suggestion, scaled to 100 g, keeping its portion.
+function historySuggestion(row: FoodRow): FoodSuggestion {
+  const f = 100 / Number(row.grams);
+  const micro = (v: number | null | undefined) => (v == null ? null : Number(v) * f);
+  return {
+    name: row.name,
+    source: "history",
+    detail: `Logged before · ${Math.round(Number(row.grams))} g`,
+    typicalGrams: Number(row.grams),
+    per100: {
+      kcal: Number(row.kcal) * f,
+      protein_g: Number(row.protein_g) * f,
+      carbs_g: Number(row.carbs_g) * f,
+      fat_g: Number(row.fat_g) * f,
+      fiber_g: Number(row.fiber_g) * f,
+      sugar_g: Number(row.sugar_g) * f,
+      sodium_mg: Number(row.sodium_mg) * f,
+      iron_mg: micro(row.iron_mg),
+      calcium_mg: micro(row.calcium_mg),
+      folate_ug: micro(row.folate_ug),
+      b12_ug: micro(row.b12_ug),
+    },
+  };
+}
+
 export async function searchFoodHistory(query: string): Promise<FoodSuggestion[]> {
   const q = query.trim();
   if (q.length < 2) return [];
@@ -463,48 +493,48 @@ export async function searchFoodHistory(query: string): Promise<FoodSuggestion[]
   const { data, error } = await withMicros((micros) =>
     supabase
       .from("meal_items")
-      .select(`name,grams,kcal,protein_g,carbs_g,fat_g,fiber_g,sugar_g,sodium_mg${micros}`)
+      .select(`${FOOD_FIELDS}${micros}`)
       .ilike("name", pattern)
       .gt("grams", 0)
       .order("created_at", { ascending: false })
       .limit(40),
   );
   if (error) throw error;
-  type Row = Record<"name", string> &
-    Record<
-      "grams" | "kcal" | "protein_g" | "carbs_g" | "fat_g" | "fiber_g" | "sugar_g" | "sodium_mg",
-      number
-    > &
-    Partial<Record<"iron_mg" | "calcium_mg" | "folate_ug" | "b12_ug", number | null>>;
   const seen = new Set<string>();
   const foods: FoodSuggestion[] = [];
-  for (const row of (data ?? []) as unknown as Row[]) {
+  for (const row of (data ?? []) as unknown as FoodRow[]) {
     const key = row.name.trim().toLowerCase();
     if (seen.has(key)) continue;
     seen.add(key);
-    const f = 100 / Number(row.grams);
-    foods.push({
-      name: row.name,
-      source: "history",
-      detail: `Logged before · ${Math.round(Number(row.grams))} g`,
-      typicalGrams: Number(row.grams),
-      per100: {
-        kcal: Number(row.kcal) * f,
-        protein_g: Number(row.protein_g) * f,
-        carbs_g: Number(row.carbs_g) * f,
-        fat_g: Number(row.fat_g) * f,
-        fiber_g: Number(row.fiber_g) * f,
-        sugar_g: Number(row.sugar_g) * f,
-        sodium_mg: Number(row.sodium_mg) * f,
-        iron_mg: row.iron_mg == null ? null : Number(row.iron_mg) * f,
-        calcium_mg: row.calcium_mg == null ? null : Number(row.calcium_mg) * f,
-        folate_ug: row.folate_ug == null ? null : Number(row.folate_ug) * f,
-        b12_ug: row.b12_ug == null ? null : Number(row.b12_ug) * f,
-      },
-    });
+    foods.push(historySuggestion(row));
     if (foods.length === 4) break;
   }
   return foods;
+}
+
+// The foods you log most often lately, each with its latest portion.
+export async function getUsualFoods(limit = 8): Promise<FoodSuggestion[]> {
+  const { data, error } = await withMicros((micros) =>
+    supabase
+      .from("meal_items")
+      .select(`${FOOD_FIELDS}${micros}`)
+      .gt("grams", 0)
+      .order("created_at", { ascending: false })
+      .limit(300),
+  );
+  if (error) throw error;
+  const foods = new Map<string, { row: FoodRow; count: number }>();
+  for (const row of (data ?? []) as unknown as FoodRow[]) {
+    const key = row.name.trim().toLowerCase();
+    if (!key) continue;
+    const found = foods.get(key);
+    if (found) found.count++;
+    else foods.set(key, { row, count: 1 });
+  }
+  return [...foods.values()]
+    .sort((a, b) => b.count - a.count)
+    .slice(0, limit)
+    .map(({ row }) => historySuggestion(row));
 }
 
 // Profile photo: one file per user at "<uid>/avatar.jpg" in the private
