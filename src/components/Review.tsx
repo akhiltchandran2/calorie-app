@@ -531,10 +531,35 @@ function ItemCard({
   const [numbersOpen, setNumbersOpen] = useState(false);
   const [unit, setUnit] = useState<keyof typeof UNITS | "g">("g");
   const low = item.source === "photo" && item.confidence < 0.5;
+  // A fresh hand-added item has no food yet: show just the name search until
+  // a food is picked or the user chooses to type the numbers in.
+  const blank = item.source === "manual" && Object.values(item.perGram).every((v) => v === 0);
+  const showPortion = !blank || numbersOpen;
+  const badge =
+    item.source === "manual" ? null : (
+      <span className={`badge ${low ? "badge-low" : ""}`}>
+        {low ? "rough" : `${Math.round(item.confidence * 100)}%`}
+      </span>
+    );
   // Range from the fixed reference portion, not the live grams: a max that
   // follows the value lets a drag push it up without limit.
   const sliderMax = Math.max(50, Math.ceil((item.baseGrams * 3) / 10) * 10);
   const id = item.key;
+  const piecesToggle = (
+    <button
+      type="button"
+      onClick={() =>
+        onChange((i) =>
+          i.pieceGrams
+            ? { ...i, pieceGrams: null }
+            : { ...i, pieceGrams: defaultPieceGrams(i.name) ?? Math.max(1, Math.round(i.grams)) },
+        )
+      }
+      className="self-start text-sm text-brand underline-offset-2 hover:underline"
+    >
+      {item.pieceGrams ? "Use grams instead" : "Count in pieces"}
+    </button>
+  );
 
   return (
     <article
@@ -551,9 +576,7 @@ function ItemCard({
               : `${Math.round(item.grams)} g`}
           </span>
           <span className="text-sm font-bold tabular-nums text-brand">{Math.round(item.kcal)} kcal</span>
-          <span className={`badge ${item.source === "manual" ? "badge-exact" : low ? "badge-low" : ""}`}>
-            {item.source === "manual" ? "exact" : low ? "rough" : `${Math.round(item.confidence * 100)}%`}
-          </span>
+          {badge}
           <Icon name="chevron-down" size={18} className="text-muted" />
         </button>
       )}
@@ -567,13 +590,7 @@ function ItemCard({
               onPick={(food) => onChange((i) => applyFood(i, food))}
               autoFocus={item.source === "manual" && !item.name}
             />
-            <span className={`badge ${item.source === "manual" ? "badge-exact" : low ? "badge-low" : ""}`}>
-              {item.source === "manual"
-                ? "exact"
-                : low
-                  ? "rough guess"
-                  : `${Math.round(item.confidence * 100)}% sure`}
-            </span>
+            {badge}
             <button
               onClick={onDelete}
               className="btn-ghost -mr-2 -mt-1"
@@ -588,7 +605,20 @@ function ItemCard({
         </div>
       )}
 
-      {open && (
+      {open && blank && !numbersOpen && (
+        <p className="flex items-center justify-between gap-2 pl-7 text-sm text-muted">
+          Pick a food from the suggestions
+          <button
+            type="button"
+            onClick={() => setNumbersOpen(true)}
+            className="shrink-0 font-semibold text-brand underline-offset-2 hover:underline"
+          >
+            Enter numbers
+          </button>
+        </p>
+      )}
+
+      {open && showPortion && (
         <>
           {item.pieceGrams ? (
             <PieceStepper item={item} onChange={onChange} unitLabel={isFat(item.name) ? "tsp" : "piece"} />
@@ -603,7 +633,7 @@ function ItemCard({
                     onClick={() => setUnit(u)}
                     className={`chip py-1 ${unit === u ? "chip-on" : ""}`}
                   >
-                    {u}
+                    {u === "g" ? "grams" : u}
                   </button>
                 ))}
               </div>
@@ -636,33 +666,24 @@ function ItemCard({
                   <span className="text-sm text-muted">g</span>
                 </div>
               </div>
-              <div className="flex gap-2" aria-label="Quick portion amount">
-                {[0.5, 1, 2].map((factor) => (
-                  <button
-                    key={factor}
-                    aria-pressed={item.grams === round1(item.baseGrams * factor)}
-                    onClick={() => onChange((i) => rescale(i, i.baseGrams * factor))}
-                    className={`chip py-1 ${item.grams === round1(item.baseGrams * factor) ? "chip-on" : ""}`}
-                  >
-                    {factor === 0.5 ? "½x" : `${factor}x`}
-                  </button>
-                ))}
+              <div className="flex items-center gap-2">
+                <div className="flex gap-2" aria-label="Quick portion amount">
+                  {[0.5, 1, 2].map((factor) => (
+                    <button
+                      key={factor}
+                      aria-pressed={item.grams === round1(item.baseGrams * factor)}
+                      onClick={() => onChange((i) => rescale(i, i.baseGrams * factor))}
+                      className={`chip py-1 ${item.grams === round1(item.baseGrams * factor) ? "chip-on" : ""}`}
+                    >
+                      {factor === 0.5 ? "½x" : `${factor}x`}
+                    </button>
+                  ))}
+                </div>
+                <span className="ml-auto">{piecesToggle}</span>
               </div>
             </>
           )}
-          <button
-            type="button"
-            onClick={() =>
-              onChange((i) =>
-                i.pieceGrams
-                  ? { ...i, pieceGrams: null }
-                  : { ...i, pieceGrams: defaultPieceGrams(i.name) ?? Math.max(1, Math.round(i.grams)) },
-              )
-            }
-            className="self-start text-sm text-brand underline-offset-2 hover:underline"
-          >
-            {item.pieceGrams ? "Use grams instead" : "Count in pieces"}
-          </button>
+          {item.pieceGrams ? piecesToggle : null}
 
           <div className="flex items-center justify-between text-sm">
             <span className="tabular-nums">
