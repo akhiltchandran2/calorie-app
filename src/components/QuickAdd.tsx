@@ -5,7 +5,7 @@ import FoodSearch from "@/components/FoodSearch";
 import Icon from "@/components/ui/Icon";
 import { apiHeaders } from "@/lib/api";
 import { getUsualFoods } from "@/lib/data";
-import { feedback } from "@/lib/feedback";
+import { feedback, setRecordingAudio } from "@/lib/feedback";
 import { applyFood, type FoodSuggestion } from "@/lib/foods";
 import { emptyItem, toDraft, type DraftItem } from "@/lib/nutrition";
 import { useSnackError } from "@/lib/snackbar";
@@ -90,9 +90,12 @@ export default function QuickAdd({
 
   async function startRecording() {
     setError("");
+    let stream: MediaStream | null = null;
     try {
       if (!navigator.mediaDevices || typeof MediaRecorder === "undefined") throw new Error("unsupported");
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      setRecordingAudio(true);
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const live = stream;
       const mimeType = ["audio/mp4", "audio/webm;codecs=opus", "audio/webm"].find((type) =>
         MediaRecorder.isTypeSupported(type),
       );
@@ -106,7 +109,8 @@ export default function QuickAdd({
         if (timer.current) clearInterval(timer.current);
         timer.current = null;
         setRecording(false);
-        stream.getTracks().forEach((track) => track.stop());
+        live.getTracks().forEach((track) => track.stop());
+        setRecordingAudio(false);
         const blob = new Blob(chunks, { type: media.mimeType || "audio/mp4" });
         if (blob.size) void describe(textRef.current.trim(), blob);
       };
@@ -122,6 +126,8 @@ export default function QuickAdd({
         1000,
       );
     } catch (e) {
+      stream?.getTracks().forEach((track) => track.stop());
+      setRecordingAudio(false);
       setError(micError(e));
     }
   }

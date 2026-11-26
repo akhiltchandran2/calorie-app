@@ -7,12 +7,23 @@ import { getPref } from "@/lib/prefs";
 
 // Safari's Audio Session API (iOS 16.4+). "auto" lets web sounds follow the
 // silent switch; "transient" plays through it and briefly lowers other audio.
+// Recording needs "play-and-record": in any other type iOS refuses the mic
+// with InvalidStateError, so the recorder switches it while the mic is on.
 type AudioSessionNav = Navigator & { audioSession?: { type: string } };
+let recordingAudio = false;
 function applyAudioSession() {
   const session = (navigator as AudioSessionNav).audioSession;
   if (!session) return;
-  const type = getPref("soundInSilent") ? "transient" : "auto";
+  const type = recordingAudio ? "play-and-record" : getPref("soundInSilent") ? "transient" : "auto";
   if (session.type !== type) session.type = type;
+}
+export function setRecordingAudio(on: boolean) {
+  recordingAudio = on;
+  try {
+    applyAudioSession();
+  } catch {
+    // ignore: older Safari without the Audio Session API
+  }
 }
 
 let ctx: AudioContext | null = null;
