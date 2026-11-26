@@ -121,8 +121,8 @@ export default function QuickAdd({
           }),
         1000,
       );
-    } catch {
-      setError("Microphone access is unavailable. Type your meal instead.");
+    } catch (e) {
+      setError(micError(e));
     }
   }
 
@@ -201,6 +201,19 @@ export default function QuickAdd({
       )}
     </section>
   );
+}
+
+// Says why recording didn't start, so the fix is clear.
+function micError(e: unknown) {
+  const name = e instanceof Error ? e.name : "";
+  if (name === "NotAllowedError" || name === "SecurityError")
+    return "Microphone is blocked. Allow it in Settings → Apps → Safari → Microphone, then reopen the app.";
+  if (name === "NotFoundError") return "No microphone found on this device.";
+  if (name === "NotReadableError" || name === "AbortError")
+    return "The microphone is busy in another app. Close it and try again.";
+  if (e instanceof Error && e.message === "unsupported")
+    return "This browser can't record audio. Type your meal instead.";
+  return `Couldn't start the microphone (${name || "unknown error"}). Type your meal instead.`;
 }
 
 function blobBase64(blob: Blob): Promise<string> {
