@@ -15,6 +15,10 @@ function syncedText(iso: string) {
   return t.toLocaleDateString(undefined, { day: "numeric", month: "short" });
 }
 
+// Runs the Apple Health Shortcut the setup on the Me screen installs. iOS opens
+// Shortcuts to run it; the card reloads when the app comes back to the front.
+const SYNC_SHORTCUT = `shortcuts://run-shortcut?name=${encodeURIComponent("Sync to Snap & Track")}`;
+
 // Apple Health activity for one day, synced by the iOS Shortcut. Hidden until
 // there is something to show (or if Health sync is not set up).
 export default function ActivityCard({ day, start }: { day: string; start: Date }) {
@@ -24,11 +28,17 @@ export default function ActivityCard({ day, start }: { day: string; start: Date 
     let live = true;
     const end = new Date(start);
     end.setDate(end.getDate() + 1);
-    getActivity(day, start, end)
-      .then((d) => live && setData(d))
-      .catch(() => live && setData(null)); // tables missing or offline: stay hidden
+    const load = () =>
+      getActivity(day, start, end)
+        .then((d) => live && setData(d))
+        .catch(() => live && setData(null)); // tables missing or offline: stay hidden
+    // Back from Shortcuts (or any app): pick up what the sync just sent.
+    const onShow = () => document.visibilityState === "visible" && load();
+    load();
+    document.addEventListener("visibilitychange", onShow);
     return () => {
       live = false;
+      document.removeEventListener("visibilitychange", onShow);
     };
   }, [day, start]);
 
@@ -62,13 +72,19 @@ export default function ActivityCard({ day, start }: { day: string; start: Date 
   // Same language as the hero: a short sentence label, then flat tiles.
   return (
     <section className="appear flex w-full flex-col gap-2.5" aria-label="Activity from Apple Health">
-      <p className="px-1 text-sm leading-tight">
-        Activity.
-        <br />
-        <span className="text-muted">
-          From Apple Health{a?.synced_at ? `, synced ${syncedText(a.synced_at)}` : ""}.
-        </span>
-      </p>
+      <div className="flex items-center justify-between gap-3 px-1">
+        <p className="min-w-0 text-sm leading-tight">
+          Activity.
+          <br />
+          <span className="text-muted">
+            From Apple Health{a?.synced_at ? `, synced ${syncedText(a.synced_at)}` : ""}.
+          </span>
+        </p>
+        <a href={SYNC_SHORTCUT} className="chip inline-flex shrink-0 items-center gap-1.5 text-sm normal-case" aria-label="Sync Apple Health now">
+          <Icon name="refresh" size={16} />
+          Sync now
+        </a>
+      </div>
       {a && (
         <div className="grid grid-cols-3 gap-2.5">
           {tile("mtile-2", "Active", a.active_kcal, "kcal", 0)}
