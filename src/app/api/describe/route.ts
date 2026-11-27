@@ -1,14 +1,7 @@
-import { AnalysisSchema } from "@/lib/nutrition";
-import { geminiJson, requireUser } from "@/lib/server";
+import { describeMeal, requireUser } from "@/lib/server";
 
 const MAX_AUDIO_BYTES = 1.5 * 1024 * 1024;
-const SYSTEM = `Turn the user's typed or spoken description of a meal into a nutrition analysis.
-- Identify each distinct food and drink and estimate edible grams and nutrition using standard food-composition values.
-- Use realistic Indian serving sizes. Kerala and South Indian dishes are common: recognize dishes such as puttu, appam, idiyappam, dosa, idli, sambar, avial, thoran, fish curry, and matta rice.
-- Interpret counts and household portions naturally (for example, 2 idlis or one cup of rice).
-- Items have no photo, so every box must be [0,0,0,0].
-- confidence reflects both identity and portion certainty; use below 0.5 when uncertain.
-- Return is_food false and no items when the description does not describe food.`;
+
 
 export async function POST(req: Request) {
   const denied = await requireUser(req);
@@ -44,21 +37,7 @@ export async function POST(req: Request) {
         { text: text ? `Additional meal details: ${text}` : "Analyze the spoken meal description." },
       ]
     : [{ text: `Meal description: ${text}` }];
-  const result = await geminiJson(parts, SYSTEM, AnalysisSchema, undefined, req);
+  const result = await describeMeal(parts, req);
   if ("response" in result) return result.response;
-  const analysis = result.data;
-  analysis.items = analysis.items.map((it) => ({
-    ...it,
-    box: [0, 0, 0, 0],
-    grams: Math.min(5000, Math.max(0, it.grams)),
-    kcal: Math.max(0, it.kcal),
-    protein_g: Math.max(0, it.protein_g),
-    carbs_g: Math.max(0, it.carbs_g),
-    fat_g: Math.max(0, it.fat_g),
-    fiber_g: Math.max(0, it.fiber_g),
-    sugar_g: Math.max(0, it.sugar_g),
-    sodium_mg: Math.max(0, it.sodium_mg),
-    confidence: Math.min(1, Math.max(0, it.confidence)),
-  }));
-  return Response.json(analysis);
+  return Response.json(result.data);
 }

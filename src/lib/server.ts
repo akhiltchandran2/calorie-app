@@ -4,6 +4,7 @@ import { GoogleGenAI, type Part } from "@google/genai";
 import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { MODEL_HEADER, isModelId } from "@/lib/models";
+import { AnalysisSchema, type Analysis } from "@/lib/nutrition";
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -161,4 +162,37 @@ export async function availableModels(ids: readonly string[]): Promise<string[]>
     ),
   );
   return ids.filter((_, i) => results[i]);
+}
+
+const DESCRIBE_SYSTEM = `Turn the user's typed or spoken description of a meal into a nutrition analysis.
+- Identify each distinct food and drink and estimate edible grams and nutrition using standard food-composition values.
+- Use realistic Indian serving sizes. Kerala and South Indian dishes are common: recognize dishes such as puttu, appam, idiyappam, dosa, idli, sambar, avial, thoran, fish curry, and matta rice.
+- Interpret counts and household portions naturally (for example, 2 idlis or one cup of rice).
+- Items have no photo, so every box must be [0,0,0,0].
+- confidence reflects both identity and portion certainty; use below 0.5 when uncertain.
+- Return is_food false and no items when the description does not describe food.`;
+
+// Turns a typed or spoken meal description into items with nutrition, with
+// numbers clamped to sane ranges. Used by /api/describe and the Claude connector.
+export async function describeMeal(
+  parts: Part[],
+  req?: Request,
+): Promise<{ data: Analysis } | { response: Response }> {
+  const result = await geminiJson(parts, DESCRIBE_SYSTEM, AnalysisSchema, undefined, req);
+  if ("response" in result) return result;
+  const analysis = result.data;
+  analysis.items = analysis.items.map((it) => ({
+    ...it,
+    box: [0, 0, 0, 0],
+    grams: Math.min(5000, Math.max(0, it.grams)),
+    kcal: Math.max(0, it.kcal),
+    protein_g: Math.max(0, it.protein_g),
+    carbs_g: Math.max(0, it.carbs_g),
+    fat_g: Math.max(0, it.fat_g),
+    fiber_g: Math.max(0, it.fiber_g),
+    sugar_g: Math.max(0, it.sugar_g),
+    sodium_mg: Math.max(0, it.sodium_mg),
+    confidence: Math.min(1, Math.max(0, it.confidence)),
+  }));
+  return { data: analysis };
 }

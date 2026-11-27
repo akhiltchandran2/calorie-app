@@ -21,6 +21,7 @@ import Skeleton from "@/components/ui/Skeleton";
 import WeightCard from "@/components/WeightCard";
 import Reminders from "@/components/Reminders";
 import AppleHealth from "@/components/AppleHealth";
+import ClaudeConnector from "@/components/ClaudeConnector";
 import FastingSettings from "@/components/FastingSettings";
 import ShareLink from "@/components/ShareLink";
 import SmartTarget from "@/components/SmartTarget";
@@ -372,6 +373,7 @@ export default function Me() {
         <Reminders />
         <FastingSettings />
         <AppleHealth />
+        <ClaudeConnector />
         <ShareLink />
       </div>
       <div className="appear flex min-w-0 flex-col gap-5">

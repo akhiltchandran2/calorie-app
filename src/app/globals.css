@@ -653,8 +653,9 @@ html {
   transition: opacity 0.35s ease;
   animation: splash-out 0.35s ease 8s forwards;
 }
-/* Public share pages have no app shell to dismiss the splash. */
-body:has(.share-page) .splash {
+/* Public share pages and the Claude consent page have no app shell to dismiss the splash. */
+body:has(.share-page) .splash,
+body:has(.oauth-page) .splash {
   display: none;
 }
 .splash[data-done] {
