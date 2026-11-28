@@ -44,25 +44,42 @@ export async function getTopFoods(days = 14): Promise<TopFood[]> {
   return [...foods.values()];
 }
 
-// Counts logged days while allowing at most one missed day in each rolling week.
+export const FREEZES_PER_MONTH = 3;
+
+// Counts the logging streak. Up to 3 missed days per calendar month are
+// frozen automatically: they keep the streak alive but don't add to it.
+// Today never breaks the streak, since there is still time to log.
 export function countStreakWithFreeze(loggedDays: Set<string>, today = new Date()) {
+  const key = (d: Date) => d.toLocaleDateString("en-CA");
   const cursor = startOfDay(today);
-  if (!loggedDays.has(cursor.toLocaleDateString("en-CA"))) cursor.setDate(cursor.getDate() - 1);
-  const misses: number[] = [];
+  if (!loggedDays.has(key(cursor))) cursor.setDate(cursor.getDate() - 1);
+  const perMonth = new Map<string, number>();
+  const frozenDays: string[] = [];
+  let pending: string[] = []; // misses that only count once an earlier logged day bridges them
   let days = 0;
-  let freezesUsed = 0;
-  for (let offset = 0; offset < 367; offset++) {
-    const date = new Date(cursor);
-    date.setDate(date.getDate() - offset);
-    if (loggedDays.has(date.toLocaleDateString("en-CA"))) days++;
-    else {
-      misses.push(offset);
-      while (misses.length && offset - misses[0] >= 7) misses.shift();
-      if (misses.length > 1) break;
-      freezesUsed++;
+  for (let i = 0; i < 367; i++) {
+    const day = key(cursor);
+    if (loggedDays.has(day)) {
+      days++;
+      frozenDays.push(...pending);
+      pending = [];
+    } else {
+      const month = day.slice(0, 7);
+      const used = (perMonth.get(month) ?? 0) + 1;
+      if (used > FREEZES_PER_MONTH) break;
+      perMonth.set(month, used);
+      pending.push(day);
     }
+    cursor.setDate(cursor.getDate() - 1);
   }
-  return { days, freezesUsed };
+  const thisMonth = key(startOfDay(today)).slice(0, 7);
+  const usedThisMonth = frozenDays.filter((d) => d.startsWith(thisMonth)).length;
+  return {
+    days,
+    freezesUsed: frozenDays.length,
+    frozenDays,
+    freezesLeft: FREEZES_PER_MONTH - usedThisMonth,
+  };
 }
 
 export async function getStreakWithFreeze(today = new Date()) {

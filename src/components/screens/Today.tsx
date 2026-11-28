@@ -32,7 +32,7 @@ import PlannedMeals from "@/components/PlannedMeals";
 import WeeklySummary from "@/components/WeeklySummary";
 import Coach from "@/components/Coach";
 import Planner from "@/components/Planner";
-import { getStreakWithFreeze } from "@/lib/insights";
+import { FREEZES_PER_MONTH, getStreakWithFreeze } from "@/lib/insights";
 import ActivityCard from "@/components/ActivityCard";
 import { motionEnabled } from "@/lib/prefs";
 import { feedback, haptic, play } from "@/lib/feedback";
@@ -57,6 +57,12 @@ const prettyDate = (date: Date) =>
   date.toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" });
 
 // Dark text on a light tint of the macro color keeps 4.5:1 contrast in both themes.
+// "12 day streak. 1 freeze used, 2 left this month." Freezes cover missed days.
+function streakText({ days, freezesUsed, freezesLeft }: { days: number; freezesUsed: number; freezesLeft: number }) {
+  const used = freezesUsed ? ` ${freezesUsed} missed ${freezesUsed === 1 ? "day was" : "days were"} frozen.` : "";
+  return `${days} day streak.${used} ${freezesLeft} of ${FREEZES_PER_MONTH} freezes left this month.`;
+}
+
 function MacroPill({ label, grams, color }: { label: string; grams: number; color: string }) {
   return (
     <span
@@ -220,7 +226,7 @@ export default function Today({
     [goals, setGoals] = useState<Goals>(DEFAULT_GOALS),
     // Calories per day for the whole date strip and the selected week.
     [dayKcal, setDayKcal] = useState<{ date: string; kcal: number }[]>([]),
-    [streak, setStreak] = useState(0),
+    [streakInfo, setStreakInfo] = useState({ days: 0, freezesUsed: 0, freezesLeft: FREEZES_PER_MONTH }),
     [loading, setLoading] = useState(true),
     [error, setError] = useState(""),
     [detail, setDetail] = useState<Meal | null>(null),
@@ -232,6 +238,7 @@ export default function Today({
     // Confirmations go to the app-wide snackbar.
     setNotice = (message: string) => snack(message);
   useSnackError(error);
+  const streak = streakInfo.days;
   const [historyOpen, setHistoryOpen] = useState(false);
   const [coachOpen, setCoachOpen] = useState(false);
   const [plannerOpen, setPlannerOpen] = useState(false);
@@ -298,12 +305,12 @@ export default function Today({
           new Date(Math.min(monday.getTime(), startOfDay(new Date()).getTime() - 89 * 86400000)),
           new Date(Math.max(weekEnd.getTime(), startOfDay(new Date()).getTime() + 86400000)),
         ),
-        getStreakWithFreeze().then((r) => r.days),
+        getStreakWithFreeze(),
       ]);
       setMeals(m);
       setGoals(g);
       setDayKcal(w);
-      setStreak(s);
+      setStreakInfo(s);
       const insightsEnd = startOfDay(new Date());
       insightsEnd.setDate(insightsEnd.getDate() + 1);
       const insightsStart = new Date(insightsEnd);
@@ -506,13 +513,21 @@ export default function Today({
         <p className="text-sm text-muted">
           {prettyDate(selected)}
           {streak > 0 && (
-            <span
+            <button
+              type="button"
+              onClick={() => snack(streakText(streakInfo))}
               className="ml-2 inline-flex items-center gap-1 rounded-full bg-surface px-2 py-1 text-xs font-bold"
-              aria-label={`${streak} day streak`}
+              aria-label={streakText(streakInfo)}
             >
               <Icon name="flame" size={14} filled className="text-brand" />
               {streak}
-            </span>
+              {streakInfo.freezesUsed > 0 && (
+                <>
+                  <Icon name="snowflake" size={13} className="ml-0.5 text-sky-500" />
+                  {streakInfo.freezesUsed}
+                </>
+              )}
+            </button>
           )}
         </p>
         <h1 className="text-[34px] font-black leading-tight tracking-tight">{todayTitle}</h1>

@@ -45,6 +45,7 @@ import {
   Footprints,
   Timer,
   Copy,
+  Snowflake,
 } from "@phosphor-icons/react";
 
 // App icon names mapped to Phosphor icons (phosphoricons.com). Screens use
@@ -55,6 +56,7 @@ const icons = {
   home: House,
   user: User,
   flame: Fire,
+  snowflake: Snowflake,
   trash: Trash,
   close: X,
   check: Check,
