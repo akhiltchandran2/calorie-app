@@ -4,7 +4,7 @@ import { parseHealth, sha256Hex } from "@/lib/health";
 // Apple Health sync, called by the user's iOS Shortcut:
 //   POST /api/health/sync
 //   Authorization: Bearer <personal sync key from the Me screen>
-//   { "active_kcal": 452, "steps": 8123, "exercise_min": 34,
+//   { "active_kcal": 452, "steps": 8123, "exercise_min": 34, "sleep_min": 412,
 //     "workouts": [{ "name": "Running", "start": "...", "end": "...", "kcal": 310 }] }
 // The key is hashed here; the database function looks the user up by hash.
 
@@ -37,6 +37,7 @@ export async function POST(req: Request) {
     p_steps: data.steps,
     p_exercise_min: data.exercise_min,
     p_workouts: data.workouts,
+    p_sleep_min: data.sleep_min,
   });
   if (error) {
     if (error.code === "28000") return json({ error: "Unknown sync key. Copy a new one from the app." }, 401);
@@ -49,5 +50,6 @@ export async function POST(req: Request) {
     active_kcal: data.active_kcal,
     steps: data.steps,
     exercise_min: data.exercise_min,
+    sleep_min: data.sleep_min,
   });
 }

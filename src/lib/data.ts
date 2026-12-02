@@ -380,6 +380,7 @@ export type ExportDay = {
   active_kcal?: number | null;
   steps?: number | null;
   exercise_min?: number | null;
+  sleep_min?: number | null;
   workouts: string[];
 };
 export async function getDailyRecordsForExport(): Promise<ExportDay[]> {
@@ -403,7 +404,7 @@ export async function getDailyRecordsForExport(): Promise<ExportDay[]> {
   const [weights, water, activity, workouts] = await Promise.all([
     all("weights", "measured_on,kg", "measured_on", false),
     all("water", "logged_on,ml", "logged_on", true),
-    all("activity_days", "day,active_kcal,steps,exercise_min", "day", true),
+    all("activity_days", "day,active_kcal,steps,exercise_min,sleep_min", "day", true),
     all("workouts", "name,started_at,duration_min,kcal", "started_at", true),
   ]);
   const days = new Map<string, ExportDay>();
@@ -420,6 +421,7 @@ export async function getDailyRecordsForExport(): Promise<ExportDay[]> {
       active_kcal: n(a.active_kcal),
       steps: n(a.steps),
       exercise_min: n(a.exercise_min),
+      sleep_min: n(a.sleep_min),
     });
   for (const w of workouts) {
     const start = new Date(String(w.started_at));
@@ -638,6 +640,7 @@ export type ActivityDay = {
   active_kcal: number | null;
   steps: number | null;
   exercise_min: number | null;
+  sleep_min: number | null;
   synced_at: string;
 };
 export type Workout = {
@@ -657,7 +660,7 @@ export async function getActivity(
   const [activity, workouts] = await Promise.all([
     supabase
       .from("activity_days")
-      .select("active_kcal,steps,exercise_min,synced_at")
+      .select("active_kcal,steps,exercise_min,sleep_min,synced_at")
       .eq("day", day)
       .maybeSingle(),
     supabase
@@ -676,6 +679,7 @@ export async function getActivity(
           active_kcal: n(activity.data.active_kcal),
           steps: n(activity.data.steps),
           exercise_min: n(activity.data.exercise_min),
+          sleep_min: n(activity.data.sleep_min),
           synced_at: activity.data.synced_at,
         }
       : null,

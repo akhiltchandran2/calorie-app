@@ -211,7 +211,7 @@ async function daySummary(db: SupabaseClient, day: string, goals: Goals, zone: s
   const sum = totals(meals.flatMap((m) => m.meal_items));
   const { data: activity } = await db
     .from("activity_days")
-    .select("active_kcal,steps,exercise_min")
+    .select("active_kcal,steps,exercise_min,sleep_min")
     .eq("day", day)
     .maybeSingle();
   return {
@@ -244,7 +244,12 @@ async function daySummary(db: SupabaseClient, day: string, goals: Goals, zone: s
       })),
     })),
     activity: activity
-      ? { active_kcal: activity.active_kcal, steps: activity.steps, exercise_min: activity.exercise_min }
+      ? {
+          active_kcal: activity.active_kcal,
+          steps: activity.steps,
+          exercise_min: activity.exercise_min,
+          sleep_min: activity.sleep_min,
+        }
       : null,
   };
 }

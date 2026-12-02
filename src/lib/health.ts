@@ -14,6 +14,9 @@ export type HealthPayload = {
   active_kcal: number | null;
   steps: number | null;
   exercise_min: number | null;
+  // Minutes asleep last night. 0 means Health returned nothing (phone locked),
+  // so it becomes null and never replaces a stored night.
+  sleep_min: number | null;
   workouts: WorkoutInput[];
 };
 
@@ -107,11 +110,13 @@ export function parseHealth(body: unknown): HealthPayload {
   const rawWorkouts = pick(o, "workouts");
   const list = Array.isArray(rawWorkouts) ? rawWorkouts : rawWorkouts ? [rawWorkouts] : [];
   const steps = num(pick(o, "steps"), MAX.steps);
+  const sleep = num(pick(o, "sleep_min", "sleep_minutes", "asleep_min"), MAX.minutes);
   return {
     day: day(pick(o, "date", "day")),
     active_kcal: num(pick(o, "active_kcal", "active_energy", "activeEnergy"), MAX.kcal),
     steps: steps === null ? null : Math.round(steps),
     exercise_min: num(pick(o, "exercise_min", "exercise"), MAX.minutes),
+    sleep_min: sleep === null || sleep === 0 ? null : sleep,
     workouts: list
       .slice(0, 50)
       .map(workout)

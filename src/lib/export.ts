@@ -1,6 +1,15 @@
 import { getAllItemsForExport, getDailyRecordsForExport } from "@/lib/data";
 
-const DAY_COLUMNS = ["date", "weight_kg", "water_ml", "active_kcal", "steps", "exercise_min", "workouts"];
+const DAY_COLUMNS = [
+  "date",
+  "weight_kg",
+  "water_ml",
+  "active_kcal",
+  "steps",
+  "exercise_min",
+  "sleep_min",
+  "workouts",
+];
 const COLUMNS = [
   "date",
   "time",
@@ -64,6 +73,7 @@ export async function exportCsv(): Promise<void> {
     d.active_kcal,
     d.steps,
     d.exercise_min,
+    d.sleep_min,
     d.workouts.join("; "),
   ]);
   // One file, two tables: meal items first, then one row per day for weight,

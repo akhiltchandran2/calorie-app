@@ -14,8 +14,9 @@ const STEPS = [
   "Open Shortcuts on your iPhone and make a new shortcut.",
   "Add Find Health Samples: Type Active Energy, Start Date is today. Then Calculate Statistics: Sum.",
   "Do the same for Steps and for Exercise Minutes (Sum each).",
+  "For sleep: Find Health Samples, Type Sleep Analysis, Start Date in the last 1 day, Value is not Awake and not In Bed. Repeat with each: Get Time Between Dates (Start Date to End Date, in minutes). Then Calculate Statistics: Sum of Repeat Results.",
   "Add Find Health Samples: Type Workouts, Start Date is today. Repeat with each: a Dictionary with name (Type), start (Start Date, formatted ISO 8601), end (End Date, ISO 8601) and kcal (if shown).",
-  "Add Get Contents of URL with the sync URL below. Method POST. Header Authorization = Bearer and your key. Request Body JSON: date (Current Date, format yyyy-MM-dd), active_kcal, steps, exercise_min, workouts (Repeat Results).",
+  "Add Get Contents of URL with the sync URL below. Method POST. Header Authorization = Bearer and your key. Request Body JSON: date (Current Date, format yyyy-MM-dd), active_kcal, steps, exercise_min, sleep_min, workouts (Repeat Results).",
   "In Automation, add Time of Day (for example 9 PM, daily) to run the shortcut without asking.",
 ];
 
