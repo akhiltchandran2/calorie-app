@@ -573,16 +573,18 @@ export default function Today({
           const key = dayKey(date),
             entry = kcalByDay.get(key),
             pct = Math.min(1, (entry?.kcal ?? 0) / Math.max(1, goals.goal_kcal)),
+            // Same rule as the week chart: more than 5% over the daily budget.
+            over = (entry?.kcal ?? 0) > goals.goal_kcal * 1.05,
             isSelected = key === dayKey(selected);
           return (
             <button
               key={key}
               data-date={key}
-              aria-label={date.toLocaleDateString(undefined, {
+              aria-label={`${date.toLocaleDateString(undefined, {
                 weekday: "long",
                 month: "short",
                 day: "numeric",
-              })}
+              })}${over ? ", over budget" : ""}`}
               aria-pressed={isSelected}
               className={`min-w-[54px] min-h-[68px] snap-center flex shrink-0 flex-col items-center justify-center gap-0.5 rounded-xl text-xs ${isSelected ? "bg-ink text-[var(--ink-fg)]" : "text-muted hover:bg-surface-2"}`}
             >
@@ -593,7 +595,7 @@ export default function Today({
                 {date.getDate()}
               </span>
               <span
-                className={`h-2 w-2 rounded-full ${pct > 0 ? "bg-current" : "border border-current/40"}`}
+                className={`h-2 w-2 rounded-full ${over ? `bg-danger ${isSelected ? "ring-[1.5px] ring-[var(--ink-fg)]" : ""}` : pct > 0 ? "bg-current" : "border border-current/40"}`}
               ></span>
             </button>
           );
