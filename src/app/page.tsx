@@ -52,6 +52,7 @@ type ReviewState = {
   mealType?: MealType;
   editMeal?: Meal;
   prefill?: { title: string; items: DraftItem[] };
+  day?: string; // YYYY-MM-DD from a saved photo; else the day open on Today
   queuedId?: string; // queued photo to drop from the queue once logged
   analysis?: Analysis; // already analysed in the background
 };
@@ -241,6 +242,7 @@ export default function Page() {
     setReview({
       photo: item.blob,
       mealType: mealTypeRef.current,
+      day: item.day,
       queuedId: item.id,
       analysis: item.analysis,
     });
@@ -248,7 +250,7 @@ export default function Page() {
   // Offline: keep the photo for later instead of failing the analysis.
   async function reviewPhoto(photo: Blob) {
     if (!navigator.onLine) {
-      await queuePhoto(photo, mealTypeRef.current);
+      await queuePhoto(photo, mealTypeRef.current, viewDay);
       setQueued(await getQueued());
       snack(
         "You're offline. Photo saved. The app will analyse it when you're back online and let you know.",
@@ -303,15 +305,15 @@ export default function Page() {
       <>
         <Review
           photo={review.photo}
-          day={viewDay}
+          day={review.day ?? viewDay}
           mealType={review.mealType}
           editMeal={review.editMeal}
           prefill={review.prefill}
           analysis={review.analysis}
-          onSaveForLater={async () => {
+          onSaveForLater={async (day) => {
             if (!review.photo) return false;
             if (review.queuedId) return true;
-            const id = await queuePhoto(review.photo, review.mealType);
+            const id = await queuePhoto(review.photo, review.mealType, day);
             if (!id) return false;
             setReview((r) => (r ? { ...r, queuedId: id } : r));
             setQueued(await getQueued());

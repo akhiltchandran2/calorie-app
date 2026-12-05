@@ -44,7 +44,15 @@ export default function ActivityCard({ day, start }: { day: string; start: Date 
 
   const a = data?.activity;
   const workouts = data?.workouts ?? [];
-  if (!data || (!a && workouts.length === 0)) return null;
+  // Only what Health actually sent: a missing value hides its tile, not a dash.
+  const tiles = a
+    ? [
+        { label: "Active", value: a.active_kcal, unit: "kcal" },
+        { label: "Exercise", value: a.exercise_min, unit: "min" },
+        { label: "Steps", value: a.steps, unit: "today" },
+      ].filter((t): t is { label: string; value: number; unit: string } => t.value !== null)
+    : [];
+  if (!data || (tiles.length === 0 && workouts.length === 0)) return null;
 
   const tile = (
     cls: string,
@@ -85,11 +93,9 @@ export default function ActivityCard({ day, start }: { day: string; start: Date 
           Sync now
         </a>
       </div>
-      {a && (
-        <div className="grid grid-cols-3 gap-2.5">
-          {tile("mtile-2", "Active", a.active_kcal, "kcal", 0)}
-          {tile("mtile-3", "Exercise", a.exercise_min, "min", 80)}
-          {tile("mtile-3", "Steps", a.steps, "today", 160)}
+      {tiles.length > 0 && (
+        <div className={`grid gap-2.5 ${["", "grid-cols-1", "grid-cols-2", "grid-cols-3"][tiles.length]}`}>
+          {tiles.map((t, i) => tile(i === 0 ? "mtile-2" : "mtile-3", t.label, t.value, t.unit, i * 80))}
         </div>
       )}
       {workouts.map((w) => (

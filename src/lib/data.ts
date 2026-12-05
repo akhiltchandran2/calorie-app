@@ -194,11 +194,13 @@ const toInput = ({ id: _id, ...item }: MealItem): ItemInput => ({
   source: "manual",
 });
 
-// Copy a meal and its items to now. The photo is not shared: deleting either
-// meal removes its photo file, which would break the other one.
-export async function logAgain(meal: Meal) {
+// Copy a meal and its items, to now or to eatenAt (ISO). The photo is not
+// shared: deleting either meal removes its photo file, which would break the
+// other one. Returns the copy's calories.
+export async function logAgain(meal: Meal, eatenAt?: string) {
   await saveMeal(null, {
     meal_type: meal.meal_type,
+    eaten_at: eatenAt,
     title: meal.title,
     note: null,
     items: meal.meal_items.map(toInput),

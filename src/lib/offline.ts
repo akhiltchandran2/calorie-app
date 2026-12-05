@@ -8,6 +8,7 @@ export type QueuedPhoto = {
   id: string;
   blob: Blob | null;
   mealType?: string;
+  day?: string; // YYYY-MM-DD the meal belongs to, when not today
   createdAt: number;
   analysis?: Analysis;
 };
@@ -56,7 +57,7 @@ async function run<T>(
 }
 
 // Returns the new id, or null if the photo couldn't be stored.
-export async function queuePhoto(blob: Blob, mealType?: string): Promise<string | null> {
+export async function queuePhoto(blob: Blob, mealType?: string, day?: string): Promise<string | null> {
   const id = crypto.randomUUID();
   try {
     const record: StoredPhoto = {
@@ -64,6 +65,7 @@ export async function queuePhoto(blob: Blob, mealType?: string): Promise<string 
       bytes: await blob.arrayBuffer(),
       type: blob.type,
       mealType,
+      day,
       createdAt: Date.now(),
     };
     await run("readwrite", (store) => store.put(record));

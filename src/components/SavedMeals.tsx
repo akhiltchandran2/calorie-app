@@ -31,6 +31,7 @@ async function getRecentMeals(): Promise<Meal[]> {
     .slice(0, 6);
 }
 import { useSnackError } from "@/lib/snackbar";
+import { deleteWithUndo } from "@/lib/undo";
 
 export default function SavedMeals({
   open,
@@ -91,17 +92,18 @@ export default function SavedMeals({
       setBusy("");
     }
   }
-  async function remove(meal: SavedMeal) {
-    if (!window.confirm(`Delete “${meal.name}” from saved meals?`)) return;
-    setBusy(meal.id);
-    try {
-      await deleteSavedMeal(meal.id);
-      setMeals((current) => current.filter((item) => item.id !== meal.id));
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not delete meal");
-    } finally {
-      setBusy("");
-    }
+  // Removes it at once; Undo in the snackbar brings it back.
+  function remove(meal: SavedMeal) {
+    setMeals((current) => current.filter((item) => item.id !== meal.id));
+    deleteWithUndo(`Deleted “${meal.name}”`, () => deleteSavedMeal(meal.id), {
+      onUndo: () =>
+        setMeals((current) =>
+          current.some((item) => item.id === meal.id)
+            ? current
+            : [...current, meal].sort((a, b) => b.created_at.localeCompare(a.created_at)),
+        ),
+      onError: (e) => setError(e instanceof Error ? e.message : "Could not delete meal"),
+    });
   }
 
   return (
@@ -163,7 +165,7 @@ export default function SavedMeals({
                   type="button"
                   aria-label={`Delete ${meal.name}`}
                   disabled={!!busy}
-                  onClick={() => void remove(meal)}
+                  onClick={() => remove(meal)}
                   className="btn-ghost min-h-11 min-w-11"
                 >
                   <Icon name="trash" />

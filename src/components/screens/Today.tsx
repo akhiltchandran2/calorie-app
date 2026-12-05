@@ -37,6 +37,7 @@ import ActivityCard from "@/components/ActivityCard";
 import { motionEnabled } from "@/lib/prefs";
 import { feedback, haptic, play } from "@/lib/feedback";
 import { snack, useSnackError } from "@/lib/snackbar";
+import { deleteWithUndo } from "@/lib/undo";
 import CountUp from "@/components/ui/CountUp";
 import Avatar from "@/components/ui/Avatar";
 import MealPhoto from "@/components/ui/MealPhoto";
@@ -57,6 +58,29 @@ const prettyDate = (date: Date) =>
   date.toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" });
 
 // Dark text on a light tint of the macro color keeps 4.5:1 contrast in both themes.
+// How full a day was: a small ring that fills toward the budget, red when
+// over it, and a faint empty ring when nothing was logged.
+function DayRing({ pct, over }: { pct: number; over: boolean }) {
+  return (
+    <svg viewBox="0 0 14 14" className="size-3.5 -rotate-90" aria-hidden>
+      <circle cx="7" cy="7" r="5.25" fill="none" stroke="currentColor" strokeWidth="2" opacity={0.25} />
+      {pct > 0 && (
+        <circle
+          cx="7"
+          cy="7"
+          r="5.25"
+          fill="none"
+          stroke={over ? "var(--danger)" : "currentColor"}
+          strokeWidth="2"
+          strokeLinecap="round"
+          pathLength={100}
+          strokeDasharray={`${Math.max(8, pct * 100)} 100`}
+        />
+      )}
+    </svg>
+  );
+}
+
 // "12 day streak. 1 freeze used, 2 left this month." Freezes cover missed days.
 function streakText({ days, freezesUsed, freezesLeft }: { days: number; freezesUsed: number; freezesLeft: number }) {
   const used = freezesUsed ? ` ${freezesUsed} missed ${freezesUsed === 1 ? "day was" : "days were"} frozen.` : "";
@@ -89,7 +113,6 @@ function MinimalHero({
   protein,
   carbs,
   fat,
-  streak,
   showEaten,
   onFlip,
   animatedKcal,
@@ -100,7 +123,6 @@ function MinimalHero({
   protein: number;
   carbs: number;
   fat: number;
-  streak: number;
   showEaten: boolean;
   onFlip: () => void;
   animatedKcal: number;
@@ -109,20 +131,11 @@ function MinimalHero({
     "rounded-full bg-black/10 px-2.5 py-0.5 text-[11px] font-semibold tracking-wide dark:bg-white/15";
   return (
     <div className="only-minimal w-full">
-      <div className="flex items-start justify-between">
-        <p className="text-sm leading-tight">
-          Budget
-          <br />
-          <span className="text-muted">{goals.goal_kcal.toLocaleString()} kcal a day</span>
-        </p>
-        {streak > 0 && (
-          <p className="text-right text-sm text-muted">
-            <Icon name="arrow-up" size={14} className="ml-auto" />
-            <br />
-            {streak} day streak
-          </p>
-        )}
-      </div>
+      <p className="text-sm leading-tight">
+        Budget
+        <br />
+        <span className="text-muted">{goals.goal_kcal.toLocaleString()} kcal a day</span>
+      </p>
       <button
         onClick={onFlip}
         aria-pressed={showEaten}
@@ -137,7 +150,6 @@ function MinimalHero({
         <span
           className={`mt-2 flex items-center gap-1 text-sm ${left < 0 ? "font-semibold text-danger" : "text-muted"}`}
         >
-          {left < 0 && <Icon name="warning" size={16} />}
           {showEaten ? "kcal eaten" : left >= 0 ? "kcal left" : "kcal over"}
         </span>
       </button>
@@ -158,12 +170,17 @@ function MinimalHero({
             }}
           />
         </div>
-        <div className="mt-1.5 flex justify-between text-xs text-muted tabular-nums">
-          <span>{Math.round(animatedKcal).toLocaleString()} eaten</span>
-          <span className={left < 0 ? "font-semibold text-danger" : ""}>
-            {Math.round((animatedKcal / Math.max(1, goals.goal_kcal)) * 100)}% of budget
-          </span>
-        </div>
+        {left < 0 ? (
+          // Over: the big number already says how much; one plain line for the rest.
+          <p className="mt-1.5 text-xs text-muted tabular-nums">
+            {Math.round(animatedKcal).toLocaleString()} of {goals.goal_kcal.toLocaleString()} kcal eaten
+          </p>
+        ) : (
+          <div className="mt-1.5 flex justify-between text-xs text-muted tabular-nums">
+            <span>{Math.round(animatedKcal).toLocaleString()} eaten</span>
+            <span>{Math.round((animatedKcal / Math.max(1, goals.goal_kcal)) * 100)}% of budget</span>
+          </div>
+        )}
       </div>
       <div className="mt-5 grid grid-cols-2 gap-2.5">
         <div className="col-span-2 flex items-start justify-between rounded-3xl bg-tile-1 p-4 text-tile-1-fg">
@@ -226,6 +243,8 @@ export default function Today({
   const stickyColumn = useStickyColumn<HTMLDivElement>();
   const [selected, setSelected] = useState(() => startOfDay(new Date())),
     [meals, setMeals] = useState<Meal[]>([]),
+    // The day before the selected one, for "same as yesterday".
+    [prevMeals, setPrevMeals] = useState<Meal[]>([]),
     [goals, setGoals] = useState<Goals>(DEFAULT_GOALS),
     // Calories per day for the whole date strip and the selected week.
     [dayKcal, setDayKcal] = useState<{ date: string; kcal: number }[]>([]),
@@ -233,8 +252,6 @@ export default function Today({
     [loading, setLoading] = useState(true),
     [error, setError] = useState(""),
     [detail, setDetail] = useState<Meal | null>(null),
-    [confirmDelete, setConfirmDelete] = useState(false),
-    [deleting, setDeleting] = useState(false),
     [relogging, setRelogging] = useState(false),
     [showEaten, setShowEaten] = useState(false),
     [showMoreNutrients, setShowMoreNutrients] = useState(false),
@@ -300,7 +317,9 @@ export default function Today({
       end.setDate(end.getDate() + 1);
       const weekEnd = new Date(monday);
       weekEnd.setDate(weekEnd.getDate() + 7);
-      const [m, g, w, s] = await Promise.all([
+      const prevStart = new Date(selected);
+      prevStart.setDate(prevStart.getDate() - 1);
+      const [m, g, w, s, p] = await Promise.all([
         getMeals(selected, end),
         getGoals(),
         // The strip shows at least the last 90 days, plus the selected week.
@@ -309,8 +328,10 @@ export default function Today({
           new Date(Math.max(weekEnd.getTime(), startOfDay(new Date()).getTime() + 86400000)),
         ),
         getStreakWithFreeze(),
+        getMeals(prevStart, selected).catch(() => [] as Meal[]),
       ]);
       setMeals(m);
+      setPrevMeals(p);
       setGoals(g);
       setDayKcal(w);
       setStreakInfo(s);
@@ -470,19 +491,51 @@ export default function Today({
             : ["snack", "breakfast", "lunch", "dinner"];
   const suggestedType = selectedIsToday ? likelyTypes.find((type) => !loggedTypes.has(type)) : undefined;
   const todayTitle = selectedIsToday ? "Today" : selected.toLocaleDateString(undefined, { weekday: "long" });
-  const showDelete = async () => {
-    if (!detail) return;
-    setDeleting(true);
+  // Meal types eaten the day before but not yet on the selected day.
+  const repeatable = TYPES.filter(
+    (type) => !loggedTypes.has(type) && prevMeals.some((m) => m.meal_type === type),
+  ).map((type) => {
+    const group = prevMeals.filter((m) => m.meal_type === type);
+    return { type, group, kcal: totals(group.flatMap((m) => m.meal_items)).kcal };
+  });
+  const [repeating, setRepeating] = useState<MealType | null>(null);
+  // Copies the day before's meals of a type to the selected day, at the same
+  // times (or now, if that time hasn't come yet today).
+  const repeatMeals = async (type: MealType, group: Meal[]) => {
+    setRepeating(type);
     try {
-      await deleteMeal(detail);
-      setDetail(null);
-      setConfirmDelete(false);
+      let kcal = 0;
+      for (const meal of group) {
+        const at = new Date(meal.eaten_at);
+        at.setFullYear(selected.getFullYear(), selected.getMonth(), selected.getDate());
+        kcal += await logAgain(meal, at > new Date() ? undefined : at.toISOString());
+      }
+      feedback("pop");
+      snack(`${titleCase(type)} logged. ${Math.round(kcal)} kcal`);
       await load();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Couldn't delete this meal.");
+      setError(e instanceof Error ? e.message : "Couldn't log that meal.");
     } finally {
-      setDeleting(false);
+      setRepeating(null);
     }
+  };
+  // Removes the meal at once; Undo in the snackbar brings it back.
+  const removeMeal = () => {
+    if (!detail) return;
+    const meal = detail;
+    setDetail(null);
+    setMeals((current) => current.filter((m) => m.id !== meal.id));
+    feedback("tap");
+    deleteWithUndo("Meal deleted", () => deleteMeal(meal), {
+      onUndo: () =>
+        setMeals((current) =>
+          current.some((m) => m.id === meal.id)
+            ? current
+            : [...current, meal].sort((a, b) => b.eaten_at.localeCompare(a.eaten_at)),
+        ),
+      onDone: () => void load(),
+      onError: (e) => setError(e instanceof Error ? e.message : "Couldn't delete this meal."),
+    });
   };
   const relog = async () => {
     if (!detail) return;
@@ -594,9 +647,7 @@ export default function Today({
               <span className={`text-base tabular-nums ${isSelected ? "" : "text-foreground"}`}>
                 {date.getDate()}
               </span>
-              <span
-                className={`h-2 w-2 rounded-full ${over ? `bg-danger ${isSelected ? "ring-[1.5px] ring-[var(--ink-fg)]" : ""}` : pct > 0 ? "bg-current" : "border border-current/40"}`}
-              ></span>
+              <DayRing pct={pct} over={over} />
             </button>
           );
         })}
@@ -647,7 +698,6 @@ export default function Today({
               protein={day.protein_g}
               carbs={day.carbs_g}
               fat={day.fat_g}
-              streak={streak}
               showEaten={showEaten}
               onFlip={() => setShowEaten((v) => !v)}
               animatedKcal={animatedKcal}
@@ -809,7 +859,25 @@ export default function Today({
                 <Skeleton key={n} className="h-20 w-full rounded-3xl" />
               ))}
             </>
-          ) : meals.length === 0 && !error ? (
+          ) : null}
+          {!loading && !error && repeatable.length > 0 && (
+            <div className="flex flex-wrap gap-2" aria-label="Same as yesterday">
+              {repeatable.map(({ type, group, kcal }) => (
+                <button
+                  key={type}
+                  type="button"
+                  disabled={repeating !== null}
+                  onClick={() => void repeatMeals(type, group)}
+                  className="chip inline-flex items-center gap-1.5 normal-case"
+                >
+                  <Icon name="refresh" size={16} style={{ color: `var(--meal-${type})` }} />
+                  {repeating === type ? "Logging…" : `Same ${type} as yesterday`}
+                  <span className="tabular-nums text-muted">{Math.round(kcal)}</span>
+                </button>
+              ))}
+            </div>
+          )}
+          {loading ? null : meals.length === 0 && !error ? (
             <div className="card p-6 text-center">
               <Icon name="meal" size={32} className="mx-auto text-muted" />
               <p className="mt-2 font-bold">A fresh start for today</p>
@@ -839,7 +907,6 @@ export default function Today({
                           key={m.id}
                           onClick={() => {
                             setDetail(m);
-                            setConfirmDelete(false);
                           }}
                           className="card relative isolate flex min-h-20 w-full items-center gap-3 overflow-hidden p-3 text-left"
                         >
@@ -1015,30 +1082,9 @@ export default function Today({
               <Icon name="refresh" size={18} />
               {relogging ? "Logging…" : "Log again today"}
             </button>
-            {confirmDelete ? (
-              <div className="space-y-2">
-                <p className="text-sm text-danger">Delete this meal and its photo?</p>
-                <div className="flex gap-2">
-                  <button className="btn-secondary flex-1" onClick={() => setConfirmDelete(false)}>
-                    Cancel
-                  </button>
-                  <button
-                    className="btn-primary flex-1 bg-danger"
-                    disabled={deleting}
-                    onClick={() => void showDelete()}
-                  >
-                    {deleting ? "Deleting…" : "Delete meal"}
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <button
-                className="min-h-11 w-full font-semibold text-danger"
-                onClick={() => setConfirmDelete(true)}
-              >
-                Delete meal
-              </button>
-            )}
+            <button className="min-h-11 w-full font-semibold text-danger" onClick={removeMeal}>
+              Delete meal
+            </button>
           </div>
         )}
       </Sheet>

@@ -93,7 +93,8 @@ export default function Review({
   // A queued photo that was already analysed in the background.
   analysis?: Analysis;
   // Keeps the photo to analyse again later. Resolves false if it couldn't be kept.
-  onSaveForLater?: () => Promise<boolean>;
+  // Gets the day chosen here, so the saved photo logs to the same day later.
+  onSaveForLater?: (day: string) => Promise<boolean>;
   // A queued photo: drop it without logging (already logged another way).
   onDiscard?: () => void;
   onClose: (saved: boolean, kcal?: number) => void;
@@ -181,7 +182,7 @@ export default function Review({
     } catch (e) {
       const message = e instanceof Error ? e.message : "Analysis failed.";
       // Connection or busy AI: keep the photo so the app analyses it later.
-      const kept = e instanceof AnalysisError && e.retryable && (await onSaveForLater?.());
+      const kept = e instanceof AnalysisError && e.retryable && (await onSaveForLater?.(day));
       setError(
         kept
           ? `${message} Photo saved. The app will analyse it automatically when it can, and let you know.`
