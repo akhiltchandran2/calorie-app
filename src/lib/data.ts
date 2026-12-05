@@ -194,6 +194,40 @@ const toInput = ({ id: _id, ...item }: MealItem): ItemInput => ({
   source: "manual",
 });
 
+// Change a logged meal in place: scale every item's portion (and nutrition)
+// by `scale`, and/or move it to another meal type or time. Photo, title and
+// note stay as they are.
+export async function adjustMeal(
+  meal: Meal,
+  { scale = 1, mealType = meal.meal_type, eatenAt = meal.eaten_at }: { scale?: number; mealType?: Meal["meal_type"]; eatenAt?: string },
+) {
+  const times = (n?: number | null) => (n == null ? null : Number(n) * scale);
+  await saveMeal(meal.id, {
+    meal_type: mealType,
+    eaten_at: eatenAt,
+    title: meal.title,
+    note: meal.note,
+    items: meal.meal_items.map((item) => {
+      const input = toInput(item);
+      return {
+        ...input,
+        grams: Number(item.grams) * scale,
+        kcal: Number(item.kcal) * scale,
+        protein_g: Number(item.protein_g) * scale,
+        carbs_g: Number(item.carbs_g) * scale,
+        fat_g: Number(item.fat_g) * scale,
+        fiber_g: Number(item.fiber_g) * scale,
+        sugar_g: Number(item.sugar_g) * scale,
+        sodium_mg: Number(item.sodium_mg) * scale,
+        iron_mg: times(input.iron_mg),
+        calcium_mg: times(input.calcium_mg),
+        folate_ug: times(input.folate_ug),
+        b12_ug: times(input.b12_ug),
+      };
+    }),
+  });
+}
+
 // Copy a meal and its items, to now or to eatenAt (ISO). The photo is not
 // shared: deleting either meal removes its photo file, which would break the
 // other one. Returns the copy's calories.

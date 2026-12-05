@@ -1,14 +1,16 @@
 import { supabase } from "@/lib/supabase";
-import { getDayTotals, getWeights, type Goals } from "@/lib/data";
+import { getDayTotals, getWeights, type DayTotals, type Goals } from "@/lib/data";
 import { getTrend } from "@/lib/target";
 
 export type TopFood = { name: string; count: number; kcal: number; protein_g: number; sodium_mg: number };
 export type WeekSummary = {
+  days: DayTotals[]; // the 7 days, oldest first
   daysLogged: number;
   averageKcal: number;
   averageProtein: number;
-  kcalGoalDays: number;
+  overDays: number; // more than 5% over the calorie budget, as in the date strip
   proteinGoalDays: number;
+  frozenDays: string[]; // missed days a streak freeze covered
   trendWeightChange: number | null;
   averageWater: number | null;
 };
@@ -97,11 +99,16 @@ export async function getStreakWithFreeze(today = new Date()) {
   return countStreakWithFreeze(loggedDays, today);
 }
 
-export async function getWeekSummary(weekStart: Date, goals: Goals): Promise<WeekSummary> {
-  const end = startOfDay(weekStart);
+// The 7 days before `weekEnd` (exclusive, local midnight).
+export async function getWeekSummary(weekEnd: Date, goals: Goals): Promise<WeekSummary> {
+  const end = startOfDay(weekEnd);
   const start = new Date(end);
   start.setDate(start.getDate() - 7);
-  const totals = await getDayTotals(start, end);
+  const [totals, streak] = await Promise.all([
+    getDayTotals(start, end),
+    getStreakWithFreeze().catch(() => null),
+  ]);
+  const inWeek = new Set(totals.map((day) => day.date));
   const logged = totals.filter((day) => day.meals > 0);
   const average = (key: "kcal" | "protein_g") =>
     logged.length ? logged.reduce((sum, day) => sum + day[key], 0) / logged.length : 0;
@@ -132,11 +139,12 @@ export async function getWeekSummary(weekStart: Date, goals: Goals): Promise<Wee
     // Older databases may not have the optional water table.
   }
   return {
+    days: totals,
     daysLogged: logged.length,
     averageKcal: average("kcal"),
     averageProtein: average("protein_g"),
-    kcalGoalDays: logged.filter((day) => Math.abs(day.kcal - goals.goal_kcal) <= goals.goal_kcal * 0.1)
-      .length,
+    overDays: logged.filter((day) => day.kcal > goals.goal_kcal * 1.05).length,
+    frozenDays: (streak?.frozenDays ?? []).filter((day) => inWeek.has(day)),
     proteinGoalDays: logged.filter((day) => day.protein_g >= goals.goal_protein_g).length,
     trendWeightChange,
     averageWater,

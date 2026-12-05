@@ -465,6 +465,12 @@ export default function Me() {
             detail="Opens the camera from your Home Screen or Lock Screen. Opens in Safari, so sign in there once."
             onClick={() => window.location.assign("/snap-a-meal.shortcut")}
           />
+          <SettingsRow
+            icon="mic"
+            title="Log a Meal with Siri"
+            detail="Say “Hey Siri, Log a Meal” and tell it what you ate. Paste your Apple Health sync key when Shortcuts asks."
+            onClick={() => window.location.assign("/log-a-meal.shortcut")}
+          />
         </SettingsGroup>
         <SettingsGroup title="About">
           <button
@@ -720,7 +726,7 @@ function SettingsRow({
   destructive = false,
   onClick,
 }: {
-  icon: "pencil" | "refresh" | "target" | "camera";
+  icon: "pencil" | "refresh" | "target" | "camera" | "mic";
   title: string;
   detail?: string;
   destructive?: boolean;

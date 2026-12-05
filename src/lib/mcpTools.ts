@@ -38,6 +38,48 @@ export const TOOLS = [
     annotations: { readOnlyHint: true, openWorldHint: false },
   },
   {
+    name: "get_range",
+    title: "Get days in a date range",
+    description:
+      "Calories, protein and meal counts for each day from start_date to end_date (at most 92 days), with averages over logged days, days over budget and days that hit the protein goal. Use for questions about a month, a trip or any period.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        start_date: { type: "string", description: "YYYY-MM-DD, first day." },
+        end_date: { type: "string", description: "YYYY-MM-DD, last day. Defaults to today." },
+      },
+      required: ["start_date"],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: true, openWorldHint: false },
+  },
+  {
+    name: "list_saved_meals",
+    title: "List saved meals",
+    description:
+      "The user's saved (favourite) meals with their calories and protein, such as 'Usual breakfast'. Use log_saved_meal to log one.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { readOnlyHint: true, openWorldHint: false },
+  },
+  {
+    name: "log_saved_meal",
+    title: "Log a saved meal",
+    description:
+      "Logs one of the user's saved meals exactly as saved, with no AI estimate. Match by name, for example 'my usual breakfast'. Confirm with the user before logging unless they clearly asked you to log it.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        name: { type: "string", description: "The saved meal's name, or a close part of it." },
+        meal_type: { type: "string", enum: [...MEAL_TYPES], description: "Defaults to the saved meal's type." },
+        date: { type: "string", description: "YYYY-MM-DD. Defaults to today." },
+        time: { type: "string", description: "HH:MM, 24-hour, user's local time. Defaults to now." },
+      },
+      required: ["name"],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  },
+  {
     name: "log_meal",
     title: "Log a meal",
     description:
@@ -61,14 +103,8 @@ class ToolError extends Error {}
 
 export async function callTool(db: SupabaseClient, name: string, args: Record<string, unknown>) {
   try {
-    const result =
-      name === "get_day"
-        ? await getDay(db, args)
-        : name === "get_week"
-          ? await getWeek(db, args)
-          : name === "log_meal"
-            ? await logMeal(db, args)
-            : null;
+    const handler = HANDLERS[name];
+    const result = handler ? await handler(db, args) : null;
     if (!result) return { content: [{ type: "text", text: `Unknown tool: ${name}` }], isError: true };
     return { content: [{ type: "text", text: JSON.stringify(result) }], structuredContent: result };
   } catch (e) {
@@ -216,11 +252,26 @@ async function daySummary(db: SupabaseClient, day: string, goals: Goals, zone: s
 async function getWeek(db: SupabaseClient, args: Record<string, unknown>) {
   const { goals, zone } = await profile(db);
   const end = dayArg(args.end_date, zone, "end_date");
-  const start = addDays(end, -6);
+  return rangeSummary(db, addDays(end, -6), end, goals, zone);
+}
+
+async function getRange(db: SupabaseClient, args: Record<string, unknown>) {
+  const { goals, zone } = await profile(db);
+  if (!args.start_date) throw new ToolError("start_date is required, like 2026-11-01.");
+  const start = dayArg(args.start_date, zone, "start_date");
+  const end = dayArg(args.end_date, zone, "end_date");
+  if (start > end) throw new ToolError("start_date must be on or before end_date.");
+  if (start < addDays(end, -91)) throw new ToolError("Ask for at most 92 days at a time.");
+  return rangeSummary(db, start, end, goals, zone);
+}
+
+async function rangeSummary(db: SupabaseClient, start: string, end: string, goals: Goals, zone: string) {
   const meals = await mealsBetween(db, zoned(start, 0, zone), zoned(addDays(end, 1), 0, zone));
-  const days = Array.from({ length: 7 }, (_, i) => ({ date: addDays(start, i), meals: 0, kcal: 0, protein_g: 0 }));
+  const days: { date: string; meals: number; kcal: number; protein_g: number }[] = [];
+  for (let day = start; day <= end; day = addDays(day, 1)) days.push({ date: day, meals: 0, kcal: 0, protein_g: 0 });
+  const byDate = new Map(days.map((d) => [d.date, d]));
   for (const meal of meals) {
-    const day = days.find((d) => d.date === localDay(new Date(meal.eaten_at), zone));
+    const day = byDate.get(localDay(new Date(meal.eaten_at), zone));
     if (!day) continue;
     const t = totals(meal.meal_items);
     day.meals++;
@@ -241,6 +292,8 @@ async function getWeek(db: SupabaseClient, args: Record<string, unknown>) {
     average_kcal: avg("kcal"),
     average_protein_g: avg("protein_g"),
     days_on_budget: logged.filter((d) => d.kcal <= goals.goal_kcal * 1.05).length,
+    days_over_budget: logged.filter((d) => d.kcal > goals.goal_kcal * 1.05).length,
+    days_protein_goal_met: logged.filter((d) => d.protein_g >= goals.goal_protein_g).length,
   };
 }
 
@@ -252,10 +305,8 @@ function guessMealType(minutes: number): MealType {
   return "snack";
 }
 
-async function logMeal(db: SupabaseClient, args: Record<string, unknown>) {
-  const description = typeof args.description === "string" ? args.description.trim().slice(0, 500) : "";
-  if (!description) throw new ToolError("Say what was eaten, for example '2 idlis and a tea'.");
-  const { goals, zone } = await profile(db);
+// When and as what a meal is logged, from the optional date/time/meal_type args.
+function mealSlot(args: Record<string, unknown>, zone: string, fallbackType?: MealType) {
   const now = new Date();
   const day = dayArg(args.date, zone, "date");
   let minutes: number;
@@ -272,7 +323,61 @@ async function logMeal(db: SupabaseClient, args: Record<string, unknown>) {
   const mealType =
     typeof args.meal_type === "string" && (MEAL_TYPES as readonly string[]).includes(args.meal_type)
       ? (args.meal_type as MealType)
-      : guessMealType(minutes);
+      : (fallbackType ?? guessMealType(minutes));
+  return { day, eatenAt, mealType };
+}
+
+type SaveItem = Omit<ItemRow, "id"> & {
+  iron_mg?: number | null;
+  calcium_mg?: number | null;
+  folate_ug?: number | null;
+  b12_ug?: number | null;
+  confidence: number | null;
+  source: string;
+};
+
+async function saveAndSummarize(
+  db: SupabaseClient,
+  slot: ReturnType<typeof mealSlot>,
+  title: string | null,
+  items: SaveItem[],
+  goals: Goals,
+  zone: string,
+) {
+  const { error } = await db.rpc("save_meal", {
+    p_meal_id: null,
+    p_meal: { meal_type: slot.mealType, eaten_at: slot.eatenAt.toISOString(), photo_path: null, title, note: null },
+    p_items: items,
+  });
+  if (error) throw error;
+  const logged = totals(items);
+  const day = await daySummary(db, slot.day, goals, zone);
+  return {
+    logged: {
+      meal_type: slot.mealType,
+      date: slot.day,
+      time: localTime(slot.eatenAt, zone),
+      title: title ?? items.map((i) => i.name).join(", "),
+      kcal: r(logged.kcal),
+      protein_g: r(logged.protein_g),
+      items: items.map((i) => ({
+        name: i.name,
+        grams: r(Number(i.grams)),
+        kcal: r(Number(i.kcal)),
+        protein_g: r(Number(i.protein_g)),
+      })),
+    },
+    day_total_kcal: day.eaten.kcal,
+    goal_kcal: day.goals.kcal,
+    remaining_kcal: day.remaining_kcal,
+  };
+}
+
+async function logMeal(db: SupabaseClient, args: Record<string, unknown>) {
+  const description = typeof args.description === "string" ? args.description.trim().slice(0, 500) : "";
+  if (!description) throw new ToolError("Say what was eaten, for example '2 idlis and a tea'.");
+  const { goals, zone } = await profile(db);
+  const slot = mealSlot(args, zone);
 
   const analysis = await describeMeal([{ text: `Meal description: ${description}` }]);
   if ("response" in analysis) {
@@ -284,16 +389,11 @@ async function logMeal(db: SupabaseClient, args: Record<string, unknown>) {
     throw new ToolError("That doesn't sound like food. Nothing was logged.");
 
   const round1 = (n: number) => Math.round(n * 10) / 10;
-  const { error } = await db.rpc("save_meal", {
-    p_meal_id: null,
-    p_meal: {
-      meal_type: mealType,
-      eaten_at: eatenAt.toISOString(),
-      photo_path: null,
-      title: analysis.data.meal_title.trim().slice(0, 120) || null,
-      note: null,
-    },
-    p_items: items.map((i) => ({
+  const saved = await saveAndSummarize(
+    db,
+    slot,
+    analysis.data.meal_title.trim().slice(0, 120) || null,
+    items.map((i) => ({
       name: i.name.trim().slice(0, 200),
       grams: round1(i.grams),
       kcal: round1(i.kcal),
@@ -310,24 +410,67 @@ async function logMeal(db: SupabaseClient, args: Record<string, unknown>) {
       confidence: Math.round(i.confidence * 100) / 100,
       source: "manual",
     })),
-  });
-  if (error) throw error;
+    goals,
+    zone,
+  );
+  return { ...saved, note: "Estimated by AI. The user can adjust portions in the Snap & Track app." };
+}
 
-  const logged = totals(items);
-  const today = await daySummary(db, day, goals, zone);
+type SavedRow = { id: string; name: string; meal_type: MealType; items: SaveItem[] };
+
+async function savedMeals(db: SupabaseClient) {
+  const { data, error } = await db
+    .from("saved_meals")
+    .select("id,name,meal_type,items")
+    .order("created_at", { ascending: false });
+  if (error) throw error;
+  return (data ?? []) as SavedRow[];
+}
+
+async function listSavedMeals(db: SupabaseClient) {
+  const rows = await savedMeals(db);
   return {
-    logged: {
-      meal_type: mealType,
-      date: day,
-      time: localTime(eatenAt, zone),
-      title: analysis.data.meal_title,
-      kcal: r(logged.kcal),
-      protein_g: r(logged.protein_g),
-      items: items.map((i) => ({ name: i.name, grams: r(i.grams), kcal: r(i.kcal), protein_g: r(i.protein_g) })),
-    },
-    day_total_kcal: today.eaten.kcal,
-    goal_kcal: today.goals.kcal,
-    remaining_kcal: today.remaining_kcal,
-    note: "Estimated by AI. The user can adjust portions in the Snap & Track app.",
+    saved_meals: rows.map((m) => {
+      const t = totals(m.items);
+      return {
+        name: m.name,
+        meal_type: m.meal_type,
+        kcal: r(t.kcal),
+        protein_g: r(t.protein_g),
+        items: m.items.map((i) => i.name),
+      };
+    }),
   };
 }
+
+async function logSavedMeal(db: SupabaseClient, args: Record<string, unknown>) {
+  const query = typeof args.name === "string" ? args.name.trim().toLowerCase() : "";
+  if (!query) throw new ToolError("Say which saved meal to log.");
+  const rows = await savedMeals(db);
+  const exact = rows.filter((m) => m.name.trim().toLowerCase() === query);
+  const partial = rows.filter((m) => {
+    const name = m.name.toLowerCase();
+    return name.includes(query) || query.includes(name);
+  });
+  const matches = exact.length ? exact : partial;
+  if (!matches.length)
+    throw new ToolError(
+      rows.length
+        ? `No saved meal matches "${args.name}". Saved meals: ${rows.map((m) => m.name).join(", ")}.`
+        : "The user has no saved meals yet.",
+    );
+  if (matches.length > 1)
+    throw new ToolError(`More than one saved meal matches: ${matches.map((m) => m.name).join(", ")}. Which one?`);
+  const meal = matches[0];
+  const { goals, zone } = await profile(db);
+  return saveAndSummarize(db, mealSlot(args, zone, meal.meal_type), meal.name, meal.items, goals, zone);
+}
+
+const HANDLERS: Record<string, (db: SupabaseClient, args: Record<string, unknown>) => Promise<object>> = {
+  get_day: getDay,
+  get_week: getWeek,
+  get_range: getRange,
+  list_saved_meals: listSavedMeals,
+  log_saved_meal: logSavedMeal,
+  log_meal: logMeal,
+};

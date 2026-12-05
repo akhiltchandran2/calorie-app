@@ -7,7 +7,7 @@ export const maxDuration = 60;
 
 const VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26"];
 const INSTRUCTIONS =
-  "Snap & Track is the user's calorie and macro tracker. Use get_day for today's totals and what's left of the calorie goal, get_week for trends, and log_meal to record food they describe. Calories are kcal; times are in the user's time zone.";
+  "Snap & Track is the user's calorie and macro tracker. Use get_day for today's totals and what's left of the calorie goal, get_week for the last 7 days, get_range for any longer period, log_meal to record food they describe, and list_saved_meals / log_saved_meal for meals they have saved (like 'my usual breakfast'). Calories are kcal; times are in the user's time zone.";
 
 type RpcRequest = { jsonrpc?: string; id?: string | number | null; method?: string; params?: Record<string, unknown> };
 

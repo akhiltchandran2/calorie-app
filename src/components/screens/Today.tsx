@@ -30,6 +30,9 @@ import FastingCard from "@/components/FastingCard";
 import MicrosCard from "@/components/MicrosCard";
 import PlannedMeals from "@/components/PlannedMeals";
 import WeeklySummary from "@/components/WeeklySummary";
+import FitsToday from "@/components/FitsToday";
+import MealAdjust from "@/components/MealAdjust";
+import DayRing from "@/components/ui/DayRing";
 import Coach from "@/components/Coach";
 import Planner from "@/components/Planner";
 import { FREEZES_PER_MONTH, getStreakWithFreeze } from "@/lib/insights";
@@ -58,28 +61,6 @@ const prettyDate = (date: Date) =>
   date.toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" });
 
 // Dark text on a light tint of the macro color keeps 4.5:1 contrast in both themes.
-// How full a day was: a small ring that fills toward the budget, red when
-// over it, and a faint empty ring when nothing was logged.
-function DayRing({ pct, over }: { pct: number; over: boolean }) {
-  return (
-    <svg viewBox="0 0 14 14" className="size-3.5 -rotate-90" aria-hidden>
-      <circle cx="7" cy="7" r="5.25" fill="none" stroke="currentColor" strokeWidth="2" opacity={0.25} />
-      {pct > 0 && (
-        <circle
-          cx="7"
-          cy="7"
-          r="5.25"
-          fill="none"
-          stroke={over ? "var(--danger)" : "currentColor"}
-          strokeWidth="2"
-          strokeLinecap="round"
-          pathLength={100}
-          strokeDasharray={`${Math.max(8, pct * 100)} 100`}
-        />
-      )}
-    </svg>
-  );
-}
 
 // "12 day streak. 1 freeze used, 2 left this month." Freezes cover missed days.
 function streakText({ days, freezesUsed, freezesLeft }: { days: number; freezesUsed: number; freezesLeft: number }) {
@@ -804,7 +785,7 @@ export default function Today({
         <ActivityCard key={`activity-${dayKey(selected)}`} day={dayKey(selected)} start={selected} />
       </div>
       <div className="flex min-w-0 flex-col gap-4">
-        {selectedIsToday && !loading && <WeeklySummary goals={goals} />}
+        {selectedIsToday && !loading && <WeeklySummary goals={goals} onSelectDay={(date) => setSelected(startOfDay(date))} />}
         <button
           className="btn-primary flex min-h-14 w-full items-center justify-center gap-2 rounded-full text-base"
           onClick={onAddMeal}
@@ -830,6 +811,17 @@ export default function Today({
             Plan meals
           </button>
         </div>
+        {selectedIsToday && !loading && !error && (
+          <FitsToday
+            kcalLeft={left}
+            proteinLeft={goals.goal_protein_g - day.protein_g}
+            mealType={suggestedType}
+            onLogged={(kcal) => {
+              snack(`Logged! ${Math.round(kcal)} kcal`);
+              void load();
+            }}
+          />
+        )}
         <PlannedMeals
           key={`planned-${dayKey(selected)}-${plannedKey}`}
           day={dayKey(selected)}
@@ -1050,6 +1042,15 @@ export default function Today({
                 </div>
               );
             })()}
+            <MealAdjust
+              key={detail.id}
+              meal={detail}
+              onSaved={(message) => {
+                setDetail(null);
+                snack(message);
+                void load();
+              }}
+            />
             <button
               className="btn-secondary w-full"
               onClick={() => {
@@ -1058,7 +1059,7 @@ export default function Today({
                 onEditMeal?.(meal);
               }}
             >
-              Edit
+              Edit items
             </button>
             <button
               className="btn-secondary w-full"
