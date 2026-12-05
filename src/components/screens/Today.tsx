@@ -111,9 +111,9 @@ function MinimalHero({
     <div className="only-minimal w-full">
       <div className="flex items-start justify-between">
         <p className="text-sm leading-tight">
-          Budget.
+          Budget
           <br />
-          <span className="text-muted">{goals.goal_kcal.toLocaleString()} kcal a day.</span>
+          <span className="text-muted">{goals.goal_kcal.toLocaleString()} kcal a day</span>
         </p>
         {streak > 0 && (
           <p className="text-right text-sm text-muted">
@@ -168,7 +168,7 @@ function MinimalHero({
       <div className="mt-5 grid grid-cols-2 gap-2.5">
         <div className="col-span-2 flex items-start justify-between rounded-3xl bg-tile-1 p-4 text-tile-1-fg">
           <div>
-            <p className="text-sm">Protein.</p>
+            <p className="text-sm">Protein</p>
             <p className="mt-3 text-4xl font-light tracking-[-0.04em]">
               <CountUp value={protein} delay={90} />
               <span className="text-base tracking-normal"> / {goals.goal_protein_g} g</span>

@@ -69,15 +69,15 @@ export default function ActivityCard({ day, start }: { day: string; start: Date 
     </div>
   );
 
-  // Same language as the hero: a short sentence label, then flat tiles.
+  // Same language as the hero: a short label with a muted detail line, then flat tiles.
   return (
     <section className="appear flex w-full flex-col gap-2.5" aria-label="Activity from Apple Health">
       <div className="flex items-center justify-between gap-3 px-1">
         <p className="min-w-0 text-sm leading-tight">
-          Activity.
+          Activity
           <br />
           <span className="text-muted">
-            From Apple Health{a?.synced_at ? `, synced ${syncedText(a.synced_at)}` : ""}.
+            From Apple Health{a?.synced_at ? `, synced ${syncedText(a.synced_at)}` : ""}
           </span>
         </p>
         <a href={SYNC_SHORTCUT} className="chip inline-flex shrink-0 items-center gap-1.5 text-sm normal-case" aria-label="Sync Apple Health now">
