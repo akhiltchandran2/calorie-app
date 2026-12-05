@@ -47,8 +47,36 @@ const EXTRA_FIELDS: { key: NutrientKey; label: string; unit: string }[] = [
   { key: "sodium_mg", label: "Sodium", unit: "mg" },
 ];
 
+const dayOf = (date: Date) => date.toLocaleDateString("en-CA");
+const shiftDay = (day: string, n: number) => {
+  const [y, m, d] = day.split("-").map(Number);
+  return dayOf(new Date(y, m - 1, d + n));
+};
+// Usual time for a meal logged to an earlier day, as [hour, minute].
+const MEAL_TIME: Record<MealType, [number, number]> = {
+  breakfast: [8, 30],
+  lunch: [13, 0],
+  snack: [16, 30],
+  dinner: [20, 0],
+};
+
+// When a meal is saved: now for a new meal today; the meal's usual time on
+// an earlier day; for an edit, its own time, moved to the chosen day.
+function eatenAt(day: string, mealType: MealType, editMeal?: Meal): string | undefined {
+  const [y, m, d] = day.split("-").map(Number);
+  if (editMeal) {
+    const old = new Date(editMeal.eaten_at);
+    if (dayOf(old) === day) return editMeal.eaten_at;
+    return new Date(y, m - 1, d, old.getHours(), old.getMinutes()).toISOString();
+  }
+  if (day === dayOf(new Date())) return undefined;
+  const [h, min] = MEAL_TIME[mealType];
+  return new Date(y, m - 1, d, h, min).toISOString();
+}
+
 export default function Review({
   photo,
+  day: initialDay,
   mealType: initialMealType,
   editMeal,
   prefill,
@@ -58,6 +86,7 @@ export default function Review({
   onClose,
 }: {
   photo: Blob | null;
+  day?: string; // YYYY-MM-DD to log to; today when not given
   mealType?: MealType;
   editMeal?: Meal;
   prefill?: { title: string; items: DraftItem[] };
@@ -80,6 +109,10 @@ export default function Review({
   const [note, setNote] = useState(editMeal?.note ?? "");
   const [mealType, setMealType] = useState<MealType>(
     editMeal?.meal_type ?? initialMealType ?? guessMealType(),
+  );
+  const today = dayOf(new Date());
+  const [day, setDay] = useState(() =>
+    editMeal ? dayOf(new Date(editMeal.eaten_at)) : initialDay && initialDay < today ? initialDay : today,
   );
   const [status, setStatus] = useState<"analyzing" | "ready" | "saving">(
     photo && !editMeal && !prefill && !readyAnalysis ? "analyzing" : "ready",
@@ -223,7 +256,7 @@ export default function Review({
     try {
       const mealInput = {
         meal_type: mealType,
-        eaten_at: editMeal?.eaten_at,
+        eaten_at: eatenAt(day, mealType, editMeal),
         photo_path: editMeal?.photo_path,
         title: title || null,
         note: note || null,
@@ -272,8 +305,41 @@ export default function Review({
     </section>
   );
 
+  const yesterday = shiftDay(today, -1);
+  const otherDay = day !== today && day !== yesterday;
   const details = (
     <>
+      <div className="flex items-center gap-2 overflow-x-auto" role="radiogroup" aria-label="Day">
+        {[
+          [today, "Today"],
+          [yesterday, "Yesterday"],
+        ].map(([value, label]) => (
+          <button
+            key={value}
+            role="radio"
+            aria-checked={day === value}
+            onClick={() => setDay(value)}
+            className={`chip ${day === value ? "chip-on" : ""}`}
+          >
+            {label}
+          </button>
+        ))}
+        <label className={`chip relative inline-flex items-center gap-1.5 ${otherDay ? "chip-on" : ""}`}>
+          <Icon name="calendar" size={16} />
+          {otherDay
+            ? new Date(`${day}T12:00`).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })
+            : "Earlier"}
+          <input
+            type="date"
+            value={day}
+            max={today}
+            onChange={(e) => e.target.value && e.target.value <= today && setDay(e.target.value)}
+            aria-label="Pick a day"
+            className="absolute inset-0 opacity-0"
+          />
+        </label>
+      </div>
+
       <div className="flex gap-2 overflow-x-auto" role="radiogroup" aria-label="Meal type">
         {(["breakfast", "lunch", "dinner", "snack"] as MealType[]).map((m) => (
           <button

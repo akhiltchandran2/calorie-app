@@ -206,6 +206,7 @@ export default function Today({
   onSnap,
   onType,
   onAddMeal,
+  onDayChange,
   onEditMeal,
   onOpenMe,
   celebrate,
@@ -214,6 +215,8 @@ export default function Today({
   onSnap: (mealType?: MealType) => void;
   onType: (mealType?: MealType) => void;
   onAddMeal: () => void;
+  // The selected day (YYYY-MM-DD), or undefined when it's today.
+  onDayChange?: (day: string | undefined) => void;
   onEditMeal?: (meal: Meal) => void;
   onOpenMe: () => void;
   celebrate: boolean;
@@ -355,6 +358,10 @@ export default function Today({
   const day = totals(meals.flatMap((m) => m.meal_items)),
     left = goals.goal_kcal - day.kcal;
   const selectedIsToday = dayKey(selected) === dayKey(new Date());
+  const selectedKey = dayKey(selected);
+  useEffect(() => {
+    onDayChange?.(selectedIsToday ? undefined : selectedKey);
+  }, [onDayChange, selectedIsToday, selectedKey]);
   const kcalByDay = useMemo(() => new Map(dayKcal.map((d) => [d.date, d])), [dayKcal]);
   const week = useMemo(
     () =>

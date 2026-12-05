@@ -90,6 +90,8 @@ export default function Page() {
     [review, setReview] = useState<ReviewState | null>(null),
     [cameraOpen, setCameraOpen] = useState(false),
     [captureMenuOpen, setCaptureMenuOpen] = useState(false),
+    // The day open on the Today screen; new meals default to it.
+    [viewDay, setViewDay] = useState<string | undefined>(undefined),
     [overlay, setOverlay] = useState<Overlay>(null),
     [queued, setQueued] = useState<QueuedPhoto[]>([]),
     [refresh, setRefresh] = useState(0),
@@ -301,6 +303,7 @@ export default function Page() {
       <>
         <Review
           photo={review.photo}
+          day={viewDay}
           mealType={review.mealType}
           editMeal={review.editMeal}
           prefill={review.prefill}
@@ -376,6 +379,7 @@ export default function Page() {
             onSnap={snap}
             onType={(mealType) => setReview({ photo: null, mealType })}
             onAddMeal={() => setCaptureMenuOpen(true)}
+            onDayChange={setViewDay}
             onOpenMe={() => switchTab("me")}
             onEditMeal={(meal) => setReview({ photo: null, editMeal: meal })}
             celebrate={refresh > 0}
