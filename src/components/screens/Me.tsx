@@ -22,6 +22,7 @@ import WeightCard from "@/components/WeightCard";
 import Reminders from "@/components/Reminders";
 import AppleHealth from "@/components/AppleHealth";
 import ClaudeConnector from "@/components/ClaudeConnector";
+import CommandCenter from "@/components/CommandCenter";
 import FastingSettings from "@/components/FastingSettings";
 import ShareLink from "@/components/ShareLink";
 import SmartTarget from "@/components/SmartTarget";
@@ -374,6 +375,7 @@ export default function Me() {
         <FastingSettings />
         <AppleHealth />
         <ClaudeConnector />
+        <CommandCenter />
         <ShareLink />
       </div>
       <div className="appear flex min-w-0 flex-col gap-5">

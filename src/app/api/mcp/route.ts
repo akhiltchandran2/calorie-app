@@ -1,8 +1,18 @@
-import { asUser, currentGen, noStore, resourceMetadataUrl, unseal } from "@/lib/oauth";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import {
+  appTokenUser,
+  asUser,
+  currentGen,
+  newSession,
+  noStore,
+  resourceMetadataUrl,
+  unseal,
+} from "@/lib/oauth";
 import { TOOLS, callTool } from "@/lib/mcpTools";
 
 // Remote MCP server for the Claude connector (Streamable HTTP, stateless,
-// JSON responses). Tokens come from the OAuth flow in /api/oauth.
+// JSON responses). Tokens come from the OAuth flow in /api/oauth, or are
+// read-only app tokens from Me → Command Center (see /api/app-token).
 export const maxDuration = 60;
 
 const VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26"];
@@ -11,10 +21,39 @@ const INSTRUCTIONS =
 
 type RpcRequest = { jsonrpc?: string; id?: string | number | null; method?: string; params?: Record<string, unknown> };
 
+type Caller = { db: SupabaseClient; readOnly: boolean };
+
+// Sessions for app tokens, reused while this server instance stays warm so
+// a Command Center refresh doesn't start a new sign-in each time.
+const appSessions = new Map<string, { accessToken: string; expiresAt: number }>();
+
+async function appSession(sub: string, email: string) {
+  const cached = appSessions.get(sub);
+  if (cached && cached.expiresAt - 120 > Date.now() / 1000) return cached.accessToken;
+  const session = await newSession(email);
+  appSessions.set(sub, { accessToken: session.access_token, expiresAt: session.expires_at ?? 0 });
+  return session.access_token;
+}
+
+// Who is calling: a Claude OAuth access token, or a Command Center app token.
+// App tokens are checked against their revocation counter on every call and
+// can only read.
+async function caller(token: string | undefined): Promise<Caller | null> {
+  const access = await unseal(token, "at");
+  if (access) return (await currentGen(access.sub)) === access.gen ? { db: asUser(access.sat), readOnly: false } : null;
+  const app = await unseal(token, "app");
+  const email = app && (await appTokenUser(app));
+  if (!app || !email) {
+    if (app) appSessions.delete(app.sub);
+    return null;
+  }
+  return { db: asUser(await appSession(app.sub, email)), readOnly: true };
+}
+
 export async function POST(req: Request) {
   const token = /^Bearer\s+(\S+)$/i.exec(req.headers.get("authorization") ?? "")?.[1];
-  const access = await unseal(token, "at");
-  if (!access || (await currentGen(access.sub)) !== access.gen) {
+  const who = await caller(token);
+  if (!who) {
     return Response.json(
       { jsonrpc: "2.0", id: null, error: { code: -32001, message: "Sign in to Snap & Track to continue." } },
       {
@@ -26,7 +65,11 @@ export async function POST(req: Request) {
       },
     );
   }
+  return handle(req, who);
+}
 
+async function handle(req: Request, who: Caller) {
+  const tools = who.readOnly ? TOOLS.filter((t) => t.annotations.readOnlyHint) : TOOLS;
   let message: RpcRequest;
   try {
     message = await req.json();
@@ -53,12 +96,12 @@ export async function POST(req: Request) {
     case "ping":
       return result(id, {});
     case "tools/list":
-      return result(id, { tools: TOOLS });
+      return result(id, { tools });
     case "tools/call": {
       const name = String(message.params?.name ?? "");
       const args = (message.params?.arguments ?? {}) as Record<string, unknown>;
-      if (!TOOLS.some((t) => t.name === name)) return rpcError(id, -32602, `Unknown tool: ${name}`);
-      return result(id, await callTool(asUser(access.sat), name, args));
+      if (!tools.some((t) => t.name === name)) return rpcError(id, -32602, `Unknown tool: ${name}`);
+      return result(id, await callTool(who.db, name, args));
     }
     default:
       return rpcError(id, -32601, `Method not found: ${message.method}`);

@@ -30,7 +30,9 @@ type Sealed =
       exp: number;
     }
   | { t: "at"; sub: string; gen: number; sat: string; exp: number }
-  | { t: "rt"; sub: string; gen: number; srt: string; cid: string };
+  | { t: "rt"; sub: string; gen: number; srt: string; cid: string }
+  // Long-lived, read-only token for the user's own apps (Command Center).
+  | { t: "app"; sub: string; gen: number };
 
 // --- Sealing -----------------------------------------------------------------
 
@@ -200,6 +202,34 @@ export async function currentGen(userId: string) {
   const { data, error } = await admin().auth.admin.getUserById(userId);
   if (error || !data.user) return null;
   return genOf(data.user.app_metadata);
+}
+
+// App tokens have their own counter, so disconnecting Claude doesn't sign
+// out the Command Center, and vice versa. Making a new token revokes the old.
+const appGenOf = (meta: Record<string, unknown> | undefined) => Number(meta?.app_gen ?? 0) || 0;
+
+async function bumpAppGen(userId: string) {
+  const db = admin();
+  const { data, error } = await db.auth.admin.getUserById(userId);
+  if (error || !data.user) throw error ?? new Error("No such user");
+  const gen = appGenOf(data.user.app_metadata) + 1;
+  const { error: updateError } = await db.auth.admin.updateUserById(userId, {
+    app_metadata: { ...data.user.app_metadata, app_gen: gen },
+  });
+  if (updateError) throw updateError;
+  return gen;
+}
+export async function newAppToken(userId: string) {
+  return seal({ t: "app", sub: userId, gen: await bumpAppGen(userId) });
+}
+export async function revokeAppTokens(userId: string) {
+  await bumpAppGen(userId);
+}
+// The email of an app token's user, or null if the token was revoked.
+export async function appTokenUser(token: { sub: string; gen: number }) {
+  const { data, error } = await admin().auth.admin.getUserById(token.sub);
+  if (error || !data.user?.email || appGenOf(data.user.app_metadata) !== token.gen) return null;
+  return data.user.email;
 }
 
 export async function revokeAll(userId: string) {
