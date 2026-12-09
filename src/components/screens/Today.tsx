@@ -11,6 +11,7 @@ import {
   getDayTotals,
   getAvatarUrl,
   getActivity,
+  hasHealthKey,
   saveFavorite,
   type DayTotals,
   type Goals,
@@ -36,7 +37,7 @@ import DayRing from "@/components/ui/DayRing";
 import Coach from "@/components/Coach";
 import Planner from "@/components/Planner";
 import { FREEZES_PER_MONTH, getStreakWithFreeze } from "@/lib/insights";
-import ActivityCard from "@/components/ActivityCard";
+import ActivityCard, { SYNC_SHORTCUT } from "@/components/ActivityCard";
 import { motionEnabled } from "@/lib/prefs";
 import { feedback, haptic, play } from "@/lib/feedback";
 import { snack, useSnackError } from "@/lib/snackbar";
@@ -247,6 +248,7 @@ export default function Today({
   const [insightDays, setInsightDays] = useState<DayTotals[]>([]);
   const [email, setEmail] = useState("");
   const [avatar, setAvatar] = useState<string | null | undefined>(undefined); // undefined: loading
+  const [healthLinked, setHealthLinked] = useState(false);
   const [animatedKcal, setAnimatedKcal] = useState(0);
   // Active energy from Apple Health for the selected day; null when not synced.
   const [burned, setBurned] = useState<{ day: string; kcal: number } | null>(null);
@@ -263,6 +265,9 @@ export default function Today({
     getAvatarUrl()
       .then(setAvatar)
       .catch(() => setAvatar(null));
+    hasHealthKey()
+      .then(setHealthLinked)
+      .catch(() => setHealthLinked(false));
   }, []);
   const targetKcal = useMemo(() => totals(meals.flatMap((m) => m.meal_items)).kcal, [meals]);
   useEffect(() => {
@@ -546,9 +551,17 @@ export default function Today({
         >
           <Avatar url={avatar} initial={email.slice(0, 1).toUpperCase() || "•"} />
         </button>
-        <button aria-label="Browse history" className="icon-btn" onClick={() => setHistoryOpen(true)}>
-          <Icon name="calendar" />
-        </button>
+        <div className="flex items-center gap-2">
+          {healthLinked && (
+            // Runs the Apple Health shortcut; the Activity card reloads when the app comes back.
+            <a href={SYNC_SHORTCUT} aria-label="Sync Apple Health now" className="icon-btn" onClick={() => haptic()}>
+              <Icon name="refresh" />
+            </a>
+          )}
+          <button aria-label="Browse history" className="icon-btn" onClick={() => setHistoryOpen(true)}>
+            <Icon name="calendar" />
+          </button>
+        </div>
       </header>
       <div className="md:col-span-2">
         <p className="text-sm text-muted">

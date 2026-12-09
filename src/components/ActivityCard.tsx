@@ -17,7 +17,7 @@ function syncedText(iso: string) {
 
 // Runs the Apple Health Shortcut the setup on the Me screen installs. iOS opens
 // Shortcuts to run it; the card reloads when the app comes back to the front.
-const SYNC_SHORTCUT = `shortcuts://run-shortcut?name=${encodeURIComponent("Sync to Snap & Track")}`;
+export const SYNC_SHORTCUT = `shortcuts://run-shortcut?name=${encodeURIComponent("Sync to Snap & Track")}`;
 
 // Apple Health activity for one day, synced by the iOS Shortcut. Hidden until
 // there is something to show (or if Health sync is not set up).
