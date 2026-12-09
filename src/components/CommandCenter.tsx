@@ -6,7 +6,7 @@ import { feedback } from "@/lib/feedback";
 import { snack, snackError } from "@/lib/snackbar";
 import Icon from "@/components/ui/Icon";
 
-// Me screen: a read-only token for the Command Center app, which shows
+// Me screen: a limited token for the Command Center app, which shows
 // today's calories and protein from Snap & Track.
 export default function CommandCenter() {
   const [token, setToken] = useState("");
@@ -66,8 +66,8 @@ export default function CommandCenter() {
         <div className="min-w-0 flex-1">
           <h2 className="font-bold">Command Center</h2>
           <p className="text-xs text-muted">
-            Show calories left and protein in your Command Center app. It can read your totals but not log or
-            change anything.
+            Show calories left and protein in your Command Center app, and log your saved meals in one tap. It
+            can&apos;t log anything else, edit or delete.
           </p>
         </div>
       </div>

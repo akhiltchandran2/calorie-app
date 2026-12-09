@@ -21,7 +21,11 @@ const INSTRUCTIONS =
 
 type RpcRequest = { jsonrpc?: string; id?: string | number | null; method?: string; params?: Record<string, unknown> };
 
-type Caller = { db: SupabaseClient; readOnly: boolean };
+type Caller = { db: SupabaseClient; app: boolean };
+
+// App tokens (Command Center) get the read tools plus logging one of the
+// user's own saved meals. No free-text logging, edits or deletes.
+const APP_WRITE_TOOLS = new Set(["log_saved_meal"]);
 
 // Sessions for app tokens, reused while this server instance stays warm so
 // a Command Center refresh doesn't start a new sign-in each time.
@@ -37,17 +41,17 @@ async function appSession(sub: string, email: string) {
 
 // Who is calling: a Claude OAuth access token, or a Command Center app token.
 // App tokens are checked against their revocation counter on every call and
-// can only read.
+// get a limited tool list.
 async function caller(token: string | undefined): Promise<Caller | null> {
   const access = await unseal(token, "at");
-  if (access) return (await currentGen(access.sub)) === access.gen ? { db: asUser(access.sat), readOnly: false } : null;
+  if (access) return (await currentGen(access.sub)) === access.gen ? { db: asUser(access.sat), app: false } : null;
   const app = await unseal(token, "app");
   const email = app && (await appTokenUser(app));
   if (!app || !email) {
     if (app) appSessions.delete(app.sub);
     return null;
   }
-  return { db: asUser(await appSession(app.sub, email)), readOnly: true };
+  return { db: asUser(await appSession(app.sub, email)), app: true };
 }
 
 export async function POST(req: Request) {
@@ -69,7 +73,7 @@ export async function POST(req: Request) {
 }
 
 async function handle(req: Request, who: Caller) {
-  const tools = who.readOnly ? TOOLS.filter((t) => t.annotations.readOnlyHint) : TOOLS;
+  const tools = who.app ? TOOLS.filter((t) => t.annotations.readOnlyHint || APP_WRITE_TOOLS.has(t.name)) : TOOLS;
   let message: RpcRequest;
   try {
     message = await req.json();

@@ -1,7 +1,7 @@
 import { newAppToken, noStore, revokeAppTokens, userFromBearer } from "@/lib/oauth";
 
-// Read-only token for the user's Command Center app, which calls
-// /api/mcp (get_day and the other read tools) from its server.
+// Limited token for the user's Command Center app, which calls /api/mcp
+// (the read tools plus log_saved_meal) from its server.
 // POST makes a new token and revokes the previous one; DELETE revokes it.
 
 export async function POST(req: Request) {

@@ -31,7 +31,7 @@ type Sealed =
     }
   | { t: "at"; sub: string; gen: number; sat: string; exp: number }
   | { t: "rt"; sub: string; gen: number; srt: string; cid: string }
-  // Long-lived, read-only token for the user's own apps (Command Center).
+  // Long-lived, limited token for the user's own apps (Command Center): read tools plus log_saved_meal.
   | { t: "app"; sub: string; gen: number };
 
 // --- Sealing -----------------------------------------------------------------
