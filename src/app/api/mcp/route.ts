@@ -31,12 +31,35 @@ const APP_WRITE_TOOLS = new Set(["log_saved_meal"]);
 // a Command Center refresh doesn't start a new sign-in each time.
 const appSessions = new Map<string, { accessToken: string; expiresAt: number }>();
 
+// Sign-ins in progress, so parallel calls share one. Each new magic link
+// cancels the one before it, so parallel sign-ins fail all but the last.
+const starting = new Map<string, Promise<string>>();
+
 async function appSession(sub: string, email: string) {
   const cached = appSessions.get(sub);
   if (cached && cached.expiresAt - 120 > Date.now() / 1000) return cached.accessToken;
-  const session = await newSession(email);
-  appSessions.set(sub, { accessToken: session.access_token, expiresAt: session.expires_at ?? 0 });
-  return session.access_token;
+  let pending = starting.get(sub);
+  if (!pending) {
+    pending = startAppSession(sub, email).finally(() => starting.delete(sub));
+    starting.set(sub, pending);
+  }
+  return pending;
+}
+
+// Other server instances can still cancel our link mid-sign-in, so try again
+// after a short random wait.
+async function startAppSession(sub: string, email: string) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const session = await newSession(email);
+      appSessions.set(sub, { accessToken: session.access_token, expiresAt: session.expires_at ?? 0 });
+      return session.access_token;
+    } catch (err) {
+      const expired = (err as { code?: string })?.code === "otp_expired";
+      if (!expired || attempt >= 3) throw err;
+      await new Promise((r) => setTimeout(r, 150 + Math.random() * 450));
+    }
+  }
 }
 
 // Who is calling: a Claude OAuth access token, or a Command Center app token.
@@ -48,7 +71,10 @@ async function caller(token: string | undefined): Promise<Caller | null> {
   const app = await unseal(token, "app");
   const email = app && (await appTokenUser(app));
   if (!app || !email) {
-    if (app) appSessions.delete(app.sub);
+    if (app) {
+      appSessions.delete(app.sub);
+      console.warn("[mcp] Command Center token was replaced or turned off");
+    }
     return null;
   }
   return { db: asUser(await appSession(app.sub, email)), app: true };
