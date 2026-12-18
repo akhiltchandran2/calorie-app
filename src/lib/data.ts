@@ -56,6 +56,19 @@ export const DEFAULT_GOALS: Goals = {
   goal_fat_g: 65,
 };
 
+// Refresh the public widget feed (/api/widget) after a change. Runs in the background:
+// a failure never affects the save, and the next change tries again.
+function refreshWidget() {
+  void supabase.auth
+    .getSession()
+    .then(({ data }) =>
+      data.session
+        ? fetch("/api/widget", { method: "POST", headers: { authorization: `Bearer ${data.session.access_token}` } })
+        : undefined,
+    )
+    .catch(() => {});
+}
+
 export async function getGoals(): Promise<Goals> {
   const { data, error } = await supabase
     .from("profiles")
@@ -73,6 +86,7 @@ export async function updateGoals(goals: Goals) {
   if (!user) throw new Error("Sign in to save your goals.");
   const { error } = await supabase.from("profiles").upsert({ id: user.id, ...goals });
   if (error) throw error;
+  refreshWidget();
 }
 // True when a query failed because a table or column from a migration the
 // user has not run yet is missing.
@@ -125,6 +139,7 @@ export async function deleteMeal(meal: Meal) {
   }
   const { error } = await supabase.from("meals").delete().eq("id", meal.id);
   if (error) throw error;
+  refreshWidget();
 }
 
 const round1 = (n: number) => Math.round(Number(n || 0) * 10) / 10;
@@ -163,6 +178,7 @@ export async function saveMeal(id: string | null, meal: MealInput): Promise<stri
     p_items: items,
   });
   if (error) throw error;
+  refreshWidget();
   return data as string;
 }
 
