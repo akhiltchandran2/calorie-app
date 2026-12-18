@@ -37,6 +37,21 @@ Stack: Next.js 16 (PWA), Supabase (Postgres, Auth, Storage), Gemini vision API, 
 3. Add the Vercel URL to Supabase **Authentication > URL Configuration** (Site URL and Redirect URLs).
 4. Open the URL on your phone, then **Share > Add to Home Screen**. The camera works from the home-screen app.
 
+## Widget feed
+
+`GET /api/widget` returns a small public JSON summary for Home Screen widgets. No sign-in, key or id is needed, and CORS is open, so anyone who knows the URL can read it.
+
+```json
+{ "date": "2026-12-16", "month": "2026-12", "kcal": 1450, "goalKcal": 2000, "remainingKcal": 550,
+  "proteinG": 82, "goalProteinG": 120, "carbsG": 160, "goalCarbsG": 220, "fatG": 48, "goalFatG": 65,
+  "dailyAverageKcal": 1890, "lastMonthAverageKcal": 1960, "daily": [1820, 2100, 1450], "lastMonthDaily": [1900, 2010],
+  "updatedAt": "2026-12-16T07:30:00.000Z" }
+```
+
+`daily` and `lastMonthDaily` are calories eaten on each day (0 for a day with nothing logged). Averages count only days with something logged, like the app. The feed never contains meal names, foods, photos, notes, weight or Apple Health data.
+
+It is saved in plain JSON to Cloudflare Workers KV (key `snap-track-widget.json`) whenever a meal is logged, changed or deleted, or the goals change: from the app, Claude, the Command Center and the Siri Shortcut. The GET serves the saved copy (cached for 60 seconds). Set `CF_ACCOUNT_ID`, `CF_KV_NAMESPACE_ID` and `CF_API_TOKEN` (Workers KV Storage: Edit) in Vercel. Only the server holds the token, so only the app can write.
+
 ## Security model
 
 - Row Level Security on every table and on the photo bucket: rows and photos are readable only by their owner.

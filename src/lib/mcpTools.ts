@@ -101,11 +101,15 @@ export const TOOLS = [
 
 class ToolError extends Error {}
 
+const WRITE_TOOLS = new Set(["log_meal", "log_saved_meal"]);
+
 export async function callTool(db: SupabaseClient, name: string, args: Record<string, unknown>) {
   try {
     const handler = HANDLERS[name];
     const result = handler ? await handler(db, args) : null;
     if (!result) return { content: [{ type: "text", text: `Unknown tool: ${name}` }], isError: true };
+    // A meal was logged (Claude, Command Center or the Siri Shortcut): refresh the public widget feed.
+    if (WRITE_TOOLS.has(name)) await (await import("@/lib/widget")).refreshWidget(db);
     return { content: [{ type: "text", text: JSON.stringify(result) }], structuredContent: result };
   } catch (e) {
     if (!(e instanceof ToolError)) console.error("mcp tool failed", name, e);
