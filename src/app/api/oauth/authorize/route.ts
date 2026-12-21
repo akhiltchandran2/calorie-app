@@ -1,4 +1,4 @@
-import { CODE_TTL, checkAuthorize, noStore, seal, unseal, userFromBearer, type AuthorizeParams } from "@/lib/oauth";
+import { CODE_TTL, checkAuthorize, noStore, origin, seal, unseal, userFromBearer, type AuthorizeParams } from "@/lib/oauth";
 
 // Backs the consent page at /oauth/authorize.
 //   { intent: "check", params }  -> is the request valid, who is asking
@@ -20,7 +20,7 @@ export async function POST(req: Request) {
 
   const back = new URL(params.redirect_uri);
   if (params.state) back.searchParams.set("state", params.state);
-  back.searchParams.set("iss", new URL(req.url).origin);
+  back.searchParams.set("iss", origin(req));
 
   if (body.intent === "deny") {
     back.searchParams.set("error", "access_denied");

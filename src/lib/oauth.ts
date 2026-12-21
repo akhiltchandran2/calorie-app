@@ -292,7 +292,14 @@ export const SCOPE = "meals";
 
 // --- URLs ----------------------------------------------------------------------
 
-export const origin = (req: Request) => new URL(req.url).origin;
+// The public origin, from the proxy's headers: behind Cloud Run, req.url names the
+// server's own bind address (0.0.0.0:8080), not the address people use.
+export const origin = (req: Request) => {
+  const url = new URL(req.url);
+  const host = req.headers.get("x-forwarded-host")?.split(",")[0].trim() || req.headers.get("host") || url.host;
+  const proto = req.headers.get("x-forwarded-proto")?.split(",")[0].trim() || url.protocol.replace(":", "");
+  return `${proto}://${host}`;
+};
 export const mcpUrl = (req: Request) => `${origin(req)}/api/mcp`;
 export const resourceMetadataUrl = (req: Request) =>
   `${origin(req)}/.well-known/oauth-protected-resource/api/mcp`;
