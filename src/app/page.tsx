@@ -113,6 +113,10 @@ export default function Page() {
     const scroller = document.querySelector<HTMLElement>("[data-scroller]");
     if (scroller) scroller.scrollTop = tabScroll.current[tab];
   }, [tab]);
+  // The worker also shows a clear notice if Vercel pauses the app for its usage limit (public/sw.js).
+  useEffect(() => {
+    navigator.serviceWorker?.register("/sw.js").catch(() => {});
+  }, []);
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
       setSession(data.session);

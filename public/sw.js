@@ -1,3 +1,7 @@
+// Shows a notice if Vercel pauses the app for its usage limit (public/vercel-paused-sw.js).
+importScripts("/vercel-paused-sw.js");
+self.vercelPauseGuard("Snap & Track", null);
+
 self.addEventListener("push", (event) => {
   let payload = {};
   try {
