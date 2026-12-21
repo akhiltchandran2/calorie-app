@@ -4,7 +4,7 @@ import { connection } from "next/server";
 export async function GET() {
   await connection(); // evaluate per request, never prerender
   return Response.json(
-    { version: process.env.VERCEL_GIT_COMMIT_SHA ?? "dev" },
+    { version: process.env.NEXT_PUBLIC_BUILD_ID ?? "dev" },
     { headers: { "cache-control": "no-store" } },
   );
 }
