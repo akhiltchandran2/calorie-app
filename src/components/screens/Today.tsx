@@ -223,6 +223,7 @@ export default function Today({
   onOpenMe,
   celebrate,
   reloadToken = 0,
+  initialDay,
   active,
 }: {
   onSnap: (mealType?: MealType) => void;
@@ -236,11 +237,17 @@ export default function Today({
   celebrate: number;
   // Goes up when the meals changed elsewhere (Review saved): reload quietly.
   reloadToken?: number;
+  // YYYY-MM-DD to open on (a pull to refresh keeps the day being viewed).
+  initialDay?: string;
   // False while the Me tab is shown. This screen stays mounted then.
   active: boolean;
 }) {
   const stickyColumn = useStickyColumn<HTMLDivElement>();
-  const [selected, setSelected] = useState(() => startOfDay(new Date())),
+  const [selected, setSelected] = useState(() =>
+      initialDay && /^\d{4}-\d{2}-\d{2}$/.test(initialDay)
+        ? startOfDay(new Date(`${initialDay}T12:00`))
+        : startOfDay(new Date()),
+    ),
     [meals, setMeals] = useState<Meal[]>([]),
     // The day before the selected one, for "same as yesterday".
     [prevMeals, setPrevMeals] = useState<Meal[]>([]),
