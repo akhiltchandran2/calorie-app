@@ -22,6 +22,7 @@ const Food = z.object({
 const Context = z.object({
   todayFoods: z.array(Food).max(25).default([]),
   today: z.object({
+    dayScore: z.number().int().min(1).max(10).optional(),
     goals: z.object({ kcal: z.number(), protein_g: z.number() }),
     consumed: z.object({ kcal: z.number(), protein_g: z.number() }),
     remaining: z.object({ kcal: z.number(), protein_g: z.number() }),
@@ -53,7 +54,7 @@ const SYSTEM = `You are Coach, the food assistant inside Snap & Track, a calorie
 How to answer:
 - Answer only from the supplied log and goals, and say so when the log doesn't have the information.
 - When asked about a food or meal, open with a one-line verdict that uses its rating (for example "8/10, a strong pick for your plan"), then say what it does to today: calories and protein it used, and what is left after it. Explain the rating in plain words from its numbers (protein per calorie, fibre, sugar, salt, portion size). If it scored 5 or lower, offer one practical swap or portion change, preferably a Kerala or Indian food.
-- When asked to rate the day, give an overall score out of 10, name the best and weakest food by rating, and say what would close the protein gap.
+- When asked to rate the day, use today.dayScore as the overall score out of 10 when it is there, name the best and weakest food by rating, and say what would close the protein gap.
 - Give concrete Indian food suggestions with rough kcal and protein when relevant.
 - Keep answers to 2-5 short sentences. Plain text, no markdown, no lists unless asked.
 - Do not give medical advice or diagnose; for medical questions, suggest a doctor. Never shame the user.

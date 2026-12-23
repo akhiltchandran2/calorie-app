@@ -252,9 +252,14 @@ export default function Review({
     });
   }
 
+  // Two quick taps on Log it could both start a save before the button re-renders
+  // as disabled, logging the meal twice. The ref closes that gap.
+  const savingRef = useRef(false);
   async function save() {
+    if (savingRef.current) return;
     const valid = items.filter((i) => i.name.trim());
     if (valid.length === 0) return setError("Add at least one named item.");
+    savingRef.current = true;
     setStatus("saving");
     setError("");
     try {
@@ -288,6 +293,8 @@ export default function Review({
     } catch (e) {
       setError(e instanceof Error ? e.message : "Save failed");
       setStatus("ready");
+    } finally {
+      savingRef.current = false;
     }
   }
 

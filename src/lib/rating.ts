@@ -30,6 +30,8 @@ const clamp = (value: number, min: number, max: number) => Math.min(max, Math.ma
 export function rateFood(
   food: RatableFood,
   goals: Pick<Goals, "goal_kcal" | "goal_protein_g"> = DEFAULT_GOALS,
+  // "day": the food is a whole day's total, so judge it against the goal, not as a portion.
+  scope: "food" | "day" = "food",
 ): Rating {
   const kcal = Math.max(0, Number(food.kcal) || 0);
   const protein = Math.max(0, Number(food.protein_g) || 0);
@@ -88,16 +90,24 @@ export function rateFood(
     bad.push([1, "Salty"]);
   }
 
-  // Portion against the whole day.
   const share = goals.goal_kcal > 0 ? kcal / goals.goal_kcal : 0;
-  if (share > 0.4) {
-    score -= 1.5;
-    bad.push([1.5, "Big share of the day"]);
-  } else if (share > 0.25) score -= 0.5;
+  if (scope === "day") {
+    // A day is judged on going over the calorie goal, not on its size.
+    if (share > 1.1) {
+      score -= 1.5;
+      bad.push([1.5, "Over your calories"]);
+    }
+  } else {
+    // Portion against the whole day.
+    if (share > 0.4) {
+      score -= 1.5;
+      bad.push([1.5, "Big share of the day"]);
+    } else if (share > 0.25) score -= 0.5;
 
-  // A small item (a chai, a biscuit) moves the day only a little, so its score is
-  // pulled halfway towards neutral.
-  if (kcal < 120) score = (score + 6) / 2;
+    // A small item (a chai, a biscuit) moves the day only a little, so its score is
+    // pulled halfway towards neutral.
+    if (kcal < 120) score = (score + 6) / 2;
+  }
 
   const final = Math.round(clamp(score, 1, 10));
   const sorted = (list: [number, string][]) => list.sort((a, b) => b[0] - a[0]).map(([, text]) => text);
@@ -112,6 +122,7 @@ export function rateFood(
 export function rateMeal(
   items: RatableFood[],
   goals?: Pick<Goals, "goal_kcal" | "goal_protein_g">,
+  scope: "food" | "day" = "food",
 ): Rating | null {
   const real = items.filter((item) => Number(item.kcal) > 0);
   if (!real.length) return null;
@@ -126,7 +137,7 @@ export function rateMeal(
     }),
     { kcal: 0, protein_g: 0, fat_g: 0, fiber_g: 0, sugar_g: 0, sodium_mg: 0 },
   );
-  return rateFood(sum, goals);
+  return rateFood(sum, goals, scope);
 }
 
 // Goals for ratings, read once per app session.

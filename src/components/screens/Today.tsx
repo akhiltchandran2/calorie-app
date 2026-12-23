@@ -221,6 +221,7 @@ export default function Today({
   onEditMeal,
   onOpenMe,
   celebrate,
+  reloadToken = 0,
   active,
 }: {
   onSnap: (mealType?: MealType) => void;
@@ -230,7 +231,10 @@ export default function Today({
   onDayChange?: (day: string | undefined) => void;
   onEditMeal?: (meal: Meal) => void;
   onOpenMe: () => void;
-  celebrate: boolean;
+  // Goes up after each meal is logged or edited: pops the ring once more.
+  celebrate: number;
+  // Goes up when the meals changed elsewhere (Review saved): reload quietly.
+  reloadToken?: number;
   // False while the Me tab is shown. This screen stays mounted then.
   active: boolean;
 }) {
@@ -333,7 +337,12 @@ export default function Today({
         weekEnd.setDate(weekEnd.getDate() + 7);
         const prevStart = new Date(selected);
         prevStart.setDate(prevStart.getDate() - 1);
-        const [m, g, w, s, p] = await Promise.all([
+        // The 14 days behind the insights load alongside the rest instead of after it.
+        const insightsEnd = startOfDay(new Date());
+        insightsEnd.setDate(insightsEnd.getDate() + 1);
+        const insightsStart = new Date(insightsEnd);
+        insightsStart.setDate(insightsStart.getDate() - 14);
+        const [m, g, w, s, p, insights] = await Promise.all([
           getMeals(selected, end),
           getGoals(),
           // The strip shows at least the last 90 days, plus the selected week.
@@ -343,6 +352,7 @@ export default function Today({
           ),
           getStreakWithFreeze(),
           getMeals(prevStart, selected).catch(() => [] as Meal[]),
+          getDayTotals(insightsStart, insightsEnd),
         ]);
         if (stale()) return;
         setMeals(m);
@@ -350,12 +360,6 @@ export default function Today({
         setGoals(g);
         setDayKcal(w);
         setStreakInfo(s);
-        const insightsEnd = startOfDay(new Date());
-        insightsEnd.setDate(insightsEnd.getDate() + 1);
-        const insightsStart = new Date(insightsEnd);
-        insightsStart.setDate(insightsStart.getDate() - 14);
-        const insights = await getDayTotals(insightsStart, insightsEnd);
-        if (stale()) return;
         setInsightDays(insights);
         loadedOnce.current = true;
       } catch (e) {
@@ -370,6 +374,14 @@ export default function Today({
     // eslint-disable-next-line react-hooks/set-state-in-effect -- load selected day and dashboard data
     void load();
   }, [load]);
+  // A meal saved in Review: reload in place, keeping the day, scroll and numbers on screen.
+  const lastReload = useRef(reloadToken);
+  useEffect(() => {
+    if (reloadToken === lastReload.current) return;
+    lastReload.current = reloadToken;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- refresh after a save elsewhere
+    void load({ quiet: true });
+  }, [reloadToken, load]);
   useEffect(() => {
     let live = true;
     const key = dayKey(selected);
@@ -768,7 +780,12 @@ export default function Today({
               aria-label={`Show ${showEaten ? "calories left" : "calories eaten"}`}
               className="only-classic rounded-3xl"
             >
-              <Gauge value={day.kcal} goal={goals.goal_kcal} className={celebrate ? "ring-pop" : ""}>
+              <Gauge
+                key={`gauge-${celebrate}`}
+                value={day.kcal}
+                goal={goals.goal_kcal}
+                className={celebrate > 0 ? "ring-pop" : ""}
+              >
                 <div className="text-[56px] font-black leading-none tabular-nums">
                   {Math.round(showEaten ? animatedKcal : Math.abs(goals.goal_kcal - animatedKcal))}
                 </div>
@@ -913,7 +930,24 @@ export default function Today({
         />
         <section key={`meals-${dayKey(selected)}`} className="appear flex flex-col gap-3" aria-label="Meals">
           <div className="flex items-center justify-between gap-3">
-            <h2 className="text-xl font-extrabold">Meals</h2>
+            <h2 className="flex items-center gap-2 text-xl font-extrabold">
+              Meals
+              {!loading &&
+                (() => {
+                  // The day as a whole, scored like a single food (calorie-weighted).
+                  const dayRating = rateMeal(
+                    meals.flatMap((m) => m.meal_items),
+                    goals,
+                    "day",
+                  );
+                  return dayRating ? (
+                    <span className="text-sm font-semibold text-muted">
+                      <span className="sr-only">Day score</span>
+                      <RatingChip rating={dayRating} full />
+                    </span>
+                  ) : null;
+                })()}
+            </h2>
             {!loading && meals.length > 0 && (
               <button
                 type="button"
