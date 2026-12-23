@@ -333,8 +333,11 @@ export default function Today({
   // response for a day swiped past could land under the day now shown.
   const loadId = useRef(0);
   const loadedOnce = useRef(false);
+  // The date strip's calories, goals, streak and insights cover a range of days, so
+  // switching days inside that range only needs the new day's meals.
+  const stripRange = useRef<[number, number] | null>(null);
   const load = useCallback(
-    async (opts?: { quiet?: boolean }) => {
+    async (opts?: { quiet?: boolean; dayOnly?: boolean }) => {
       const id = ++loadId.current;
       const stale = () => id !== loadId.current;
       // A quiet reload (after an edit, delete or re-log) keeps the numbers on screen
@@ -348,30 +351,39 @@ export default function Today({
         weekEnd.setDate(weekEnd.getDate() + 7);
         const prevStart = new Date(selected);
         prevStart.setDate(prevStart.getDate() - 1);
-        // The 14 days behind the insights load alongside the rest instead of after it.
-        const insightsEnd = startOfDay(new Date());
-        insightsEnd.setDate(insightsEnd.getDate() + 1);
+        const today = startOfDay(new Date()).getTime();
+        // The strip shows at least the last 90 days, plus the selected week.
+        const stripFrom = Math.min(monday.getTime(), today - 89 * 86400000);
+        const stripTo = Math.max(weekEnd.getTime(), today + 86400000);
+        const range = stripRange.current;
+        const reuse = !!opts?.dayOnly && !!range && stripFrom >= range[0] && stripTo <= range[1];
+        // The 14 days behind the insights.
+        const insightsEnd = new Date(today + 86400000);
         const insightsStart = new Date(insightsEnd);
         insightsStart.setDate(insightsStart.getDate() - 14);
-        const [m, g, w, s, p, insights] = await Promise.all([
+        const [m, p, rest] = await Promise.all([
           getMeals(selected, end),
-          getGoals(),
-          // The strip shows at least the last 90 days, plus the selected week.
-          getWeekKcal(
-            new Date(Math.min(monday.getTime(), startOfDay(new Date()).getTime() - 89 * 86400000)),
-            new Date(Math.max(weekEnd.getTime(), startOfDay(new Date()).getTime() + 86400000)),
-          ),
-          getStreakWithFreeze(),
           getMeals(prevStart, selected).catch(() => [] as Meal[]),
-          getDayTotals(insightsStart, insightsEnd),
+          reuse
+            ? null
+            : Promise.all([
+                getGoals(),
+                getWeekKcal(new Date(stripFrom), new Date(stripTo)),
+                getStreakWithFreeze(),
+                getDayTotals(insightsStart, insightsEnd),
+              ]),
         ]);
         if (stale()) return;
         setMeals(m);
         setPrevMeals(p);
-        setGoals(g);
-        setDayKcal(w);
-        setStreakInfo(s);
-        setInsightDays(insights);
+        if (rest) {
+          const [g, w, s, insights] = rest;
+          setGoals(g);
+          setDayKcal(w);
+          setStreakInfo(s);
+          setInsightDays(insights);
+          stripRange.current = [stripFrom, stripTo];
+        }
         loadedOnce.current = true;
       } catch (e) {
         if (!stale()) setError(e instanceof Error ? e.message : "Couldn't load your meals.");
@@ -382,8 +394,9 @@ export default function Today({
     [selected, monday],
   );
   useEffect(() => {
+    // Moving to another day only fetches that day once the dashboard has loaded.
     // eslint-disable-next-line react-hooks/set-state-in-effect -- load selected day and dashboard data
-    void load();
+    void load(loadedOnce.current ? { dayOnly: true } : undefined);
   }, [load]);
   // A meal saved in Review: reload in place, keeping the day, scroll and numbers on screen.
   const lastReload = useRef(reloadToken);
