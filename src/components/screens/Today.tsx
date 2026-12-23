@@ -111,6 +111,7 @@ function MinimalHero({
   showEaten,
   onFlip,
   animatedKcal,
+  overIsBad = true,
 }: {
   kcal: number;
   left: number;
@@ -121,6 +122,8 @@ function MinimalHero({
   showEaten: boolean;
   onFlip: () => void;
   animatedKcal: number;
+  // False on a bulk while only a little over: going over is the point then.
+  overIsBad?: boolean;
 }) {
   const pill =
     "rounded-full bg-black/10 px-2.5 py-0.5 text-[11px] font-semibold tracking-wide dark:bg-white/15";
@@ -138,12 +141,12 @@ function MinimalHero({
         className="mt-4 block text-left"
       >
         <span
-          className={`block text-[88px] font-light leading-[0.9] tracking-[-0.06em] ${left < 0 ? "text-danger" : "text-brand"}`}
+          className={`block text-[88px] font-light leading-[0.9] tracking-[-0.06em] ${left < 0 && overIsBad ? "text-danger" : "text-brand"}`}
         >
           {Math.round(showEaten ? animatedKcal : Math.abs(goals.goal_kcal - animatedKcal)).toLocaleString()}
         </span>
         <span
-          className={`mt-2 flex items-center gap-1 text-sm ${left < 0 ? "font-semibold text-danger" : "text-muted"}`}
+          className={`mt-2 flex items-center gap-1 text-sm ${left < 0 && overIsBad ? "font-semibold text-danger" : "text-muted"}`}
         >
           {showEaten ? "kcal eaten" : left >= 0 ? "kcal left" : "kcal over"}
         </span>
@@ -420,6 +423,8 @@ export default function Today({
   const mealScores = useMemo(() => scoreDayMeals(meals, goals, plan), [meals, goals, plan]);
   const day = totals(meals.flatMap((m) => m.meal_items)),
     left = goals.goal_kcal - day.kcal;
+  // On a bulk, up to 15% over the target is fine and isn't shown in red.
+  const overIsBad = plan !== "gain" || left < -goals.goal_kcal * 0.15;
   const selectedIsToday = dayKey(selected) === dayKey(new Date());
   const selectedKey = dayKey(selected);
   useEffect(() => {
@@ -783,6 +788,7 @@ export default function Today({
               showEaten={showEaten}
               onFlip={() => setShowEaten((v) => !v)}
               animatedKcal={animatedKcal}
+              overIsBad={overIsBad}
             />
             <button
               onClick={() => setShowEaten((v) => !v)}
@@ -794,13 +800,14 @@ export default function Today({
                 key={`gauge-${celebrate}`}
                 value={day.kcal}
                 goal={goals.goal_kcal}
+                overIsBad={overIsBad}
                 className={celebrate > 0 ? "ring-pop" : ""}
               >
                 <div className="text-[56px] font-black leading-none tabular-nums">
                   {Math.round(showEaten ? animatedKcal : Math.abs(goals.goal_kcal - animatedKcal))}
                 </div>
                 <div
-                  className={`text-sm font-semibold ${!showEaten && left < 0 ? "text-danger" : "text-muted"}`}
+                  className={`text-sm font-semibold ${!showEaten && left < 0 && overIsBad ? "text-danger" : "text-muted"}`}
                 >
                   {showEaten ? "kcal eaten" : left >= 0 ? "kcal left" : "kcal over"}
                 </div>
