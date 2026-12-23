@@ -5,6 +5,7 @@ import type { Goals } from "@/lib/data";
 import { getWeekSummary, type WeekSummary } from "@/lib/insights";
 import DayRing from "@/components/ui/DayRing";
 import Icon from "@/components/ui/Icon";
+import { usePlan } from "@/lib/goalPlan";
 
 // Which week to recap: on Sunday, the week ending today; Monday to
 // Wednesday, last week. Other days, none.
@@ -13,7 +14,8 @@ function recapWeek(now = new Date()) {
   if (weekday > 3) return null;
   const end = new Date(now);
   end.setHours(0, 0, 0, 0);
-  if (weekday === 0) end.setDate(end.getDate() + 1); // through today
+  if (weekday === 0)
+    end.setDate(end.getDate() + 1); // through today
   else end.setDate(end.getDate() - (weekday - 1)); // through last Sunday
   return { end, thisWeek: weekday === 0 };
 }
@@ -23,12 +25,21 @@ const parseDay = (key: string) => {
   return new Date(y, m - 1, d);
 };
 
-export default function WeeklySummary({ goals, onSelectDay }: { goals: Goals; onSelectDay: (date: Date) => void }) {
+export default function WeeklySummary({
+  goals,
+  onSelectDay,
+}: {
+  goals: Goals;
+  onSelectDay: (date: Date) => void;
+}) {
   const [week] = useState(recapWeek);
   const [summary, setSummary] = useState<WeekSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [dismissed, setDismissed] = useState(false);
+  // On a bulk, falling short of the calories is the miss, not going over.
+  const { plan } = usePlan();
+  const bulking = plan === "gain";
   const weekKey = week ? `weekly-summary-dismissed-${week.end.toLocaleDateString("en-CA")}` : "";
 
   useEffect(() => {
@@ -94,7 +105,7 @@ export default function WeeklySummary({ goals, onSelectDay }: { goals: Goals; on
       <div className="grid grid-cols-7 gap-1">
         {summary.days.map((day) => {
           const date = parseDay(day.date);
-          const over = day.kcal > goals.goal_kcal * 1.05;
+          const over = !bulking && day.kcal > goals.goal_kcal * 1.05;
           const label = date.toLocaleDateString(undefined, { weekday: "long" });
           const state = day.meals
             ? `${Math.round(day.kcal).toLocaleString()} kcal${over ? ", over budget" : ""}`
@@ -129,12 +140,28 @@ export default function WeeklySummary({ goals, onSelectDay }: { goals: Goals; on
         <p className="rounded-xl bg-surface-2 p-2">
           Average protein <b>{Math.round(summary.averageProtein)} g</b>
         </p>
-        <p className="rounded-xl bg-surface-2 p-2">
-          Over budget{" "}
-          <b className={summary.overDays ? "text-danger" : undefined}>
-            {summary.overDays} {summary.overDays === 1 ? "day" : "days"}
-          </b>
-        </p>
+        {bulking ? (
+          (() => {
+            const short = summary.days.filter(
+              (day) => day.meals > 0 && day.kcal < goals.goal_kcal * 0.9,
+            ).length;
+            return (
+              <p className="rounded-xl bg-surface-2 p-2">
+                Under target{" "}
+                <b className={short ? "text-danger" : undefined}>
+                  {short} {short === 1 ? "day" : "days"}
+                </b>
+              </p>
+            );
+          })()
+        ) : (
+          <p className="rounded-xl bg-surface-2 p-2">
+            Over budget{" "}
+            <b className={summary.overDays ? "text-danger" : undefined}>
+              {summary.overDays} {summary.overDays === 1 ? "day" : "days"}
+            </b>
+          </p>
+        )}
         <p className="rounded-xl bg-surface-2 p-2">
           Protein goal{" "}
           <b>
@@ -145,8 +172,8 @@ export default function WeeklySummary({ goals, onSelectDay }: { goals: Goals; on
       {summary.frozenDays.length > 0 && (
         <p className="flex items-center gap-1.5 text-xs text-muted">
           <Icon name="snowflake" size={14} />
-          {summary.frozenDays.length} missed {summary.frozenDays.length === 1 ? "day was" : "days were"} frozen,
-          so your streak kept going
+          {summary.frozenDays.length} missed {summary.frozenDays.length === 1 ? "day was" : "days were"}{" "}
+          frozen, so your streak kept going
         </p>
       )}
       {summary.trendWeightChange !== null && (
