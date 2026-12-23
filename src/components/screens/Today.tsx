@@ -112,6 +112,7 @@ function MinimalHero({
   onFlip,
   animatedKcal,
   overIsBad = true,
+  goalLabel = "Budget",
 }: {
   kcal: number;
   left: number;
@@ -124,13 +125,15 @@ function MinimalHero({
   animatedKcal: number;
   // False on a bulk while only a little over: going over is the point then.
   overIsBad?: boolean;
+  // "Target" on a bulk, where the goal is a number to reach.
+  goalLabel?: string;
 }) {
   const pill =
     "rounded-full bg-black/10 px-2.5 py-0.5 text-[11px] font-semibold tracking-wide dark:bg-white/15";
   return (
     <div className="only-minimal w-full">
       <p className="text-sm leading-tight">
-        Budget
+        {goalLabel}
         <br />
         <span className="text-muted">{goals.goal_kcal.toLocaleString()} kcal a day</span>
       </p>
@@ -802,6 +805,7 @@ export default function Today({
               onFlip={() => setShowEaten((v) => !v)}
               animatedKcal={animatedKcal}
               overIsBad={overIsBad}
+              goalLabel={plan === "gain" ? "Target" : "Budget"}
             />
             <button
               onClick={() => setShowEaten((v) => !v)}
@@ -825,7 +829,7 @@ export default function Today({
                   {showEaten ? "kcal eaten" : left >= 0 ? "kcal left" : "kcal over"}
                 </div>
                 <div className="mt-1 text-xs font-semibold text-muted">
-                  Budget: {goals.goal_kcal.toLocaleString()} kcal
+                  {plan === "gain" ? "Target" : "Budget"}: {goals.goal_kcal.toLocaleString()} kcal
                 </div>
               </Gauge>
             </button>

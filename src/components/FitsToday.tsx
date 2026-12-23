@@ -11,7 +11,7 @@ import { scoreMeal, useRatingGoals } from "@/lib/rating";
 import { usePlan } from "@/lib/goalPlan";
 
 // Rough high-protein options, used when no saved meal fits what's left.
-const PROTEIN_IDEAS: { name: string; kcal: number; protein: number }[] = [
+const PROTEIN_IDEAS: { name: string; kcal: number; protein: number; bulk?: boolean }[] = [
   { name: "6 egg whites", kcal: 100, protein: 22 },
   { name: "Whey with water, 1 scoop", kcal: 120, protein: 24 },
   { name: "Greek yogurt, 200 g", kcal: 150, protein: 18 },
@@ -21,6 +21,11 @@ const PROTEIN_IDEAS: { name: string; kcal: number; protein: number }[] = [
   { name: "Tawa fish fry, 150 g", kcal: 280, protein: 32 },
   { name: "Paneer bhurji, 100 g paneer", kcal: 300, protein: 19 },
   { name: "Kadala curry, 1 katori", kcal: 210, protein: 11 },
+  // Denser picks that help a bulk reach its calories too.
+  { name: "Banana peanut butter milkshake", kcal: 450, protein: 20, bulk: true },
+  { name: "Chicken biryani, half plate, with raita", kcal: 520, protein: 30, bulk: true },
+  { name: "2 egg omelette with 2 chapatis", kcal: 420, protein: 20, bulk: true },
+  { name: "Whey with milk and oats", kcal: 400, protein: 35, bulk: true },
 ];
 
 const sum = (meal: SavedMeal, key: "kcal" | "protein_g") =>
@@ -88,8 +93,13 @@ export default function FitsToday({
   // With a real protein gap, three rough options that fit, most protein per calorie first.
   const ideas =
     protein >= 15
-      ? PROTEIN_IDEAS.filter((idea) => idea.kcal <= kcalLeft)
-          .sort((a, b) => b.protein / b.kcal - a.protein / a.kcal)
+      ? PROTEIN_IDEAS.filter((idea) => idea.kcal <= kcalLeft && (plan === "gain" || !idea.bulk))
+          // A cut wants the most protein per calorie; a bulk wants the most protein.
+          .sort((a, b) =>
+            plan === "gain"
+              ? b.protein - a.protein || b.kcal - a.kcal
+              : b.protein / b.kcal - a.protein / a.kcal,
+          )
           .slice(0, 3)
       : [];
   return (
