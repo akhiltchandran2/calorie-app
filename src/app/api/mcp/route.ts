@@ -8,7 +8,7 @@ import {
   resourceMetadataUrl,
   unseal,
 } from "@/lib/oauth";
-import { TOOLS, callTool } from "@/lib/mcpTools";
+import { TOOLS, callTool, rememberToken } from "@/lib/mcpTools";
 
 // Remote MCP server for the Claude connector (Streamable HTTP, stateless,
 // JSON responses). Tokens come from the OAuth flow in /api/oauth, or are
@@ -17,9 +17,14 @@ export const maxDuration = 60;
 
 const VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26"];
 const INSTRUCTIONS =
-  "Snap & Track is the user's calorie and macro tracker. Use get_day for today's totals and what's left of the calorie goal, get_week for the last 7 days, get_range for any longer period, log_meal to record food they describe, and list_saved_meals / log_saved_meal for meals they have saved (like 'my usual breakfast'). Calories are kcal; times are in the user's time zone.";
+  "Snap & Track is the user's calorie and macro tracker. Use get_day for today's totals and what's left of the calorie goal, get_week for the last 7 days, get_range for any longer period, log_meal to record food they describe, and list_saved_meals / log_saved_meal for meals they have saved (like 'my usual breakfast'). Calories are kcal; times are in the user's time zone. Each day and logged meal carries the user's plan (lose = a cut, maintain, gain = a bulk) and a 1-10 meal_score worked out from the meal's protein, fibre, sugar, fat and salt, the calories left before it and the plan: use them to judge meals and suggest food plans that fit.";
 
-type RpcRequest = { jsonrpc?: string; id?: string | number | null; method?: string; params?: Record<string, unknown> };
+type RpcRequest = {
+  jsonrpc?: string;
+  id?: string | number | null;
+  method?: string;
+  params?: Record<string, unknown>;
+};
 
 type Caller = { db: SupabaseClient; app: boolean };
 
@@ -44,14 +49,22 @@ async function appSession(sub: string, email: string) {
 // get a limited tool list.
 async function caller(token: string | undefined): Promise<Caller | null> {
   const access = await unseal(token, "at");
-  if (access) return (await currentGen(access.sub)) === access.gen ? { db: asUser(access.sat), app: false } : null;
+  if (access) {
+    if ((await currentGen(access.sub)) !== access.gen) return null;
+    const db = asUser(access.sat);
+    rememberToken(db, access.sat); // lets tools read the user's plan
+    return { db, app: false };
+  }
   const app = await unseal(token, "app");
   const email = app && (await appTokenUser(app));
   if (!app || !email) {
     if (app) appSessions.delete(app.sub);
     return null;
   }
-  return { db: asUser(await appSession(app.sub, email)), app: true };
+  const accessToken = await appSession(app.sub, email);
+  const db = asUser(accessToken);
+  rememberToken(db, accessToken);
+  return { db, app: true };
 }
 
 export async function POST(req: Request) {
@@ -73,7 +86,9 @@ export async function POST(req: Request) {
 }
 
 async function handle(req: Request, who: Caller) {
-  const tools = who.app ? TOOLS.filter((t) => t.annotations.readOnlyHint || APP_WRITE_TOOLS.has(t.name)) : TOOLS;
+  const tools = who.app
+    ? TOOLS.filter((t) => t.annotations.readOnlyHint || APP_WRITE_TOOLS.has(t.name))
+    : TOOLS;
   let message: RpcRequest;
   try {
     message = await req.json();

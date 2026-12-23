@@ -1,5 +1,6 @@
 "use client";
-import { forgetRatingGoals } from "@/lib/rating";
+import { forgetRatingGoals, PLANS, PLAN_LABEL, type Plan } from "@/lib/rating";
+import { savePlan, usePlan } from "@/lib/goalPlan";
 import { useEffect, useRef, useState } from "react";
 import {
   DEFAULT_GOALS,
@@ -160,8 +161,12 @@ export default function Me() {
 
   const macroCalories = goals.goal_protein_g * 4 + goals.goal_carbs_g * 4 + goals.goal_fat_g * 9;
   const draftMacroCalories = draft.goal_protein_g * 4 + draft.goal_carbs_g * 4 + draft.goal_fat_g * 9;
+  // Cut, maintain or bulk: scores each meal and guides the coach and Claude.
+  const { plan, chosen: planChosen } = usePlan();
+  const [planDraft, setPlanDraft] = useState<Plan>(plan);
   const openEditor = () => {
     setDraft(goals);
+    setPlanDraft(plan);
     setError("");
     setEditorOpen(true);
   };
@@ -179,6 +184,7 @@ export default function Me() {
     try {
       await updateGoals(draft);
       forgetRatingGoals(draft);
+      if (planDraft !== plan || !planChosen) await savePlan(planDraft);
       setGoals(draft);
       setEditorOpen(false);
       snack("Goals saved.");
@@ -306,10 +312,15 @@ export default function Me() {
               {loading ? (
                 <Skeleton className="mt-2 h-10 w-36" />
               ) : (
-                <p className="mt-1 text-4xl font-black tracking-tight tabular-nums">
-                  {goals.goal_kcal.toLocaleString()}{" "}
-                  <span className="text-base font-bold text-muted">kcal</span>
-                </p>
+                <>
+                  <p className="mt-1 text-4xl font-black tracking-tight tabular-nums">
+                    {goals.goal_kcal.toLocaleString()}{" "}
+                    <span className="text-base font-bold text-muted">kcal</span>
+                  </p>
+                  <p className="mt-1 text-sm text-muted">
+                    {planChosen ? `Plan: ${PLAN_LABEL[plan]}` : "Pick your plan in Edit goals"}
+                  </p>
+                </>
               )}
             </div>
             {!loading && (
@@ -544,6 +555,27 @@ export default function Me() {
       </div>
       <Sheet open={editorOpen} onClose={() => setEditorOpen(false)} title="Edit daily goals">
         <form onSubmit={save} className="space-y-5 pb-2">
+          <div>
+            <p className="mb-2 text-sm font-semibold">Your plan</p>
+            <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Your plan">
+              {PLANS.map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  role="radio"
+                  aria-checked={planDraft === option}
+                  onClick={() => setPlanDraft(option)}
+                  className={`chip justify-center text-sm ${planDraft === option ? "chip-on" : ""}`}
+                >
+                  {PLAN_LABEL[option]}
+                </button>
+              ))}
+            </div>
+            <p className="mt-1.5 text-xs text-muted">
+              Each meal is scored for this plan and what&apos;s left of today.
+            </p>
+          </div>
+
           <div className="rounded-2xl bg-surface-2 p-4">
             <p className="text-center text-sm font-semibold text-muted">Daily calories</p>
             <Stepper

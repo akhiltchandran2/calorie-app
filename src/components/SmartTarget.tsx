@@ -1,6 +1,7 @@
 "use client";
 
 import { forgetRatingGoals } from "@/lib/rating";
+import { savePlan } from "@/lib/goalPlan";
 import { useEffect, useMemo, useState } from "react";
 import { getDayTotals, getWeights, updateGoals, type DayTotals, type Goals, type Weight } from "@/lib/data";
 import {
@@ -73,6 +74,8 @@ export default function SmartTarget({ goals, onGoals }: { goals: Goals; onGoals:
     try {
       await updateGoals(next);
       forgetRatingGoals(next);
+      // The chosen rate is the plan: losing, maintaining or gaining.
+      await savePlan(chosen < 0 ? "lose" : chosen > 0 ? "gain" : "maintain").catch(() => {});
       onGoals(next);
       feedback("success", [10, 40, 10]);
       snack(`Daily target set to ${target.toLocaleString()} kcal.`);
