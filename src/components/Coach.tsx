@@ -45,6 +45,7 @@ function CoachSession({ onClose, initialQuestion }: { onClose: () => void; initi
   const messagesEnd = useRef<HTMLDivElement>(null);
   const retry = useRef<(() => void) | null>(null);
   const asked = useRef(false);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
     kept = { day: todayKey(), messages };
@@ -73,6 +74,7 @@ function CoachSession({ onClose, initialQuestion }: { onClose: () => void; initi
     const history = messages;
     setMessages([...history, { role: "user", content: text }]);
     setQuestion("");
+    if (inputRef.current) inputRef.current.style.height = ""; // back to one line
     setLoading(true);
     const attempt = async () => {
       try {
@@ -238,13 +240,33 @@ function CoachSession({ onClose, initialQuestion }: { onClose: () => void; initi
           }}
         >
           <textarea
+            ref={inputRef}
             aria-label="Ask your coach"
             placeholder="Ask about a food or your plan…"
             maxLength={500}
-            rows={2}
+            rows={1}
             value={question}
-            onChange={(event) => setQuestion(event.target.value)}
-            className="min-h-11 flex-1 resize-none rounded-2xl bg-surface-2 px-4 py-3 text-base outline-none focus:ring-2 focus:ring-brand"
+            onChange={(event) => {
+              setQuestion(event.target.value);
+              // Grow with the text, up to about five lines.
+              const box = event.currentTarget;
+              box.style.height = "auto";
+              box.style.height = `${Math.min(box.scrollHeight, 140)}px`;
+            }}
+            onKeyDown={(event) => {
+              // With a hardware keyboard (iPad, Mac), Enter sends and Shift+Enter adds a line.
+              // On a phone keyboard, Return keeps adding a line.
+              if (
+                event.key === "Enter" &&
+                !event.shiftKey &&
+                !event.nativeEvent.isComposing &&
+                matchMedia("(pointer: fine)").matches
+              ) {
+                event.preventDefault();
+                void send();
+              }
+            }}
+            className="max-h-36 min-h-11 flex-1 resize-none rounded-2xl bg-surface-2 px-4 py-3 text-base outline-none focus:ring-2 focus:ring-brand"
           />
           <button
             type="submit"

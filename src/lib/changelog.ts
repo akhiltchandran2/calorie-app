@@ -10,6 +10,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     items: [
       "Pull to refresh keeps spinning until your new numbers are in, instead of stopping while the screen is still loading.",
       "Start a fresh conversation with the coach with New chat.",
+      "The coach's message box grows as you type, and Enter sends on a keyboard.",
     ],
   },
   {
