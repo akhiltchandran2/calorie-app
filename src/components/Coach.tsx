@@ -142,6 +142,19 @@ function CoachSession({ onClose, initialQuestion }: { onClose: () => void; initi
                 ? "Reading today's log…"
                 : "Couldn't read today's log"}
           </p>
+          {messages.length > 0 && (
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() => {
+                kept = null;
+                setMessages([]);
+              }}
+              className="min-h-9 rounded-full px-3 text-xs font-semibold text-brand disabled:opacity-50"
+            >
+              New chat
+            </button>
+          )}
         </div>
 
         {foods.length > 0 && (

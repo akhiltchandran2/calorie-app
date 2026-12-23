@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
 import { ownSession } from "@/lib/session";
@@ -228,6 +228,12 @@ export default function Page() {
   // Keep the app behind the Review layer still while it is open.
   const reviewing = !!review;
   useEffect(() => (reviewing ? lockScroll() : undefined), [reviewing]);
+  // Resolves a pull to refresh once Today has its new data.
+  const pullDone = useRef<(() => void) | null>(null);
+  const onTodayLoaded = useCallback(() => {
+    pullDone.current?.();
+    pullDone.current = null;
+  }, []);
   const cameraOpenRef = useRef(false);
   useEffect(() => {
     cameraOpenRef.current = cameraOpen;
@@ -387,8 +393,17 @@ export default function Page() {
         <PullToRefresh
           onRefresh={async () => {
             // Remount the screen so it reloads everything (and replays its count-up).
+            // On Today the spinner stays until the new data is in, so it doesn't stop
+            // while the skeletons are still showing.
+            const loaded =
+              tab === "today"
+                ? new Promise<void>((resolve) => {
+                    pullDone.current = resolve;
+                    setTimeout(resolve, 8000); // never hang the spinner
+                  })
+                : Promise.resolve();
             setPulls((n) => n + 1);
-            setQueued(await getQueued());
+            await Promise.all([loaded, getQueued().then(setQueued)]);
           }}
         >
           {/* The hidden screen stays mounted but takes no space. visibility, not
@@ -398,6 +413,7 @@ export default function Page() {
               key={pulls}
               reloadToken={refresh}
               initialDay={viewDay}
+              onLoaded={onTodayLoaded}
               active={tab === "today"}
               onSnap={snap}
               onType={(mealType) => setReview({ photo: null, mealType })}
