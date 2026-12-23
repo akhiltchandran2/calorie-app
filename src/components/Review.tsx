@@ -5,6 +5,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { getDayTotals, saveMeal, saveMealWithPhoto, type Goals, type Meal } from "@/lib/data";
 import { PLAN_FOR, rateFood, scoreMeal, useRatingGoals } from "@/lib/rating";
 import { usePlan } from "@/lib/goalPlan";
+import { createPortal } from "react-dom";
+import Coach from "@/components/Coach";
 import RatingChip from "@/components/ui/RatingChip";
 import { analyzePhoto, AnalysisError } from "@/lib/analyze";
 import type { MealType } from "@/components/ui/types";
@@ -332,8 +334,25 @@ export default function Review({
     eatenBefore && items.some((i) => i.kcal > 0)
       ? scoreMeal(items, { goals: ratingGoals, plan, before: eatenBefore })
       : null;
+  // Tap the score to ask the coach about this meal before logging it.
+  const [coachOpen, setCoachOpen] = useState(false);
+  const coachQuestion = mealScore
+    ? `I'm about to eat ${
+        title ||
+        items
+          .map((i) => i.name)
+          .filter(Boolean)
+          .join(", ") ||
+        "this meal"
+      } (${Math.round(t.kcal)} kcal, ${Math.round(t.protein_g)} g protein). It scores ${mealScore.score}/10 for ${PLAN_FOR[plan]}. Should I eat all of it, or adjust the portion or swap something?`
+    : undefined;
   const scoreRow = mealScore && (
-    <p className="mt-2 flex items-center gap-2 border-t border-border pt-2 text-left text-xs text-muted">
+    <button
+      type="button"
+      onClick={() => setCoachOpen(true)}
+      aria-label={`Meal score ${mealScore.score} out of 10. Ask the coach about this meal`}
+      className="mt-2 flex w-full items-center gap-2 border-t border-border pt-2 text-left text-xs text-muted"
+    >
       <RatingChip rating={mealScore} full />
       <span className="min-w-0 flex-1 truncate">
         {planChosen
@@ -342,11 +361,19 @@ export default function Review({
       </span>
       <span className="shrink-0 tabular-nums">
         {mealScore.remainingAfter >= 0
-          ? `${mealScore.remainingAfter.toLocaleString()} kcal left after`
+          ? `${mealScore.remainingAfter.toLocaleString()} kcal left`
           : `${(-mealScore.remainingAfter).toLocaleString()} kcal over`}
       </span>
-    </p>
+      <span className="shrink-0 font-semibold text-brand">Ask</span>
+    </button>
   );
+  const coachLayer =
+    coachOpen && typeof document !== "undefined"
+      ? createPortal(
+          <Coach open initialQuestion={coachQuestion} onClose={() => setCoachOpen(false)} />,
+          document.body,
+        )
+      : null;
 
   const totalsRow = (
     <section className="flex items-center justify-between gap-2 text-center" aria-label="Meal totals">
@@ -367,6 +394,7 @@ export default function Review({
     <>
       {totalsRow}
       {scoreRow}
+      {coachLayer}
     </>
   );
 
