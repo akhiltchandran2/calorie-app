@@ -1181,10 +1181,17 @@ export default function Today({
               className="btn-secondary min-h-11 w-full text-sm"
               onClick={() => {
                 const names = detail.meal_items.map((i) => i.name).join(", ");
-                openCoach(`Rate this ${detail.meal_type}: ${names}. How does it fit my plan today?`);
+                const score = mealScores.get(detail);
+                openCoach(
+                  score && score.score <= 5
+                    ? `My ${detail.meal_type} (${names}) scored ${score.score}/10 for ${PLAN_FOR[plan]}. What's a better swap I'd still enjoy, with rough kcal and protein?`
+                    : `Rate this ${detail.meal_type}: ${names}. How does it fit my plan today?`,
+                );
               }}
             >
-              Ask coach about this meal
+              {(mealScores.get(detail)?.score ?? 10) <= 5
+                ? "Ask coach for a better swap"
+                : "Ask coach about this meal"}
             </button>
             {(() => {
               const t = totals(detail.meal_items);

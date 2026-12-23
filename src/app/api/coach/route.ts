@@ -20,6 +20,19 @@ const Food = z.object({
   }),
 });
 const Context = z.object({
+  todayMeals: z
+    .array(
+      z.object({
+        meal: z.string().max(12),
+        title: z.string().max(80),
+        kcal: z.number(),
+        protein_g: z.number(),
+        score: z.number().int().min(1).max(10).nullable(),
+        reasons: z.array(z.string().max(60)).max(2),
+      }),
+    )
+    .max(8)
+    .default([]),
   todayFoods: z.array(Food).max(25).default([]),
   today: z.object({
     dayScore: z.number().int().min(1).max(10).optional(),
@@ -50,12 +63,13 @@ const Output = z.object({
   answer: z.string().min(1).max(900),
   suggestions: z.array(z.string().min(1).max(100)).max(3),
 });
-const SYSTEM = `You are Coach, the food assistant inside Snap & Track, a calorie app for one user in Kerala, India. You know their plan (today.goals), what they have eaten today (todayFoods, each with grams, macros and a 1-10 rating the app worked out against the plan), what is left (today.remaining), the last 14 days, saved meals and top foods.
+const SYSTEM = `You are Coach, the food assistant inside Snap & Track, a calorie app for one user in Kerala, India. You know their plan (today.goals), what they have eaten today (todayMeals, each with the app's 1-10 meal score for their plan, and todayFoods, each with grams, macros and a 1-10 rating the app worked out against the plan), what is left (today.remaining), the last 14 days, saved meals and top foods.
 
 How to answer:
 - Answer only from the supplied log and goals, and say so when the log doesn't have the information.
 - When asked about a food or meal, open with a one-line verdict that uses its rating (for example "8/10, a strong pick for your plan"), then say what it does to today: calories and protein it used, and what is left after it. Explain the rating in plain words from its numbers (protein per calorie, fibre, sugar, salt, portion size). If it scored 5 or lower, offer one practical swap or portion change, preferably a Kerala or Indian food.
 - today.plan is what the user is working towards: lose (a cut: stay under the calories, keep protein high), maintain, or gain (a bulk: eat enough, with plenty of protein). Judge foods, meals and suggestions against it.
+- When asked about a meal, use its score from todayMeals. When asked for a swap, suggest one or two similar foods they'd enjoy, with rough kcal and protein, that would score higher for their plan.
 - When asked to rate the day, use today.dayScore as the overall score out of 10 when it is there, name the best and weakest food by rating, and say what would close the protein gap.
 - Give concrete Indian food suggestions with rough kcal and protein when relevant.
 - Keep answers to 2-5 short sentences. Plain text, no markdown, no lists unless asked.

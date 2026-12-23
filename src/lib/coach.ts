@@ -1,6 +1,6 @@
 import { getDayTotals, getGoals, getMeals, getSavedMeals } from "@/lib/data";
 import { supabase } from "@/lib/supabase";
-import { rateFood, rateMeal, type Rating } from "@/lib/rating";
+import { rateFood, rateMeal, scoreDayMeals, type Rating } from "@/lib/rating";
 import { getPlan } from "@/lib/goalPlan";
 
 export type CoachFood = {
@@ -87,7 +87,26 @@ export async function buildCoachContext(today: Date) {
     .filter((food) => food.name)
     .slice(0, 25);
 
+  // Each meal with the same plan score the app shows on its card.
+  const scores = scoreDayMeals(meals, goalsForRating, getPlan());
+  const todayMeals = meals
+    .slice()
+    .sort((a, b) => a.eaten_at.localeCompare(b.eaten_at))
+    .slice(0, 8)
+    .map((meal) => {
+      const score = scores.get(meal);
+      return {
+        meal: meal.meal_type,
+        title: (meal.title || meal.meal_items.map((i) => i.name).join(", ")).slice(0, 80),
+        kcal: round(meal.meal_items.reduce((n, i) => n + Number(i.kcal || 0), 0)),
+        protein_g: round(meal.meal_items.reduce((n, i) => n + Number(i.protein_g || 0), 0)),
+        score: score?.score ?? null,
+        reasons: score?.reasons.slice(0, 2) ?? [],
+      };
+    });
+
   return {
+    todayMeals,
     todayFoods,
     today: {
       // Lose weight, maintain or bulk up: changes what a good meal is.
