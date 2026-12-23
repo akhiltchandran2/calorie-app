@@ -6,6 +6,14 @@ export type ChangelogEntry = { date: string; title: string; items: string[] };
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-23",
+    title: "Smoother refresh",
+    items: [
+      "Pull to refresh keeps spinning until your new numbers are in, instead of stopping while the screen is still loading.",
+      "Start a fresh conversation with the coach with New chat.",
+    ],
+  },
+  {
+    date: "2026-12-23",
     title: "What's new",
     items: ["This list of changes, in Me > What's new."],
   },

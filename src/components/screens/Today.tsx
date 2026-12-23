@@ -230,6 +230,7 @@ export default function Today({
   celebrate,
   reloadToken = 0,
   initialDay,
+  onLoaded,
   active,
 }: {
   onSnap: (mealType?: MealType) => void;
@@ -245,6 +246,8 @@ export default function Today({
   reloadToken?: number;
   // YYYY-MM-DD to open on (a pull to refresh keeps the day being viewed).
   initialDay?: string;
+  // Called each time a load finishes (a pull to refresh waits for it).
+  onLoaded?: () => void;
   // False while the Me tab is shown. This screen stays mounted then.
   active: boolean;
 }) {
@@ -401,6 +404,9 @@ export default function Today({
     // eslint-disable-next-line react-hooks/set-state-in-effect -- load selected day and dashboard data
     void load(loadedOnce.current ? { dayOnly: true } : undefined);
   }, [load]);
+  useEffect(() => {
+    if (!loading) onLoaded?.();
+  }, [loading, onLoaded]);
   // A meal saved in Review: reload in place, keeping the day, scroll and numbers on screen.
   const lastReload = useRef(reloadToken);
   useEffect(() => {
