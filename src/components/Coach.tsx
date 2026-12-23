@@ -6,11 +6,14 @@ import RatingChip from "@/components/ui/RatingChip";
 import { apiHeaders } from "@/lib/api";
 import { buildCoachContext, type CoachContext } from "@/lib/coach";
 import { snackError } from "@/lib/snackbar";
+import { PLAN_FOR, type Plan } from "@/lib/score";
 
 type Message = { role: "user" | "assistant"; content: string; suggestions?: string[] };
-const STARTERS = [
+const starters = (plan: Plan) => [
   "Rate what I've eaten today",
-  "What should I eat with what's left?",
+  plan === "maintain"
+    ? "What should I eat with what's left?"
+    : `What should I eat next for ${PLAN_FOR[plan]}?`,
   "How was my week?",
   "High-protein Kerala snack ideas",
 ];
@@ -165,7 +168,7 @@ function CoachSession({ onClose, initialQuestion }: { onClose: () => void; initi
         <div className="flex-1 space-y-3 pb-4" aria-live="polite">
           {!messages.length && (
             <div className="grid grid-cols-1 gap-2" aria-label="Starter questions">
-              {STARTERS.map((starter) => (
+              {starters(context?.today.plan ?? "maintain").map((starter) => (
                 <button
                   key={starter}
                   type="button"

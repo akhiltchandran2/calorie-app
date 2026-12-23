@@ -397,6 +397,7 @@ export default function Page() {
             <Today
               key={pulls}
               reloadToken={refresh}
+              initialDay={viewDay}
               active={tab === "today"}
               onSnap={snap}
               onType={(mealType) => setReview({ photo: null, mealType })}

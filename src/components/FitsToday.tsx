@@ -6,6 +6,9 @@ import { feedback } from "@/lib/feedback";
 import { snackError } from "@/lib/snackbar";
 import type { MealType } from "@/components/ui/types";
 import Icon from "@/components/ui/Icon";
+import RatingChip from "@/components/ui/RatingChip";
+import { scoreMeal, useRatingGoals } from "@/lib/rating";
+import { usePlan } from "@/lib/goalPlan";
 
 // Rough high-protein options, used when no saved meal fits what's left.
 const PROTEIN_IDEAS: { name: string; kcal: number; protein: number }[] = [
@@ -38,6 +41,8 @@ export default function FitsToday({
 }) {
   const [saved, setSaved] = useState<SavedMeal[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const goals = useRatingGoals();
+  const { plan } = usePlan();
 
   useEffect(() => {
     let live = true;
@@ -50,10 +55,20 @@ export default function FitsToday({
   }, []);
 
   if (kcalLeft < 100) return null;
+  // Best first for the plan: the same meal score the app shows after a snap.
+  const before = {
+    kcal: Math.max(0, goals.goal_kcal - kcalLeft),
+    protein_g: Math.max(0, goals.goal_protein_g - proteinLeft),
+  };
   const fits = (saved ?? [])
-    .map((meal) => ({ meal, kcal: sum(meal, "kcal"), protein: sum(meal, "protein_g") }))
+    .map((meal) => ({
+      meal,
+      kcal: sum(meal, "kcal"),
+      protein: sum(meal, "protein_g"),
+      score: scoreMeal(meal.items, { goals, plan, before }),
+    }))
     .filter((m) => m.kcal > 0 && m.kcal <= kcalLeft)
-    .sort((a, b) => b.protein - a.protein || b.kcal - a.kcal)
+    .sort((a, b) => (b.score?.score ?? 0) - (a.score?.score ?? 0) || b.protein - a.protein || b.kcal - a.kcal)
     .slice(0, 3);
 
   const log = async (meal: SavedMeal) => {
@@ -87,7 +102,7 @@ export default function FitsToday({
         <>
           <p className="text-sm text-muted">Saved meals that fit</p>
           <ul className="mt-2 flex flex-col gap-2">
-            {fits.map(({ meal, kcal, protein }) => (
+            {fits.map(({ meal, kcal, protein, score }) => (
               <li key={meal.id}>
                 <button
                   type="button"
@@ -101,6 +116,7 @@ export default function FitsToday({
                       {Math.round(kcal)} kcal · {Math.round(protein)} g protein
                     </span>
                   </span>
+                  {score && <RatingChip rating={score} />}
                   <span className="inline-flex items-center gap-1 text-sm font-semibold text-brand">
                     {busy === meal.id ? (
                       "Logging…"
