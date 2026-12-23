@@ -335,6 +335,7 @@ export default function Page() {
         editMeal={review.editMeal}
         prefill={review.prefill}
         analysis={review.analysis}
+        saveKey={review.queuedId}
         onSaveForLater={async (day) => {
           if (!review.photo) return false;
           if (review.queuedId) return true;

@@ -6,6 +6,14 @@ export type ChangelogEntry = { date: string; title: string; items: string[] };
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-23",
+    title: "No more double meals",
+    items: [
+      "If the connection drops while a meal is saving and you tap Save again, it's logged once, not twice.",
+      "A photo saved for later can't be logged twice either.",
+    ],
+  },
+  {
+    date: "2026-12-23",
     title: "Smoother refresh",
     items: [
       "Pull to refresh keeps spinning until your new numbers are in, instead of stopping while the screen is still loading.",

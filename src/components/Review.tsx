@@ -86,6 +86,7 @@ export default function Review({
   editMeal,
   prefill,
   analysis: readyAnalysis,
+  saveKey,
   onSaveForLater,
   onDiscard,
   onClose,
@@ -100,6 +101,9 @@ export default function Review({
   // Keeps the photo to analyse again later. Resolves false if it couldn't be kept.
   // Gets the day chosen here, so the saved photo logs to the same day later.
   onSaveForLater?: (day: string) => Promise<boolean>;
+  // Once-only save id for a new meal (a queued photo passes its own id, so it can
+  // never be logged twice). Made here when not given.
+  saveKey?: string;
   // A queued photo: drop it without logging (already logged another way).
   onDiscard?: () => void;
   onClose: (saved: boolean, kcal?: number) => void;
@@ -116,6 +120,9 @@ export default function Review({
   const [mealType, setMealType] = useState<MealType>(
     editMeal?.meal_type ?? initialMealType ?? guessMealType(),
   );
+  // Every save of this new meal sends the same id, so a retry after a dropped
+  // connection can't log it twice.
+  const [clientId] = useState(() => saveKey ?? crypto.randomUUID());
   const today = dayOf(new Date());
   const [day, setDay] = useState(() =>
     editMeal ? dayOf(new Date(editMeal.eaten_at)) : initialDay && initialDay < today ? initialDay : today,
@@ -291,7 +298,7 @@ export default function Review({
         })),
       };
       if (editMeal) await saveMeal(editMeal.id, mealInput);
-      else await saveMealWithPhoto(photo, mealInput);
+      else await saveMealWithPhoto(photo, { ...mealInput, client_id: clientId });
       onClose(true, Math.round(t.kcal));
     } catch (e) {
       setError(e instanceof Error ? e.message : "Save failed");
