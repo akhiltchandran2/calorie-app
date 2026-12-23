@@ -6,6 +6,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Goals, Meal } from "@/lib/data";
 import { totals } from "@/lib/nutrition";
 import { describeMeal } from "@/lib/server";
+import { PLAN_LABEL, isPlan, scoreDayMeals, scoreMeal, type Plan } from "@/lib/score";
 
 const MEAL_TYPES = ["breakfast", "lunch", "dinner", "snack"] as const;
 type MealType = (typeof MEAL_TYPES)[number];
@@ -17,7 +18,7 @@ export const TOOLS = [
     name: "get_day",
     title: "Get a day's food",
     description:
-      "Meals, calories and macros logged on one day, against the user's daily goals, plus Apple Health activity if synced. Defaults to today in the user's time zone.",
+      "Meals, calories and macros logged on one day, against the user's daily goals and plan (lose weight, maintain or bulk up), with calories and protein left and a 1-10 score for each meal, plus Apple Health activity if synced. Defaults to today in the user's time zone.",
     inputSchema: {
       type: "object",
       properties: { date: { type: "string", description: "YYYY-MM-DD. Defaults to today." } },
@@ -70,7 +71,11 @@ export const TOOLS = [
       type: "object",
       properties: {
         name: { type: "string", description: "The saved meal's name, or a close part of it." },
-        meal_type: { type: "string", enum: [...MEAL_TYPES], description: "Defaults to the saved meal's type." },
+        meal_type: {
+          type: "string",
+          enum: [...MEAL_TYPES],
+          description: "Defaults to the saved meal's type.",
+        },
         date: { type: "string", description: "YYYY-MM-DD. Defaults to today." },
         time: { type: "string", description: "HH:MM, 24-hour, user's local time. Defaults to now." },
       },
@@ -101,6 +106,24 @@ export const TOOLS = [
 
 class ToolError extends Error {}
 
+// The caller's Supabase access token for each client, so tools can read the user's plan
+// from their account metadata (set by the MCP route before a tool runs).
+const tokens = new WeakMap<SupabaseClient, string>();
+export function rememberToken(db: SupabaseClient, accessToken: string) {
+  tokens.set(db, accessToken);
+}
+
+async function planOf(db: SupabaseClient): Promise<{ plan: Plan; chosen: boolean }> {
+  const token = tokens.get(db);
+  if (!token) return { plan: "maintain", chosen: false };
+  const { data } = await db.auth.getUser(token);
+  const saved = data.user?.user_metadata?.plan;
+  return isPlan(saved) ? { plan: saved, chosen: true } : { plan: "maintain", chosen: false };
+}
+
+const scoreOut = (score: ReturnType<typeof scoreMeal>) =>
+  score ? { score: score.score, label: score.label, reasons: score.reasons } : null;
+
 const WRITE_TOOLS = new Set(["log_meal", "log_saved_meal"]);
 
 export async function callTool(db: SupabaseClient, name: string, args: Record<string, unknown>) {
@@ -113,7 +136,8 @@ export async function callTool(db: SupabaseClient, name: string, args: Record<st
     return { content: [{ type: "text", text: JSON.stringify(result) }], structuredContent: result };
   } catch (e) {
     if (!(e instanceof ToolError)) console.error("mcp tool failed", name, e);
-    const message = e instanceof ToolError ? e.message : "Something went wrong reading Snap & Track. Try again.";
+    const message =
+      e instanceof ToolError ? e.message : "Something went wrong reading Snap & Track. Try again.";
     return { content: [{ type: "text", text: message }], isError: true };
   }
 }
@@ -121,10 +145,10 @@ export async function callTool(db: SupabaseClient, name: string, args: Record<st
 // --- Time zone helpers ---------------------------------------------------------
 
 async function profile(db: SupabaseClient) {
-  const { data, error } = await db
-    .from("profiles")
-    .select("goal_kcal,goal_protein_g,goal_carbs_g,goal_fat_g,time_zone")
-    .maybeSingle();
+  const [{ data, error }, plan] = await Promise.all([
+    db.from("profiles").select("goal_kcal,goal_protein_g,goal_carbs_g,goal_fat_g,time_zone").maybeSingle(),
+    planOf(db).catch(() => ({ plan: "maintain" as Plan, chosen: false })),
+  ]);
   if (error) throw error;
   const zone = validZone(data?.time_zone) ?? "Asia/Kolkata";
   const goals: Goals = data
@@ -135,7 +159,7 @@ async function profile(db: SupabaseClient) {
         goal_fat_g: data.goal_fat_g,
       }
     : { goal_kcal: 2000, goal_protein_g: 120, goal_carbs_g: 220, goal_fat_g: 65 }; // data.ts DEFAULT_GOALS
-  return { goals, zone };
+  return { goals, zone, plan };
 }
 
 function validZone(zone: unknown) {
@@ -165,7 +189,10 @@ function offset(at: Date, zone: string) {
     second: "2-digit",
   }).formatToParts(at);
   const n = (type: string) => Number(p.find((x) => x.type === type)?.value);
-  return Date.UTC(n("year"), n("month") - 1, n("day"), n("hour"), n("minute"), n("second")) - Math.floor(at.getTime() / 1000) * 1000;
+  return (
+    Date.UTC(n("year"), n("month") - 1, n("day"), n("hour"), n("minute"), n("second")) -
+    Math.floor(at.getTime() / 1000) * 1000
+  );
 }
 
 // The instant a local wall-clock time happens in the zone.
@@ -196,23 +223,36 @@ type ItemRow = Meal["meal_items"][number];
 async function mealsBetween(db: SupabaseClient, from: Date, to: Date) {
   const { data, error } = await db
     .from("meals")
-    .select("eaten_at,meal_type,title,meal_items(name,grams,kcal,protein_g,carbs_g,fat_g,fiber_g,sugar_g,sodium_mg)")
+    .select(
+      "eaten_at,meal_type,title,meal_items(name,grams,kcal,protein_g,carbs_g,fat_g,fiber_g,sugar_g,sodium_mg)",
+    )
     .gte("eaten_at", from.toISOString())
     .lt("eaten_at", to.toISOString())
     .order("eaten_at");
   if (error) throw error;
-  return (data ?? []) as unknown as (Pick<Meal, "eaten_at" | "meal_type" | "title"> & { meal_items: ItemRow[] })[];
+  return (data ?? []) as unknown as (Pick<Meal, "eaten_at" | "meal_type" | "title"> & {
+    meal_items: ItemRow[];
+  })[];
 }
+
+type PlanInfo = Awaited<ReturnType<typeof planOf>>;
+const planOut = (plan: PlanInfo) => ({
+  plan: plan.plan,
+  plan_label: PLAN_LABEL[plan.plan],
+  plan_set_by_user: plan.chosen,
+});
 
 async function getDay(db: SupabaseClient, args: Record<string, unknown>) {
-  const { goals, zone } = await profile(db);
+  const { goals, zone, plan } = await profile(db);
   const day = dayArg(args.date, zone, "date");
-  return daySummary(db, day, goals, zone);
+  return daySummary(db, day, goals, zone, plan);
 }
 
-async function daySummary(db: SupabaseClient, day: string, goals: Goals, zone: string) {
+async function daySummary(db: SupabaseClient, day: string, goals: Goals, zone: string, plan: PlanInfo) {
   const meals = await mealsBetween(db, zoned(day, 0, zone), zoned(addDays(day, 1), 0, zone));
   const sum = totals(meals.flatMap((m) => m.meal_items));
+  // The same 1-10 meal score the app shows: the food, the calories left before it and the plan.
+  const scores = scoreDayMeals(meals, goals, plan.plan);
   const { data: activity } = await db
     .from("activity_days")
     .select("active_kcal,steps,exercise_min")
@@ -221,6 +261,7 @@ async function daySummary(db: SupabaseClient, day: string, goals: Goals, zone: s
   return {
     date: day,
     time_zone: zone,
+    ...planOut(plan),
     goals: {
       kcal: goals.goal_kcal,
       protein_g: goals.goal_protein_g,
@@ -235,11 +276,14 @@ async function daySummary(db: SupabaseClient, day: string, goals: Goals, zone: s
       fiber_g: r(sum.fiber_g),
     },
     remaining_kcal: r(goals.goal_kcal - sum.kcal),
+    remaining_protein_g: r(goals.goal_protein_g - sum.protein_g),
     meals: meals.map((m) => ({
       meal_type: m.meal_type,
       time: localTime(new Date(m.eaten_at), zone),
       title: m.title,
       kcal: r(totals(m.meal_items).kcal),
+      protein_g: r(totals(m.meal_items).protein_g),
+      meal_score: scoreOut(scores.get(m) ?? null),
       items: m.meal_items.map((i) => ({
         name: i.name,
         grams: r(Number(i.grams)),
@@ -254,25 +298,33 @@ async function daySummary(db: SupabaseClient, day: string, goals: Goals, zone: s
 }
 
 async function getWeek(db: SupabaseClient, args: Record<string, unknown>) {
-  const { goals, zone } = await profile(db);
+  const { goals, zone, plan } = await profile(db);
   const end = dayArg(args.end_date, zone, "end_date");
-  return rangeSummary(db, addDays(end, -6), end, goals, zone);
+  return rangeSummary(db, addDays(end, -6), end, goals, zone, plan);
 }
 
 async function getRange(db: SupabaseClient, args: Record<string, unknown>) {
-  const { goals, zone } = await profile(db);
+  const { goals, zone, plan } = await profile(db);
   if (!args.start_date) throw new ToolError("start_date is required, like 2026-11-01.");
   const start = dayArg(args.start_date, zone, "start_date");
   const end = dayArg(args.end_date, zone, "end_date");
   if (start > end) throw new ToolError("start_date must be on or before end_date.");
   if (start < addDays(end, -91)) throw new ToolError("Ask for at most 92 days at a time.");
-  return rangeSummary(db, start, end, goals, zone);
+  return rangeSummary(db, start, end, goals, zone, plan);
 }
 
-async function rangeSummary(db: SupabaseClient, start: string, end: string, goals: Goals, zone: string) {
+async function rangeSummary(
+  db: SupabaseClient,
+  start: string,
+  end: string,
+  goals: Goals,
+  zone: string,
+  plan: PlanInfo,
+) {
   const meals = await mealsBetween(db, zoned(start, 0, zone), zoned(addDays(end, 1), 0, zone));
   const days: { date: string; meals: number; kcal: number; protein_g: number }[] = [];
-  for (let day = start; day <= end; day = addDays(day, 1)) days.push({ date: day, meals: 0, kcal: 0, protein_g: 0 });
+  for (let day = start; day <= end; day = addDays(day, 1))
+    days.push({ date: day, meals: 0, kcal: 0, protein_g: 0 });
   const byDate = new Map(days.map((d) => [d.date, d]));
   for (const meal of meals) {
     const day = byDate.get(localDay(new Date(meal.eaten_at), zone));
@@ -289,6 +341,7 @@ async function rangeSummary(db: SupabaseClient, start: string, end: string, goal
     from: start,
     to: end,
     time_zone: zone,
+    ...planOut(plan),
     goal_kcal: goals.goal_kcal,
     goal_protein_g: goals.goal_protein_g,
     days: days.map((d) => ({ ...d, kcal: r(d.kcal), protein_g: r(d.protein_g) })),
@@ -347,15 +400,31 @@ async function saveAndSummarize(
   items: SaveItem[],
   goals: Goals,
   zone: string,
+  plan: PlanInfo,
 ) {
   const { error } = await db.rpc("save_meal", {
     p_meal_id: null,
-    p_meal: { meal_type: slot.mealType, eaten_at: slot.eatenAt.toISOString(), photo_path: null, title, note: null },
+    p_meal: {
+      meal_type: slot.mealType,
+      eaten_at: slot.eatenAt.toISOString(),
+      photo_path: null,
+      title,
+      note: null,
+    },
     p_items: items,
   });
   if (error) throw error;
   const logged = totals(items);
-  const day = await daySummary(db, slot.day, goals, zone);
+  const day = await daySummary(db, slot.day, goals, zone, plan);
+  // Score the new meal against what was eaten before it today.
+  const before = { kcal: day.eaten.kcal - logged.kcal, protein_g: day.eaten.protein_g - logged.protein_g };
+  const loggedScore = scoreOut(
+    scoreMeal(items, {
+      goals,
+      plan: plan.plan,
+      before: { kcal: Math.max(0, before.kcal), protein_g: Math.max(0, before.protein_g) },
+    }),
+  );
   return {
     logged: {
       meal_type: slot.mealType,
@@ -364,6 +433,7 @@ async function saveAndSummarize(
       title: title ?? items.map((i) => i.name).join(", "),
       kcal: r(logged.kcal),
       protein_g: r(logged.protein_g),
+      meal_score: loggedScore,
       items: items.map((i) => ({
         name: i.name,
         grams: r(Number(i.grams)),
@@ -374,13 +444,15 @@ async function saveAndSummarize(
     day_total_kcal: day.eaten.kcal,
     goal_kcal: day.goals.kcal,
     remaining_kcal: day.remaining_kcal,
+    remaining_protein_g: day.remaining_protein_g,
+    plan: day.plan,
   };
 }
 
 async function logMeal(db: SupabaseClient, args: Record<string, unknown>) {
   const description = typeof args.description === "string" ? args.description.trim().slice(0, 500) : "";
   if (!description) throw new ToolError("Say what was eaten, for example '2 idlis and a tea'.");
-  const { goals, zone } = await profile(db);
+  const { goals, zone, plan } = await profile(db);
   const slot = mealSlot(args, zone);
 
   const analysis = await describeMeal([{ text: `Meal description: ${description}` }]);
@@ -416,6 +488,7 @@ async function logMeal(db: SupabaseClient, args: Record<string, unknown>) {
     })),
     goals,
     zone,
+    plan,
   );
   return { ...saved, note: "Estimated by AI. The user can adjust portions in the Snap & Track app." };
 }
@@ -464,10 +537,12 @@ async function logSavedMeal(db: SupabaseClient, args: Record<string, unknown>) {
         : "The user has no saved meals yet.",
     );
   if (matches.length > 1)
-    throw new ToolError(`More than one saved meal matches: ${matches.map((m) => m.name).join(", ")}. Which one?`);
+    throw new ToolError(
+      `More than one saved meal matches: ${matches.map((m) => m.name).join(", ")}. Which one?`,
+    );
   const meal = matches[0];
-  const { goals, zone } = await profile(db);
-  return saveAndSummarize(db, mealSlot(args, zone, meal.meal_type), meal.name, meal.items, goals, zone);
+  const { goals, zone, plan } = await profile(db);
+  return saveAndSummarize(db, mealSlot(args, zone, meal.meal_type), meal.name, meal.items, goals, zone, plan);
 }
 
 const HANDLERS: Record<string, (db: SupabaseClient, args: Record<string, unknown>) => Promise<object>> = {

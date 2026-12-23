@@ -36,7 +36,8 @@ import MealAdjust from "@/components/MealAdjust";
 import DayRing from "@/components/ui/DayRing";
 import Coach from "@/components/Coach";
 import RatingChip from "@/components/ui/RatingChip";
-import { rateFood, rateMeal } from "@/lib/rating";
+import { PLAN_FOR, rateFood, rateMeal, scoreDayMeals } from "@/lib/rating";
+import { usePlan } from "@/lib/goalPlan";
 import Planner from "@/components/Planner";
 import { FREEZES_PER_MONTH, getStreakWithFreeze } from "@/lib/insights";
 import ActivityCard, { SYNC_SHORTCUT } from "@/components/ActivityCard";
@@ -379,7 +380,6 @@ export default function Today({
   useEffect(() => {
     if (reloadToken === lastReload.current) return;
     lastReload.current = reloadToken;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- refresh after a save elsewhere
     void load({ quiet: true });
   }, [reloadToken, load]);
   useEffect(() => {
@@ -408,6 +408,9 @@ export default function Today({
     }
     wasActive.current = active;
   }, [active]);
+  // Each meal scored for the plan, against what was eaten before it that day.
+  const { plan } = usePlan();
+  const mealScores = useMemo(() => scoreDayMeals(meals, goals, plan), [meals, goals, plan]);
   const day = totals(meals.flatMap((m) => m.meal_items)),
     left = goals.goal_kcal - day.kcal;
   const selectedIsToday = dayKey(selected) === dayKey(new Date());
@@ -1053,7 +1056,7 @@ export default function Today({
                                 minute: "2-digit",
                               })}
                               {(() => {
-                                const rating = rateMeal(m.meal_items, goals);
+                                const rating = mealScores.get(m);
                                 return rating ? <RatingChip rating={rating} /> : null;
                               })()}
                             </span>
@@ -1130,6 +1133,18 @@ export default function Today({
               {titleCase(detail.meal_type)} ·{" "}
               {new Date(detail.eaten_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
             </p>
+            {(() => {
+              const score = mealScores.get(detail) ?? null;
+              return score ? (
+                <p className="flex items-center gap-2 text-sm text-muted">
+                  <RatingChip rating={score} full />
+                  <span className="min-w-0 flex-1">
+                    For {PLAN_FOR[plan]}
+                    {score.reasons.length ? `: ${score.reasons.join(", ").toLowerCase()}` : ""}
+                  </span>
+                </p>
+              ) : null;
+            })()}
             <div className="space-y-2">
               {detail.meal_items.map((i) => {
                 const rating = rateFood(i, goals);

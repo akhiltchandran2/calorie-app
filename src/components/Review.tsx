@@ -2,8 +2,9 @@
 
 import { feedback } from "@/lib/feedback";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { saveMeal, saveMealWithPhoto, type Goals, type Meal } from "@/lib/data";
-import { rateFood, useRatingGoals } from "@/lib/rating";
+import { getDayTotals, saveMeal, saveMealWithPhoto, type Goals, type Meal } from "@/lib/data";
+import { PLAN_FOR, rateFood, scoreMeal, useRatingGoals } from "@/lib/rating";
+import { usePlan } from "@/lib/goalPlan";
 import RatingChip from "@/components/ui/RatingChip";
 import { analyzePhoto, AnalysisError } from "@/lib/analyze";
 import type { MealType } from "@/components/ui/types";
@@ -300,6 +301,49 @@ export default function Review({
 
   const t = totals(items);
 
+  // What was already eaten that day (not counting this meal), so the meal can be scored
+  // against what's left and the plan (cut, maintain or bulk).
+  const { plan } = usePlan();
+  const [eatenBefore, setEatenBefore] = useState<{ kcal: number; protein_g: number } | null>(null);
+  const editId = editMeal?.id;
+  useEffect(() => {
+    let live = true;
+    const start = new Date(`${day}T00:00`);
+    const end = new Date(start);
+    end.setDate(end.getDate() + 1);
+    getDayTotals(start, end)
+      .then(([totalsForDay]) => {
+        if (!live) return;
+        const own =
+          editMeal && dayOf(new Date(editMeal.eaten_at)) === day ? totals(editMeal.meal_items) : null;
+        setEatenBefore({
+          kcal: Math.max(0, (totalsForDay?.kcal ?? 0) - (own?.kcal ?? 0)),
+          protein_g: Math.max(0, (totalsForDay?.protein_g ?? 0) - (own?.protein_g ?? 0)),
+        });
+      })
+      .catch(() => live && setEatenBefore(null));
+    return () => {
+      live = false;
+    };
+    // editMeal only matters by id; its items are the saved ones.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [day, editId]);
+  const mealScore =
+    eatenBefore && items.some((i) => i.kcal > 0)
+      ? scoreMeal(items, { goals: ratingGoals, plan, before: eatenBefore })
+      : null;
+  const scoreRow = mealScore && (
+    <p className="mt-2 flex items-center gap-2 border-t border-border pt-2 text-left text-xs text-muted">
+      <RatingChip rating={mealScore} full />
+      <span className="min-w-0 flex-1 truncate">{mealScore.reasons[0] ?? `For ${PLAN_FOR[plan]}`}</span>
+      <span className="shrink-0 tabular-nums">
+        {mealScore.remainingAfter >= 0
+          ? `${mealScore.remainingAfter.toLocaleString()} kcal left after`
+          : `${(-mealScore.remainingAfter).toLocaleString()} kcal over`}
+      </span>
+    </p>
+  );
+
   const totalsRow = (
     <section className="flex items-center justify-between gap-2 text-center" aria-label="Meal totals">
       <div className="min-w-0">
@@ -314,6 +358,12 @@ export default function Review({
       <Stat label="carbs" value={t.carbs_g} unit="g" />
       <Stat label="fat" value={t.fat_g} unit="g" />
     </section>
+  );
+  const totalsBlock = (
+    <>
+      {totalsRow}
+      {scoreRow}
+    </>
   );
 
   const yesterday = shiftDay(today, -1);
@@ -510,7 +560,7 @@ export default function Review({
             handlers={sheet.handlers}
             snap={sheet.snap}
             onToggle={() => sheet.setSnap(sheet.snap === "peek" ? "half" : "peek")}
-            header={totalsRow}
+            header={totalsBlock}
             footer={footer}
           >
             {details}
@@ -550,7 +600,7 @@ export default function Review({
         )}
       </header>
       <QuickAdd onAdd={addQuick} added={items.map((i) => i.name)} autoFocus={items.length === 0} />
-      {items.length > 0 && <div className="card px-4 py-3">{totalsRow}</div>}
+      {items.length > 0 && <div className="card px-4 py-3">{totalsBlock}</div>}
       {details}
       <div className="fixed inset-x-0 bottom-0 z-20 bg-gradient-to-t from-background via-background to-transparent p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
         {footer}
