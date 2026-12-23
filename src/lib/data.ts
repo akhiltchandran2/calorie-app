@@ -36,6 +36,9 @@ export type MealInput = {
   meal_type: Meal["meal_type"];
   eaten_at?: string; // ISO; defaults to now on create, unchanged on edit
   photo_path?: string | null; // create only
+  // Create only: a random id made once per meal being logged. Saving again with the
+  // same id (a retry after a dropped connection) returns the meal already saved.
+  client_id?: string;
   title: string | null;
   note: string | null;
   items: ItemInput[];
@@ -63,7 +66,10 @@ function refreshWidget() {
     .getSession()
     .then(({ data }) =>
       data.session
-        ? fetch("/api/widget", { method: "POST", headers: { authorization: `Bearer ${data.session.access_token}` } })
+        ? fetch("/api/widget", {
+            method: "POST",
+            headers: { authorization: `Bearer ${data.session.access_token}` },
+          })
         : undefined,
     )
     .catch(() => {});
@@ -174,6 +180,7 @@ export async function saveMeal(id: string | null, meal: MealInput): Promise<stri
       photo_path: meal.photo_path ?? null,
       title: meal.title?.trim() || null,
       note: meal.note?.trim() || null,
+      client_id: id ? null : (meal.client_id ?? null),
     },
     p_items: items,
   });
@@ -185,6 +192,12 @@ export async function saveMeal(id: string | null, meal: MealInput): Promise<stri
 // Upload a meal photo, then save the meal. If the save fails, the uploaded
 // photo is removed so no orphan file is left behind.
 export async function saveMealWithPhoto(photo: Blob | null, meal: MealInput): Promise<string> {
+  // A retry of a save that may have gone through: don't upload the photo again.
+  if (meal.client_id && triedSaves.has(meal.client_id)) {
+    const done = await savedMealId(meal.client_id);
+    if (done) return done;
+  }
+  if (meal.client_id) triedSaves.add(meal.client_id);
   let photo_path: string | null = null;
   if (photo) {
     const { data: auth } = await supabase.auth.getUser();
@@ -199,9 +212,25 @@ export async function saveMealWithPhoto(photo: Blob | null, meal: MealInput): Pr
   try {
     return await saveMeal(null, { ...meal, photo_path });
   } catch (e) {
-    if (photo_path) await supabase.storage.from("meal-photos").remove([photo_path]);
+    // Only remove the photo once it's clear the meal wasn't saved. A dropped
+    // connection can lose the reply to a save that did go through.
+    if (
+      photo_path &&
+      (!meal.client_id || (await savedMealId(meal.client_id).catch(() => "unknown")) === null)
+    )
+      await supabase.storage.from("meal-photos").remove([photo_path]);
     throw e;
   }
+}
+
+// client_ids already sent once in this visit, so only a retry checks first.
+const triedSaves = new Set<string>();
+
+// The meal saved with this client_id, or null if there is none.
+async function savedMealId(clientId: string): Promise<string | null> {
+  const { data, error } = await supabase.from("meals").select("id").eq("client_id", clientId).maybeSingle();
+  if (error) throw error;
+  return data?.id ?? null;
 }
 
 const toInput = ({ id: _id, ...item }: MealItem): ItemInput => ({
@@ -215,7 +244,11 @@ const toInput = ({ id: _id, ...item }: MealItem): ItemInput => ({
 // note stay as they are.
 export async function adjustMeal(
   meal: Meal,
-  { scale = 1, mealType = meal.meal_type, eatenAt = meal.eaten_at }: { scale?: number; mealType?: Meal["meal_type"]; eatenAt?: string },
+  {
+    scale = 1,
+    mealType = meal.meal_type,
+    eatenAt = meal.eaten_at,
+  }: { scale?: number; mealType?: Meal["meal_type"]; eatenAt?: string },
 ) {
   const times = (n?: number | null) => (n == null ? null : Number(n) * scale);
   await saveMeal(meal.id, {
