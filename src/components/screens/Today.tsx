@@ -35,6 +35,8 @@ import FitsToday from "@/components/FitsToday";
 import MealAdjust from "@/components/MealAdjust";
 import DayRing from "@/components/ui/DayRing";
 import Coach from "@/components/Coach";
+import RatingChip from "@/components/ui/RatingChip";
+import { rateFood, rateMeal } from "@/lib/rating";
 import Planner from "@/components/Planner";
 import { FREEZES_PER_MONTH, getStreakWithFreeze } from "@/lib/insights";
 import ActivityCard, { SYNC_SHORTCUT } from "@/components/ActivityCard";
@@ -64,8 +66,18 @@ const prettyDate = (date: Date) =>
 // Dark text on a light tint of the macro color keeps 4.5:1 contrast in both themes.
 
 // "12 day streak. 1 freeze used, 2 left this month." Freezes cover missed days.
-function streakText({ days, freezesUsed, freezesLeft }: { days: number; freezesUsed: number; freezesLeft: number }) {
-  const used = freezesUsed ? ` ${freezesUsed} missed ${freezesUsed === 1 ? "day was" : "days were"} frozen.` : "";
+function streakText({
+  days,
+  freezesUsed,
+  freezesLeft,
+}: {
+  days: number;
+  freezesUsed: number;
+  freezesLeft: number;
+}) {
+  const used = freezesUsed
+    ? ` ${freezesUsed} missed ${freezesUsed === 1 ? "day was" : "days were"} frozen.`
+    : "";
   return `${days} day streak.${used} ${freezesLeft} of ${FREEZES_PER_MONTH} freezes left this month.`;
 }
 
@@ -243,6 +255,13 @@ export default function Today({
   const streak = streakInfo.days;
   const [historyOpen, setHistoryOpen] = useState(false);
   const [coachOpen, setCoachOpen] = useState(false);
+  // A question to send as soon as the coach opens (from a food in the meal sheet).
+  const [coachAsk, setCoachAsk] = useState<string | undefined>();
+  const openCoach = (question?: string) => {
+    setDetail(null);
+    setCoachAsk(question);
+    setCoachOpen(true);
+  };
   const [plannerOpen, setPlannerOpen] = useState(false);
   const [plannedKey, setPlannedKey] = useState(0); // remounts planned meals after the planner closes
   const [insightDays, setInsightDays] = useState<DayTotals[]>([]);
@@ -295,43 +314,58 @@ export default function Today({
     d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
     return d;
   }, [selected]);
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError("");
-    try {
-      const end = new Date(selected);
-      end.setDate(end.getDate() + 1);
-      const weekEnd = new Date(monday);
-      weekEnd.setDate(weekEnd.getDate() + 7);
-      const prevStart = new Date(selected);
-      prevStart.setDate(prevStart.getDate() - 1);
-      const [m, g, w, s, p] = await Promise.all([
-        getMeals(selected, end),
-        getGoals(),
-        // The strip shows at least the last 90 days, plus the selected week.
-        getWeekKcal(
-          new Date(Math.min(monday.getTime(), startOfDay(new Date()).getTime() - 89 * 86400000)),
-          new Date(Math.max(weekEnd.getTime(), startOfDay(new Date()).getTime() + 86400000)),
-        ),
-        getStreakWithFreeze(),
-        getMeals(prevStart, selected).catch(() => [] as Meal[]),
-      ]);
-      setMeals(m);
-      setPrevMeals(p);
-      setGoals(g);
-      setDayKcal(w);
-      setStreakInfo(s);
-      const insightsEnd = startOfDay(new Date());
-      insightsEnd.setDate(insightsEnd.getDate() + 1);
-      const insightsStart = new Date(insightsEnd);
-      insightsStart.setDate(insightsStart.getDate() - 14);
-      setInsightDays(await getDayTotals(insightsStart, insightsEnd));
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Couldn't load your meals.");
-    } finally {
-      setLoading(false);
-    }
-  }, [selected, monday]);
+  // Each load gets a number; only the newest one may write state. Without this, a slow
+  // response for a day swiped past could land under the day now shown.
+  const loadId = useRef(0);
+  const loadedOnce = useRef(false);
+  const load = useCallback(
+    async (opts?: { quiet?: boolean }) => {
+      const id = ++loadId.current;
+      const stale = () => id !== loadId.current;
+      // A quiet reload (after an edit, delete or re-log) keeps the numbers on screen
+      // instead of blinking the whole hero back to skeletons.
+      if (!opts?.quiet || !loadedOnce.current) setLoading(true);
+      setError("");
+      try {
+        const end = new Date(selected);
+        end.setDate(end.getDate() + 1);
+        const weekEnd = new Date(monday);
+        weekEnd.setDate(weekEnd.getDate() + 7);
+        const prevStart = new Date(selected);
+        prevStart.setDate(prevStart.getDate() - 1);
+        const [m, g, w, s, p] = await Promise.all([
+          getMeals(selected, end),
+          getGoals(),
+          // The strip shows at least the last 90 days, plus the selected week.
+          getWeekKcal(
+            new Date(Math.min(monday.getTime(), startOfDay(new Date()).getTime() - 89 * 86400000)),
+            new Date(Math.max(weekEnd.getTime(), startOfDay(new Date()).getTime() + 86400000)),
+          ),
+          getStreakWithFreeze(),
+          getMeals(prevStart, selected).catch(() => [] as Meal[]),
+        ]);
+        if (stale()) return;
+        setMeals(m);
+        setPrevMeals(p);
+        setGoals(g);
+        setDayKcal(w);
+        setStreakInfo(s);
+        const insightsEnd = startOfDay(new Date());
+        insightsEnd.setDate(insightsEnd.getDate() + 1);
+        const insightsStart = new Date(insightsEnd);
+        insightsStart.setDate(insightsStart.getDate() - 14);
+        const insights = await getDayTotals(insightsStart, insightsEnd);
+        if (stale()) return;
+        setInsightDays(insights);
+        loadedOnce.current = true;
+      } catch (e) {
+        if (!stale()) setError(e instanceof Error ? e.message : "Couldn't load your meals.");
+      } finally {
+        if (!stale()) setLoading(false);
+      }
+    },
+    [selected, monday],
+  );
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- load selected day and dashboard data
     void load();
@@ -392,6 +426,29 @@ export default function Today({
       setSharing(false);
     }
   };
+  // iOS keeps a home-screen app in memory overnight. When it comes back on a new day
+  // while showing "today", move to the new today so new meals don't land on yesterday.
+  const todayRef = useRef(dayKey(new Date()));
+  const [todayKey, setTodayKey] = useState(() => dayKey(new Date()));
+  useEffect(() => {
+    const check = () => {
+      if (document.visibilityState !== "visible") return;
+      const now = dayKey(new Date());
+      if (now === todayRef.current) return;
+      const prev = todayRef.current;
+      todayRef.current = now;
+      setTodayKey(now);
+      setSelected((current) => (dayKey(current) === prev ? startOfDay(new Date()) : current));
+    };
+    document.addEventListener("visibilitychange", check);
+    window.addEventListener("pageshow", check);
+    window.addEventListener("focus", check);
+    return () => {
+      document.removeEventListener("visibilitychange", check);
+      window.removeEventListener("pageshow", check);
+      window.removeEventListener("focus", check);
+    };
+  }, []);
   const stripDays = useMemo(
     () =>
       Array.from(
@@ -416,7 +473,9 @@ export default function Today({
           return date;
         },
       ),
-    [selected],
+    // todayKey: rebuild the strip when the date rolls over.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [selected, todayKey],
   );
   const centerDay = useCallback(() => {
     const strip = stripRef.current;
@@ -498,7 +557,7 @@ export default function Today({
       }
       feedback("pop");
       snack(`${titleCase(type)} logged. ${Math.round(kcal)} kcal`);
-      await load();
+      await load({ quiet: true });
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't log that meal.");
     } finally {
@@ -519,7 +578,7 @@ export default function Today({
             ? current
             : [...current, meal].sort((a, b) => b.eaten_at.localeCompare(a.eaten_at)),
         ),
-      onDone: () => void load(),
+      onDone: () => void load({ quiet: true }),
       onError: (e) => setError(e instanceof Error ? e.message : "Couldn't delete this meal."),
     });
   };
@@ -532,7 +591,9 @@ export default function Today({
       setSelected(startOfDay(new Date()));
       setNotice(`Logged again! ${Math.round(kcal)} kcal`);
       feedback("pop");
-      await load();
+      // Moving to today already reloads; reloading here as well used the old day's
+      // closure and could race it. Only reload when already on today.
+      if (selectedIsToday) await load({ quiet: true });
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn't log this meal again.");
     } finally {
@@ -554,7 +615,12 @@ export default function Today({
         <div className="flex items-center gap-2">
           {healthLinked && (
             // Runs the Apple Health shortcut; the Activity card reloads when the app comes back.
-            <a href={SYNC_SHORTCUT} aria-label="Sync Apple Health now" className="icon-btn" onClick={() => haptic()}>
+            <a
+              href={SYNC_SHORTCUT}
+              aria-label="Sync Apple Health now"
+              className="icon-btn"
+              onClick={() => haptic()}
+            >
               <Icon name="refresh" />
             </a>
           )}
@@ -798,7 +864,9 @@ export default function Today({
         <ActivityCard key={`activity-${dayKey(selected)}`} day={dayKey(selected)} start={selected} />
       </div>
       <div className="flex min-w-0 flex-col gap-4">
-        {selectedIsToday && !loading && <WeeklySummary goals={goals} onSelectDay={(date) => setSelected(startOfDay(date))} />}
+        {selectedIsToday && !loading && (
+          <WeeklySummary goals={goals} onSelectDay={(date) => setSelected(startOfDay(date))} />
+        )}
         <button
           className="btn-primary flex min-h-14 w-full items-center justify-center gap-2 rounded-full text-base"
           onClick={onAddMeal}
@@ -809,7 +877,7 @@ export default function Today({
         <div className="grid grid-cols-2 gap-2">
           <button
             type="button"
-            onClick={() => setCoachOpen(true)}
+            onClick={() => openCoach()}
             className="btn-secondary inline-flex min-h-11 items-center justify-center gap-2 text-sm"
           >
             <Icon name="sparkle" size={18} />
@@ -831,7 +899,7 @@ export default function Today({
             mealType={suggestedType}
             onLogged={(kcal) => {
               snack(`Logged! ${Math.round(kcal)} kcal`);
-              void load();
+              void load({ quiet: true });
             }}
           />
         )}
@@ -840,7 +908,7 @@ export default function Today({
           day={dayKey(selected)}
           onLogged={(kcal) => {
             snack(`Logged! ${Math.round(kcal)} kcal`);
-            void load();
+            void load({ quiet: true });
           }}
         />
         <section key={`meals-${dayKey(selected)}`} className="appear flex flex-col gap-3" aria-label="Meals">
@@ -945,11 +1013,15 @@ export default function Today({
                             <span className="block truncate font-bold">
                               {m.title || m.meal_items.map((i) => i.name).join(", ") || "Meal"}
                             </span>
-                            <span className="block text-xs text-muted">
+                            <span className="flex items-center gap-1.5 text-xs text-muted">
                               {new Date(m.eaten_at).toLocaleTimeString([], {
                                 hour: "numeric",
                                 minute: "2-digit",
                               })}
+                              {(() => {
+                                const rating = rateMeal(m.meal_items, goals);
+                                return rating ? <RatingChip rating={rating} /> : null;
+                              })()}
                             </span>
                             <span className="mt-1 flex gap-1.5 text-[11px] font-bold tabular-nums">
                               <MacroPill label="P" grams={t.protein_g} color="var(--protein)" />
@@ -1025,15 +1097,39 @@ export default function Today({
               {new Date(detail.eaten_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
             </p>
             <div className="space-y-2">
-              {detail.meal_items.map((i) => (
-                <div key={i.id} className="flex justify-between text-sm">
-                  <span>
-                    {i.name} <span className="text-muted">{Math.round(i.grams)} g</span>
-                  </span>
-                  <b>{Math.round(i.kcal)} kcal</b>
-                </div>
-              ))}
+              {detail.meal_items.map((i) => {
+                const rating = rateFood(i, goals);
+                return (
+                  <button
+                    key={i.id}
+                    type="button"
+                    className="flex w-full items-center gap-2 text-left text-sm"
+                    onClick={() =>
+                      openCoach(
+                        `How does the ${i.name} (${Math.round(i.grams)} g) fit my plan, and why ${rating.score}/10?`,
+                      )
+                    }
+                    aria-label={`Ask the coach about ${i.name}`}
+                  >
+                    <span className="min-w-0 flex-1">
+                      {i.name} <span className="text-muted">{Math.round(i.grams)} g</span>
+                    </span>
+                    <RatingChip rating={rating} />
+                    <b className="tabular-nums">{Math.round(i.kcal)} kcal</b>
+                  </button>
+                );
+              })}
             </div>
+            <button
+              type="button"
+              className="btn-secondary min-h-11 w-full text-sm"
+              onClick={() => {
+                const names = detail.meal_items.map((i) => i.name).join(", ");
+                openCoach(`Rate this ${detail.meal_type}: ${names}. How does it fit my plan today?`);
+              }}
+            >
+              Ask coach about this meal
+            </button>
             {(() => {
               const t = totals(detail.meal_items);
               return (
@@ -1061,7 +1157,7 @@ export default function Today({
               onSaved={(message) => {
                 setDetail(null);
                 snack(message);
-                void load();
+                void load({ quiet: true });
               }}
             />
             <button
@@ -1108,7 +1204,7 @@ export default function Today({
         onSelect={(date) => setSelected(startOfDay(date))}
         goal={goals.goal_kcal}
       />
-      {coachOpen && <Coach open onClose={() => setCoachOpen(false)} />}
+      {coachOpen && <Coach open initialQuestion={coachAsk} onClose={() => setCoachOpen(false)} />}
       {plannerOpen && (
         <Planner
           open

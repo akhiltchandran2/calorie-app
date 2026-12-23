@@ -1,5 +1,21 @@
 import { getDayTotals, getGoals, getMeals, getSavedMeals } from "@/lib/data";
 import { supabase } from "@/lib/supabase";
+import { rateFood, type Rating } from "@/lib/rating";
+
+export type CoachFood = {
+  name: string;
+  meal: string;
+  grams: number;
+  kcal: number;
+  protein_g: number;
+  carbs_g: number;
+  fat_g: number;
+  fiber_g: number;
+  sugar_g: number;
+  sodium_mg: number;
+  rating: Rating;
+};
+export type CoachContext = Awaited<ReturnType<typeof buildCoachContext>>;
 
 const localDayStart = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate());
 const round = (value: number) => Math.round(value * 10) / 10;
@@ -47,7 +63,31 @@ export async function buildCoachContext(today: Date) {
     foods.set(name.toLowerCase(), existing);
   }
 
+  // Every food logged today, with its rating, so the coach can talk about each one.
+  const goalsForRating = { goal_kcal: goals.goal_kcal, goal_protein_g: goals.goal_protein_g };
+  const todayFoods: CoachFood[] = meals
+    .slice()
+    .sort((a, b) => a.eaten_at.localeCompare(b.eaten_at))
+    .flatMap((meal) =>
+      meal.meal_items.map((item) => ({
+        name: item.name.trim().slice(0, 60),
+        meal: meal.meal_type,
+        grams: round(Number(item.grams || 0)),
+        kcal: round(Number(item.kcal || 0)),
+        protein_g: round(Number(item.protein_g || 0)),
+        carbs_g: round(Number(item.carbs_g || 0)),
+        fat_g: round(Number(item.fat_g || 0)),
+        fiber_g: round(Number(item.fiber_g || 0)),
+        sugar_g: round(Number(item.sugar_g || 0)),
+        sodium_mg: Math.round(Number(item.sodium_mg || 0)),
+        rating: rateFood(item, goalsForRating),
+      })),
+    )
+    .filter((food) => food.name)
+    .slice(0, 25);
+
   return {
+    todayFoods,
     today: {
       goals: { kcal: goals.goal_kcal, protein_g: goals.goal_protein_g },
       consumed: { kcal: round(totals.kcal), protein_g: round(totals.protein_g) },

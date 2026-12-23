@@ -31,36 +31,67 @@ export default function Camera({
     streamRef.current = null;
   }, []);
 
-  useEffect(() => {
-    let cancelled = false;
-    async function start() {
+  // Ask for a sharp stream. Browsers fall back to the closest size they have; without
+  // this, iPhone Safari gives a 640 x 480 stream, too soft to crop.
+  const constraints = useCallback(
+    (): MediaStreamConstraints => ({
+      video: { facingMode, width: { ideal: 2560 }, height: { ideal: 1920 } },
+      audio: false,
+    }),
+    [facingMode],
+  );
+  const startCamera = useCallback(
+    async (isCancelled: () => boolean) => {
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode },
-          audio: false,
-        });
-        if (cancelled) {
+        const stream = await navigator.mediaDevices.getUserMedia(constraints());
+        if (isCancelled()) {
           stream.getTracks().forEach((track) => track.stop());
           return;
         }
+        streamRef.current?.getTracks().forEach((track) => track.stop());
         streamRef.current = stream;
         const track = stream.getVideoTracks()[0];
         setTorchAvailable("torch" in (track.getCapabilities?.() ?? {}));
         if (videoRef.current) videoRef.current.srcObject = stream;
       } catch {
-        if (!cancelled) setError(true);
+        if (!isCancelled()) setError(true);
       }
-    }
-    start();
+    },
+    [constraints],
+  );
+
+  // Bumped by Retake to start a fresh stream through the same effect, so a stream
+  // that arrives after the camera closed is always stopped.
+  const [session, setSession] = useState(0);
+  useEffect(() => {
+    if (photo) return;
+    let cancelled = false;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- connect the camera stream
+    void startCamera(() => cancelled);
+    // iOS ends the stream when the app goes to the background; start it again on return
+    // so the viewfinder isn't left black.
+    const onVisible = () => {
+      if (document.visibilityState !== "visible") return;
+      const track = streamRef.current?.getVideoTracks()[0];
+      if (!track || track.readyState === "ended") void startCamera(() => cancelled);
+    };
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
       cancelled = true;
+      document.removeEventListener("visibilitychange", onVisible);
       stopCamera();
+    };
+    // photo: only its presence matters; a new shot stops the stream elsewhere.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [startCamera, stopCamera, session, !!photo]);
+  useEffect(
+    () => () =>
       setPhotoUrl((url) => {
         if (url) URL.revokeObjectURL(url);
         return null;
-      });
-    };
-  }, [facingMode, stopCamera]);
+      }),
+    [],
+  );
 
   async function flipCamera() {
     stopCamera();
@@ -72,10 +103,22 @@ export default function Camera({
   async function capture() {
     const video = videoRef.current;
     if (!video || !video.videoWidth || !video.videoHeight) return;
+    // The viewfinder fills the screen (object-fit: cover), so it hides the edges of the
+    // camera frame. Keep only the part that was on screen, so the photo (and what the
+    // AI counts) is exactly what was framed.
+    const vw = video.videoWidth,
+      vh = video.videoHeight;
+    const cw = video.clientWidth || vw,
+      ch = video.clientHeight || vh;
+    const scale = Math.max(cw / vw, ch / vh);
+    const sw = Math.min(vw, Math.round(cw / scale)),
+      sh = Math.min(vh, Math.round(ch / scale));
+    const sx = Math.round((vw - sw) / 2),
+      sy = Math.round((vh - sh) / 2);
     const canvas = document.createElement("canvas");
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
-    canvas.getContext("2d")?.drawImage(video, 0, 0);
+    canvas.width = sw;
+    canvas.height = sh;
+    canvas.getContext("2d")?.drawImage(video, sx, sy, sw, sh, 0, 0, sw, sh);
     const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.92));
     if (!blob) return;
     feedback("shutter", 20);
@@ -101,16 +144,9 @@ export default function Camera({
     setPhotoUrl(null);
     setPhoto(null);
     setError(false);
+    setTorch(false);
     setTorchAvailable(false);
-    navigator.mediaDevices
-      .getUserMedia({ video: { facingMode }, audio: false })
-      .then((stream) => {
-        streamRef.current = stream;
-        const track = stream.getVideoTracks()[0];
-        setTorchAvailable("torch" in (track.getCapabilities?.() ?? {}));
-        if (videoRef.current) videoRef.current.srcObject = stream;
-      })
-      .catch(() => setError(true));
+    setSession((n) => n + 1);
   }
 
   return (
@@ -119,7 +155,7 @@ export default function Camera({
       aria-label="Meal camera"
     >
       {photoUrl ? (
-        // Cover, like the viewfinder, so the frozen frame matches what was framed.
+        // The photo is cropped to the viewfinder, so it fills the screen the same way.
         <img src={photoUrl} alt="Captured meal" className="absolute inset-0 h-full w-full object-cover" />
       ) : !error ? (
         <video

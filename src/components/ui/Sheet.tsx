@@ -15,6 +15,13 @@ export default function Sheet({
   children: ReactNode;
 }) {
   const panel = useRef<HTMLDivElement>(null);
+  // Callers pass a new onClose on every render. Reading it from a ref keeps the focus
+  // effect below from re-running on each keystroke, which used to pull focus out of
+  // the field being typed in and close the keyboard.
+  const closeRef = useRef(onClose);
+  useEffect(() => {
+    closeRef.current = onClose;
+  });
   // Keep the page behind the sheet still.
   useEffect(() => (open ? lockScroll() : undefined), [open]);
   useEffect(() => {
@@ -30,7 +37,7 @@ export default function Sheet({
     focusables()[0]?.focus();
     const key = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        onClose();
+        closeRef.current();
         return;
       }
       if (e.key === "Tab") {
@@ -52,7 +59,7 @@ export default function Sheet({
       document.removeEventListener("keydown", key);
       previous?.focus();
     };
-  }, [open, onClose]);
+  }, [open]);
   if (!open) return null;
   return (
     <div

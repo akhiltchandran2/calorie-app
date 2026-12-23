@@ -1,4 +1,5 @@
 "use client";
+import { forgetRatingGoals } from "@/lib/rating";
 import { useEffect, useRef, useState } from "react";
 import {
   DEFAULT_GOALS,
@@ -177,6 +178,7 @@ export default function Me() {
     setSaving(true);
     try {
       await updateGoals(draft);
+      forgetRatingGoals(draft);
       setGoals(draft);
       setEditorOpen(false);
       snack("Goals saved.");
