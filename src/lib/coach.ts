@@ -1,4 +1,4 @@
-import { getDayTotals, getGoals, getMeals, getSavedMeals } from "@/lib/data";
+import { getActivity, getDayTotals, getGoals, getMeals, getSavedMeals } from "@/lib/data";
 import { supabase } from "@/lib/supabase";
 import { rateFood, rateMeal, scoreDayMeals, type Rating } from "@/lib/rating";
 import { getPlan } from "@/lib/goalPlan";
@@ -28,7 +28,7 @@ export async function buildCoachContext(today: Date) {
   const start14 = new Date(startToday);
   start14.setDate(start14.getDate() - 13);
 
-  const [goals, meals, days, savedMeals, foodResult] = await Promise.all([
+  const [goals, meals, days, savedMeals, foodResult, activity] = await Promise.all([
     getGoals(),
     getMeals(startToday, tomorrow),
     getDayTotals(start14, tomorrow),
@@ -38,6 +38,8 @@ export async function buildCoachContext(today: Date) {
       .select("name,kcal,protein_g,meals!inner(eaten_at)")
       .gte("meals.eaten_at", start14.toISOString())
       .lt("meals.eaten_at", tomorrow.toISOString()),
+    // Today's Apple Health activity, if synced: a gym day changes what to eat.
+    getActivity(startToday.toLocaleDateString("en-CA"), startToday, tomorrow).catch(() => null),
   ]);
   if (foodResult.error) throw foodResult.error;
 
@@ -106,6 +108,17 @@ export async function buildCoachContext(today: Date) {
     });
 
   return {
+    activity: activity
+      ? {
+          active_kcal: activity.activity?.active_kcal ?? null,
+          steps: activity.activity?.steps ?? null,
+          workouts: activity.workouts.slice(0, 4).map((w) => ({
+            name: String(w.name ?? "Workout").slice(0, 40),
+            minutes: Math.round(Number(w.duration_min || 0)),
+            kcal: Math.round(Number(w.kcal || 0)),
+          })),
+        }
+      : null,
     todayMeals,
     todayFoods,
     today: {
