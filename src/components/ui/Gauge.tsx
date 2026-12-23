@@ -6,15 +6,18 @@ export default function Gauge({
   goal,
   children,
   className = "",
+  overIsBad = true,
 }: {
   value: number;
   goal: number;
+  // False when going over is fine (a bulk): the ring stays in its normal colour.
+  overIsBad?: boolean;
   children?: ReactNode;
   className?: string;
 }) {
   const count = 51,
     pct = Math.max(0, Math.min(1, value / Math.max(goal, 1))),
-    over = value > goal;
+    over = overIsBad && value > goal;
   return (
     <div
       className={`relative mx-auto aspect-[2/1] w-full max-w-[300px] ${className}`}
