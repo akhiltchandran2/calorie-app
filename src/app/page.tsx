@@ -28,6 +28,7 @@ import { toDraft, type DraftItem } from "@/lib/nutrition";
 import { getQueued, queuePhoto, removeQueued, saveQueuedAnalysis, type QueuedPhoto } from "@/lib/offline";
 import { analyzePhoto, AnalysisError } from "@/lib/analyze";
 import { flushPendingDeletes } from "@/lib/undo";
+import { lockScroll } from "@/lib/scrollLock";
 import type { Analysis } from "@/lib/nutrition";
 
 // Calories and protein still left today, for ranking menu dishes.
@@ -114,7 +115,7 @@ export default function Page() {
     const scroller = document.querySelector<HTMLElement>("[data-scroller]");
     if (scroller) scroller.scrollTop = tabScroll.current[tab];
   }, [tab]);
-  // The worker also shows a clear notice if Vercel pauses the app for its usage limit (public/sw.js).
+  // The worker shows meal reminders and lets the app open offline (public/sw.js).
   useEffect(() => {
     navigator.serviceWorker?.register("/sw.js").catch(() => {});
   }, []);
@@ -224,6 +225,9 @@ export default function Page() {
   const updateAvailable = useUpdateAvailable();
   const reviewingRef = useRef(false);
   const updateShownRef = useRef(false);
+  // Keep the app behind the Review layer still while it is open.
+  const reviewing = !!review;
+  useEffect(() => (reviewing ? lockScroll() : undefined), [reviewing]);
   const cameraOpenRef = useRef(false);
   useEffect(() => {
     cameraOpenRef.current = cameraOpen;
@@ -314,50 +318,50 @@ export default function Page() {
         <Snackbar raised={false} />
       </>
     );
-  if (review)
-    return (
-      <>
-        <Review
-          photo={review.photo}
-          day={review.day ?? viewDay}
-          mealType={review.mealType}
-          editMeal={review.editMeal}
-          prefill={review.prefill}
-          analysis={review.analysis}
-          onSaveForLater={async (day) => {
-            if (!review.photo) return false;
-            if (review.queuedId) return true;
-            const id = await queuePhoto(review.photo, review.mealType, day);
-            if (!id) return false;
-            setReview((r) => (r ? { ...r, queuedId: id } : r));
-            setQueued(await getQueued());
-            return true;
-          }}
-          onDiscard={
-            review.queuedId
-              ? () => {
-                  const id = review.queuedId!;
-                  setReview(null);
-                  void removeQueued(id).then(async () => setQueued(await getQueued()));
-                  snack("Saved photo discarded. Nothing was logged.", { kind: "info" });
-                }
-              : undefined
-          }
-          onClose={(saved, kcal) => {
-            const { queuedId, editMeal } = review;
-            setReview(null);
-            if (!saved) return;
-            if (queuedId) void removeQueued(queuedId);
-            if (editMeal) {
-              setRefresh((v) => v + 1);
-              snack("Meal updated");
-              feedback("success", 12);
-            } else logged(kcal);
-          }}
-        />
-        <Snackbar />
-      </>
-    );
+  // Review opens on top of the app instead of replacing it, so Today keeps its day,
+  // scroll and data underneath. Cancelling costs nothing; saving reloads quietly.
+  const reviewLayer = review && (
+    <div className="fixed inset-0 z-[45] overflow-y-auto overscroll-contain bg-background">
+      <Review
+        photo={review.photo}
+        day={review.day ?? viewDay}
+        mealType={review.mealType}
+        editMeal={review.editMeal}
+        prefill={review.prefill}
+        analysis={review.analysis}
+        onSaveForLater={async (day) => {
+          if (!review.photo) return false;
+          if (review.queuedId) return true;
+          const id = await queuePhoto(review.photo, review.mealType, day);
+          if (!id) return false;
+          setReview((r) => (r ? { ...r, queuedId: id } : r));
+          setQueued(await getQueued());
+          return true;
+        }}
+        onDiscard={
+          review.queuedId
+            ? () => {
+                const id = review.queuedId!;
+                setReview(null);
+                void removeQueued(id).then(async () => setQueued(await getQueued()));
+                snack("Saved photo discarded. Nothing was logged.", { kind: "info" });
+              }
+            : undefined
+        }
+        onClose={(saved, kcal) => {
+          const { queuedId, editMeal } = review;
+          setReview(null);
+          if (!saved) return;
+          if (queuedId) void removeQueued(queuedId);
+          if (editMeal) {
+            setRefresh((v) => v + 1);
+            snack("Meal updated");
+            feedback("success", 12);
+          } else logged(kcal);
+        }}
+      />
+    </div>
+  );
   return (
     <div className="flex h-dvh flex-col overflow-hidden">
       <input
@@ -379,33 +383,37 @@ export default function Page() {
         aria-hidden="true"
         tabIndex={-1}
       />
-      <PullToRefresh
-        onRefresh={async () => {
-          // Remount the screen so it reloads everything (and replays its count-up).
-          setPulls((n) => n + 1);
-          setQueued(await getQueued());
-        }}
-      >
-        {/* The hidden screen stays mounted but takes no space. visibility, not
+      <div className="contents" inert={!!review} aria-hidden={review ? true : undefined}>
+        <PullToRefresh
+          onRefresh={async () => {
+            // Remount the screen so it reloads everything (and replays its count-up).
+            setPulls((n) => n + 1);
+            setQueued(await getQueued());
+          }}
+        >
+          {/* The hidden screen stays mounted but takes no space. visibility, not
             display:none, so its appear animations don't replay when shown. */}
-        <div className={tab === "today" ? SCREEN_SHOWN : SCREEN_HIDDEN} inert={tab !== "today"}>
-          <Today
-            key={`${refresh}-${pulls}`}
-            active={tab === "today"}
-            onSnap={snap}
-            onType={(mealType) => setReview({ photo: null, mealType })}
-            onAddMeal={() => setCaptureMenuOpen(true)}
-            onDayChange={setViewDay}
-            onOpenMe={() => switchTab("me")}
-            onEditMeal={(meal) => setReview({ photo: null, editMeal: meal })}
-            celebrate={refresh > 0}
-          />
-        </div>
-        <div className={tab === "me" ? SCREEN_SHOWN : SCREEN_HIDDEN} inert={tab !== "me"}>
-          <Me key={`${refresh}-${pulls}`} />
-        </div>
-      </PullToRefresh>
-      {queued.length > 0 && !cameraOpen && (
+          <div className={tab === "today" ? SCREEN_SHOWN : SCREEN_HIDDEN} inert={tab !== "today"}>
+            <Today
+              key={pulls}
+              reloadToken={refresh}
+              active={tab === "today"}
+              onSnap={snap}
+              onType={(mealType) => setReview({ photo: null, mealType })}
+              onAddMeal={() => setCaptureMenuOpen(true)}
+              onDayChange={setViewDay}
+              onOpenMe={() => switchTab("me")}
+              onEditMeal={(meal) => setReview({ photo: null, editMeal: meal })}
+              celebrate={refresh}
+            />
+          </div>
+          <div className={tab === "me" ? SCREEN_SHOWN : SCREEN_HIDDEN} inert={tab !== "me"}>
+            <Me key={`${refresh}-${pulls}`} />
+          </div>
+        </PullToRefresh>
+      </div>
+      {reviewLayer}
+      {queued.length > 0 && !cameraOpen && !review && (
         <button
           onClick={() => openQueued(queued.find((q) => q.analysis) ?? queued[0])}
           className="fixed inset-x-4 bottom-[calc(6.5rem+env(safe-area-inset-bottom))] z-30 mx-auto flex max-w-md items-center gap-3 rounded-2xl bg-ink px-4 py-3 text-left text-[var(--ink-fg)] shadow-lg"
@@ -415,7 +423,9 @@ export default function Page() {
           <span className="text-sm font-semibold">Review</span>
         </button>
       )}
-      {!cameraOpen && <TabBar tab={tab} onTab={switchTab} onCamera={() => setCaptureMenuOpen(true)} />}
+      {!cameraOpen && !review && (
+        <TabBar tab={tab} onTab={switchTab} onCamera={() => setCaptureMenuOpen(true)} />
+      )}
       <Sheet open={captureMenuOpen} onClose={() => setCaptureMenuOpen(false)} title="Add a meal">
         <div className="grid gap-2">
           <button

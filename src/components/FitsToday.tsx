@@ -7,6 +7,19 @@ import { snackError } from "@/lib/snackbar";
 import type { MealType } from "@/components/ui/types";
 import Icon from "@/components/ui/Icon";
 
+// Rough high-protein options, used when no saved meal fits what's left.
+const PROTEIN_IDEAS: { name: string; kcal: number; protein: number }[] = [
+  { name: "6 egg whites", kcal: 100, protein: 22 },
+  { name: "Whey with water, 1 scoop", kcal: 120, protein: 24 },
+  { name: "Greek yogurt, 200 g", kcal: 150, protein: 18 },
+  { name: "3 boiled eggs", kcal: 210, protein: 18 },
+  { name: "Soya chunk curry, 50 g dry", kcal: 200, protein: 26 },
+  { name: "Grilled chicken, 150 g", kcal: 250, protein: 46 },
+  { name: "Tawa fish fry, 150 g", kcal: 280, protein: 32 },
+  { name: "Paneer bhurji, 100 g paneer", kcal: 300, protein: 19 },
+  { name: "Kadala curry, 1 katori", kcal: 210, protein: 11 },
+];
+
 const sum = (meal: SavedMeal, key: "kcal" | "protein_g") =>
   meal.items.reduce((n, item) => n + Number(item[key] || 0), 0);
 
@@ -57,6 +70,13 @@ export default function FitsToday({
   };
 
   const protein = Math.round(proteinLeft);
+  // With a real protein gap, three rough options that fit, most protein per calorie first.
+  const ideas =
+    protein >= 15
+      ? PROTEIN_IDEAS.filter((idea) => idea.kcal <= kcalLeft)
+          .sort((a, b) => b.protein / b.kcal - a.protein / a.kcal)
+          .slice(0, 3)
+      : [];
   return (
     <section className="card p-4" aria-label="Left for today">
       <p className="font-bold">
@@ -98,11 +118,28 @@ export default function FitsToday({
         </>
       ) : (
         saved !== null && (
-          <p className="text-sm text-muted">
-            {saved.length
-              ? "None of your saved meals fit what's left."
-              : "Open a meal you eat often and tap Save as favourite. Ones that fit will show here."}
-          </p>
+          <>
+            <p className="text-sm text-muted">
+              {saved.length
+                ? "None of your saved meals fit what's left."
+                : "Open a meal you eat often and tap Save as favourite. Ones that fit will show here."}
+            </p>
+            {ideas.length > 0 && (
+              <>
+                <p className="mt-3 text-sm font-semibold">Protein ideas that fit</p>
+                <ul className="mt-1 flex flex-col gap-1 text-sm">
+                  {ideas.map((idea) => (
+                    <li key={idea.name} className="flex justify-between gap-3">
+                      <span className="min-w-0 truncate">{idea.name}</span>
+                      <span className="shrink-0 text-muted tabular-nums">
+                        {idea.kcal} kcal · {idea.protein} g
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </>
         )
       )}
     </section>

@@ -1,6 +1,6 @@
 import { getDayTotals, getGoals, getMeals, getSavedMeals } from "@/lib/data";
 import { supabase } from "@/lib/supabase";
-import { rateFood, type Rating } from "@/lib/rating";
+import { rateFood, rateMeal, type Rating } from "@/lib/rating";
 
 export type CoachFood = {
   name: string;
@@ -89,6 +89,12 @@ export async function buildCoachContext(today: Date) {
   return {
     todayFoods,
     today: {
+      // The day so far, scored like the foods: lets the coach rate the day consistently.
+      dayScore: rateMeal(
+        meals.flatMap((meal) => meal.meal_items),
+        goalsForRating,
+        "day",
+      )?.score,
       goals: { kcal: goals.goal_kcal, protein_g: goals.goal_protein_g },
       consumed: { kcal: round(totals.kcal), protein_g: round(totals.protein_g) },
       remaining: {
