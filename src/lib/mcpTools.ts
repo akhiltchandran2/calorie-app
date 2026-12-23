@@ -58,7 +58,7 @@ export const TOOLS = [
     name: "list_saved_meals",
     title: "List saved meals",
     description:
-      "The user's saved (favourite) meals with their calories and protein, such as 'Usual breakfast'. Use log_saved_meal to log one.",
+      "The user's saved (favourite) meals with their calories and protein, such as 'Usual breakfast', each with the 1-10 score it would get for the user's plan if eaten now, and what's left of today. Use log_saved_meal to log one.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     annotations: { readOnlyHint: true, openWorldHint: false },
   },
@@ -505,8 +505,19 @@ async function savedMeals(db: SupabaseClient) {
 }
 
 async function listSavedMeals(db: SupabaseClient) {
-  const rows = await savedMeals(db);
+  const [rows, { goals, zone, plan }] = await Promise.all([savedMeals(db), profile(db)]);
+  // Each saved meal scored as if eaten now, against what's already logged today.
+  const today = localDay(new Date(), zone);
+  const eaten = totals(
+    (await mealsBetween(db, zoned(today, 0, zone), zoned(addDays(today, 1), 0, zone))).flatMap(
+      (m) => m.meal_items,
+    ),
+  );
+  const before = { kcal: eaten.kcal, protein_g: eaten.protein_g };
   return {
+    ...planOut(plan),
+    remaining_kcal_today: r(goals.goal_kcal - eaten.kcal),
+    remaining_protein_g_today: r(goals.goal_protein_g - eaten.protein_g),
     saved_meals: rows.map((m) => {
       const t = totals(m.items);
       return {
@@ -514,6 +525,7 @@ async function listSavedMeals(db: SupabaseClient) {
         meal_type: m.meal_type,
         kcal: r(t.kcal),
         protein_g: r(t.protein_g),
+        meal_score_if_eaten_now: scoreOut(scoreMeal(m.items, { goals, plan: plan.plan, before })),
         items: m.items.map((i) => i.name),
       };
     }),

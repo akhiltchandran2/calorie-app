@@ -303,7 +303,7 @@ export default function Review({
 
   // What was already eaten that day (not counting this meal), so the meal can be scored
   // against what's left and the plan (cut, maintain or bulk).
-  const { plan } = usePlan();
+  const { plan, chosen: planChosen } = usePlan();
   const [eatenBefore, setEatenBefore] = useState<{ kcal: number; protein_g: number } | null>(null);
   const editId = editMeal?.id;
   useEffect(() => {
@@ -335,7 +335,11 @@ export default function Review({
   const scoreRow = mealScore && (
     <p className="mt-2 flex items-center gap-2 border-t border-border pt-2 text-left text-xs text-muted">
       <RatingChip rating={mealScore} full />
-      <span className="min-w-0 flex-1 truncate">{mealScore.reasons[0] ?? `For ${PLAN_FOR[plan]}`}</span>
+      <span className="min-w-0 flex-1 truncate">
+        {planChosen
+          ? (mealScore.reasons[0] ?? `For ${PLAN_FOR[plan]}`)
+          : "Scored for maintaining. Pick your plan in Me"}
+      </span>
       <span className="shrink-0 tabular-nums">
         {mealScore.remainingAfter >= 0
           ? `${mealScore.remainingAfter.toLocaleString()} kcal left after`
