@@ -1,6 +1,7 @@
 "use client";
 import { forgetRatingGoals, PLANS, PLAN_LABEL, type Plan } from "@/lib/rating";
 import { savePlan, usePlan } from "@/lib/goalPlan";
+import { CHANGELOG } from "@/lib/changelog";
 import { useEffect, useRef, useState } from "react";
 import {
   DEFAULT_GOALS,
@@ -195,6 +196,7 @@ export default function Me() {
     }
   };
   const version = process.env.NEXT_PUBLIC_BUILD_ID?.slice(0, 7) || "dev";
+  const [whatsNewOpen, setWhatsNewOpen] = useState(false);
   const avatar = email.trim().charAt(0).toUpperCase() || "U";
   const exportData = async () => {
     setExporting(true);
@@ -521,11 +523,48 @@ export default function Me() {
               </p>
             </div>
           </div>
+          <button
+            type="button"
+            onClick={() => setWhatsNewOpen(true)}
+            className="flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left"
+          >
+            <span className="text-muted">
+              <Icon name="sparkle" size={20} />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-semibold">What&apos;s new</span>
+              <span className="mt-0.5 block text-sm text-muted">
+                {CHANGELOG[0].title}, and everything before it
+              </span>
+            </span>
+            <Icon name="chevron" size={18} />
+          </button>
           <div className="flex min-h-14 items-center justify-between px-4 py-3 text-sm">
             <span className="font-semibold">Version</span>
             <span className="text-muted">{version}</span>
           </div>
         </SettingsGroup>
+        <Sheet open={whatsNewOpen} onClose={() => setWhatsNewOpen(false)} title="What's new">
+          <div className="max-h-[70vh] space-y-5 overflow-y-auto pb-2">
+            {CHANGELOG.map((entry, index) => (
+              <section key={`${entry.date}-${index}`} aria-label={entry.title}>
+                <p className="text-xs font-semibold text-muted">
+                  {new Date(`${entry.date}T12:00`).toLocaleDateString(undefined, {
+                    day: "numeric",
+                    month: "short",
+                    year: "numeric",
+                  })}
+                </p>
+                <h3 className="mt-0.5 font-bold">{entry.title}</h3>
+                <ul className="mt-1.5 list-disc space-y-1 pl-5 text-sm text-muted">
+                  {entry.items.map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ul>
+              </section>
+            ))}
+          </div>
+        </Sheet>
 
         <SettingsGroup title="Account">
           {!confirmSignOut ? (

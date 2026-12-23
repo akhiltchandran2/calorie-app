@@ -1,0 +1,87 @@
+// What changed in Snap & Track, newest first. Shown in Me > What's new.
+// Add an entry at the top with each release.
+
+export type ChangelogEntry = { date: string; title: string; items: string[] };
+
+export const CHANGELOG: ChangelogEntry[] = [
+  {
+    date: "2026-12-23",
+    title: "What's new",
+    items: ["This list of changes, in Me > What's new."],
+  },
+  {
+    date: "2026-12-23",
+    title: "Ask before you eat",
+    items: [
+      "Tap the meal score after a snap to ask the coach whether to eat all of it, cut the portion or swap something.",
+      "On Bulk up, the calorie goal reads Target, and going up to 15% over no longer turns the ring red.",
+      "Denser protein ideas on a bulk, ranked by protein.",
+      "Switching days loads only that day, so it's quicker.",
+      "Claude can see how each saved meal would score for your plan right now.",
+      "Until you pick a plan, the score line reminds you to set one in Me.",
+      "The week recap counts days under your target on a bulk.",
+    ],
+  },
+  {
+    date: "2026-12-23",
+    title: "Coach and saved meals",
+    items: [
+      "Saved meals that fit what's left are ranked by their score for your plan.",
+      "Kerala foods like idiyappam, puttu, pathiri, unniyappam and pazham pori count by the piece.",
+      "The coach sees each meal's score and today's workouts, and offers a better swap for a meal that scores 5 or lower.",
+      "Pull to refresh stays on the day you're viewing.",
+      "A recovery screen replaces a blank page if something goes wrong.",
+    ],
+  },
+  {
+    date: "2026-12-23",
+    title: "Your plan and meal scores",
+    items: [
+      "Pick a plan in Edit goals: Lose weight, Maintain or Bulk up.",
+      "Every snapped meal gets a 1 to 10 score for your plan and the calories you have left, with the kcal left after it.",
+      "Your plan, targets and meal scores are shared with Claude through the Snap & Track connector.",
+    ],
+  },
+  {
+    date: "2026-12-23",
+    title: "Smoother logging",
+    items: [
+      "Adding or editing a meal opens on top of Today, so you keep your day and scroll position.",
+      "The app opens without a connection.",
+      "A quick double tap on Log it saves the meal only once.",
+      "A day score next to Meals, and high-protein ideas when no saved meal fits.",
+    ],
+  },
+  {
+    date: "2026-12-23",
+    title: "Food coach and ratings",
+    items: [
+      "A new coach that knows every food you've logged today. Tap a food to ask how it affects your plan.",
+      "Every food gets a 1 to 10 rating against your goals.",
+      "The camera photo matches exactly what you see on screen.",
+      "Fixes for the keyboard closing while typing, wrong meals after a quick swipe, screen flashes, the app staying on yesterday overnight and analysis spinning forever.",
+    ],
+  },
+  {
+    date: "2026-12-23",
+    title: "Shortcuts updated",
+    items: ["The Snap a Meal, Log a Meal and Apple Health Shortcuts point to the new address."],
+  },
+  {
+    date: "2026-12-21",
+    title: "New home on Google Cloud",
+    items: ["Snap & Track moved from Vercel to Google Cloud."],
+  },
+  {
+    date: "2026-12-18",
+    title: "Home Screen widget feed",
+    items: [
+      "Calorie totals for widgets, updated whenever a meal changes. No meal names or photos are included.",
+    ],
+  },
+  {
+    date: "2026-12-09",
+    title: "Apple Health from Today",
+    items: ["Sync Apple Health straight from the Today header."],
+  },
+];
