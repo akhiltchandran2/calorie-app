@@ -22,8 +22,13 @@ export async function analyzePhoto(photo: Blob, note = ""): Promise<Analysis> {
       method: "POST",
       headers: await apiHeaders(),
       body: JSON.stringify({ image: await blobToBase64(photo), note }),
+      // Without a limit, a request lost while the app was in the background (or a slow
+      // server start) left the Analyzing screen spinning with no way out.
+      signal: AbortSignal.timeout(60_000),
     });
-  } catch {
+  } catch (e) {
+    if (e instanceof DOMException && (e.name === "TimeoutError" || e.name === "AbortError"))
+      throw new AnalysisError("That took too long.", true);
     throw new AnalysisError("No connection.", true);
   }
   const json = (await res.json().catch(() => ({}))) as { error?: string };

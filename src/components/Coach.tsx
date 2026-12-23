@@ -2,30 +2,50 @@
 
 import { useEffect, useRef, useState } from "react";
 import Sheet from "@/components/ui/Sheet";
+import RatingChip from "@/components/ui/RatingChip";
 import { apiHeaders } from "@/lib/api";
-import { buildCoachContext } from "@/lib/coach";
+import { buildCoachContext, type CoachContext } from "@/lib/coach";
 import { snackError } from "@/lib/snackbar";
 
 type Message = { role: "user" | "assistant"; content: string; suggestions?: string[] };
 const STARTERS = [
+  "Rate what I've eaten today",
   "What should I eat with what's left?",
   "How was my week?",
   "High-protein Kerala snack ideas",
 ];
 
-export default function Coach({ open, onClose }: { open: boolean; onClose: () => void }) {
+// The conversation stays while the app is open, so closing the sheet to check a meal
+// and coming back doesn't lose it. It starts fresh on a new day.
+let kept: { day: string; messages: Message[] } | null = null;
+const todayKey = () => new Date().toDateString();
+
+export default function Coach({
+  open,
+  onClose,
+  initialQuestion,
+}: {
+  open: boolean;
+  onClose: () => void;
+  initialQuestion?: string;
+}) {
   if (!open) return null;
-  return <CoachSession onClose={onClose} />;
+  return <CoachSession onClose={onClose} initialQuestion={initialQuestion} />;
 }
 
-function CoachSession({ onClose }: { onClose: () => void }) {
-  const [context, setContext] = useState<Awaited<ReturnType<typeof buildCoachContext>> | null>(null);
-  const [messages, setMessages] = useState<Message[]>([]);
+function CoachSession({ onClose, initialQuestion }: { onClose: () => void; initialQuestion?: string }) {
+  const [context, setContext] = useState<CoachContext | null>(null);
+  const [messages, setMessages] = useState<Message[]>(() => (kept?.day === todayKey() ? kept.messages : []));
   const [question, setQuestion] = useState("");
   const [loading, setLoading] = useState(false);
   const [contextLoading, setContextLoading] = useState(true);
   const messagesEnd = useRef<HTMLDivElement>(null);
   const retry = useRef<(() => void) | null>(null);
+  const asked = useRef(false);
+
+  useEffect(() => {
+    kept = { day: todayKey(), messages };
+  }, [messages]);
 
   useEffect(() => {
     let live = true;
@@ -41,14 +61,14 @@ function CoachSession({ onClose }: { onClose: () => void }) {
   // Braces matter: scrollIntoView returns a Promise in newer browsers, and an
   // effect may only return a cleanup function.
   useEffect(() => {
-    messagesEnd.current?.scrollIntoView({ behavior: "smooth" });
+    messagesEnd.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [messages, loading]);
 
   const send = async (value = question) => {
     const text = value.trim();
     if (!text || !context || loading) return;
-    const nextMessages: Message[] = [...messages, { role: "user", content: text }];
-    setMessages(nextMessages);
+    const history = messages;
+    setMessages([...history, { role: "user", content: text }]);
     setQuestion("");
     setLoading(true);
     const attempt = async () => {
@@ -59,10 +79,12 @@ function CoachSession({ onClose }: { onClose: () => void }) {
           body: JSON.stringify({
             question: text,
             context,
-            history: messages.slice(-12).map(({ role, content }) => ({ role, content: content.slice(-500) })),
+            history: history.slice(-12).map(({ role, content }) => ({ role, content: content.slice(-500) })),
           }),
+          // A reply lost while the app was in the background would otherwise spin forever.
+          signal: AbortSignal.timeout(45_000),
         });
-        const body = await response.json();
+        const body = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(body.error || "Couldn't get a coach reply.");
         setMessages((current) => [
           ...current,
@@ -70,7 +92,12 @@ function CoachSession({ onClose }: { onClose: () => void }) {
         ]);
         retry.current = null;
       } catch (error) {
-        const message = error instanceof Error ? error.message : "Couldn't get a coach reply.";
+        const timedOut = error instanceof DOMException && error.name === "TimeoutError";
+        const message = timedOut
+          ? "The coach took too long to answer."
+          : error instanceof Error
+            ? error.message
+            : "Couldn't get a coach reply.";
         retry.current = () => {
           setLoading(true);
           void attempt();
@@ -83,18 +110,67 @@ function CoachSession({ onClose }: { onClose: () => void }) {
     await attempt();
   };
 
+  // A question handed over from a food or meal: send it once the log has loaded.
+  useEffect(() => {
+    if (!initialQuestion || !context || asked.current) return;
+    asked.current = true;
+    void send(initialQuestion);
+    // send reads the latest state when it runs; it only needs to fire once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialQuestion, context]);
+
+  const today = context?.today;
+  const foods = context?.todayFoods ?? [];
+
   return (
     <Sheet open onClose={onClose} title="Coach">
-      <div className="flex min-h-[55dvh] flex-col">
+      <div className="flex min-h-[60dvh] flex-col">
+        {/* The coach is the subject: a calm orb that breathes only while it thinks,
+            with where the day stands under it. */}
+        <div className="flex flex-col items-center gap-2 pb-4 pt-1">
+          <span
+            aria-hidden
+            className={`coach-orb ${loading || contextLoading ? "coach-orb-thinking" : ""}`}
+          />
+          <p className="text-center text-sm text-muted" role="status">
+            {today
+              ? `${Math.round(today.consumed.kcal).toLocaleString()} of ${today.goals.kcal.toLocaleString()} kcal · ${Math.max(0, Math.round(today.remaining.protein_g))} g protein to go`
+              : contextLoading
+                ? "Reading today's log…"
+                : "Couldn't read today's log"}
+          </p>
+        </div>
+
+        {foods.length > 0 && (
+          <div className="mb-3" aria-label="Ask about a food from today">
+            <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+              {foods.map((food, index) => (
+                <button
+                  key={`${food.name}-${index}`}
+                  type="button"
+                  disabled={loading}
+                  onClick={() =>
+                    void send(`How does the ${food.name} (${Math.round(food.grams)} g) affect my plan today?`)
+                  }
+                  className="flex min-h-10 shrink-0 items-center gap-2 rounded-full bg-surface-2 py-1.5 pl-3 pr-2 text-sm font-semibold"
+                >
+                  <span className="max-w-[9rem] truncate">{food.name}</span>
+                  <RatingChip rating={food.rating} />
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
         <div className="flex-1 space-y-3 pb-4" aria-live="polite">
           {!messages.length && (
-            <div className="space-y-2" aria-label="Starter questions">
+            <div className="grid grid-cols-1 gap-2" aria-label="Starter questions">
               {STARTERS.map((starter) => (
                 <button
                   key={starter}
                   type="button"
-                  className="btn-secondary min-h-10 w-full text-left text-sm"
-                  disabled={!context}
+                  className="btn-secondary min-h-11 w-full text-left text-sm"
+                  disabled={!context || loading}
                   onClick={() => void send(starter)}
                 >
                   {starter}
@@ -105,11 +181,11 @@ function CoachSession({ onClose }: { onClose: () => void }) {
           {messages.map((message, index) => (
             <div key={`${index}-${message.role}`}>
               <div
-                className={`max-w-[90%] rounded-2xl px-4 py-3 text-sm ${message.role === "user" ? "ml-auto bg-brand text-white" : "bg-surface-2"}`}
+                className={`max-w-[90%] whitespace-pre-line rounded-2xl px-4 py-3 text-sm leading-relaxed ${message.role === "user" ? "ml-auto bg-brand text-white" : "bg-surface-2"}`}
               >
                 {message.content}
               </div>
-              {message.suggestions?.length ? (
+              {index === messages.length - 1 && message.suggestions?.length ? (
                 <div className="mt-2 flex flex-wrap gap-2">
                   {message.suggestions.map((suggestion) => (
                     <button
@@ -136,11 +212,6 @@ function CoachSession({ onClose }: { onClose: () => void }) {
               ))}
             </div>
           )}
-          {contextLoading && (
-            <p className="text-sm text-muted" role="status">
-              Loading your log…
-            </p>
-          )}
           <div ref={messagesEnd} />
         </div>
         <form
@@ -152,12 +223,12 @@ function CoachSession({ onClose }: { onClose: () => void }) {
         >
           <textarea
             aria-label="Ask your coach"
-            placeholder="Ask about your food log…"
+            placeholder="Ask about a food or your plan…"
             maxLength={500}
             rows={2}
             value={question}
             onChange={(event) => setQuestion(event.target.value)}
-            className="min-h-11 flex-1 resize-none rounded-2xl bg-surface-2 px-4 py-3 text-sm outline-none focus:ring-2 focus:ring-brand"
+            className="min-h-11 flex-1 resize-none rounded-2xl bg-surface-2 px-4 py-3 text-base outline-none focus:ring-2 focus:ring-brand"
           />
           <button
             type="submit"

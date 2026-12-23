@@ -1,7 +1,26 @@
 import { z } from "zod";
 import { geminiJson, requireUser } from "@/lib/server";
 
+const Food = z.object({
+  name: z.string().max(60),
+  meal: z.string().max(12),
+  grams: z.number(),
+  kcal: z.number(),
+  protein_g: z.number(),
+  carbs_g: z.number(),
+  fat_g: z.number(),
+  fiber_g: z.number(),
+  sugar_g: z.number(),
+  sodium_mg: z.number(),
+  rating: z.object({
+    score: z.number().int().min(1).max(10),
+    label: z.string().max(20),
+    tone: z.string().max(10),
+    reasons: z.array(z.string().max(40)).max(3),
+  }),
+});
 const Context = z.object({
+  todayFoods: z.array(Food).max(25).default([]),
   today: z.object({
     goals: z.object({ kcal: z.number(), protein_g: z.number() }),
     consumed: z.object({ kcal: z.number(), protein_g: z.number() }),
@@ -29,8 +48,17 @@ const Output = z.object({
   answer: z.string().min(1).max(900),
   suggestions: z.array(z.string().min(1).max(100)).max(3),
 });
-const SYSTEM = `You are a supportive nutrition coach for a user in India. Answer only from the supplied personal log and goals; be clear when the log lacks information. Give concrete Indian food suggestions with rough kcal and protein when relevant. Keep answers to 2-5 sentences. Do not give medical advice or diagnose; for medical questions, suggest speaking with a doctor. Never shame the user. Suggestions should be short useful follow-up questions.`;
-const MAX_BODY_BYTES = 12_000;
+const SYSTEM = `You are Coach, the food assistant inside Snap & Track, a calorie app for one user in Kerala, India. You know their plan (today.goals), what they have eaten today (todayFoods, each with grams, macros and a 1-10 rating the app worked out against the plan), what is left (today.remaining), the last 14 days, saved meals and top foods.
+
+How to answer:
+- Answer only from the supplied log and goals, and say so when the log doesn't have the information.
+- When asked about a food or meal, open with a one-line verdict that uses its rating (for example "8/10, a strong pick for your plan"), then say what it does to today: calories and protein it used, and what is left after it. Explain the rating in plain words from its numbers (protein per calorie, fibre, sugar, salt, portion size). If it scored 5 or lower, offer one practical swap or portion change, preferably a Kerala or Indian food.
+- When asked to rate the day, give an overall score out of 10, name the best and weakest food by rating, and say what would close the protein gap.
+- Give concrete Indian food suggestions with rough kcal and protein when relevant.
+- Keep answers to 2-5 short sentences. Plain text, no markdown, no lists unless asked.
+- Do not give medical advice or diagnose; for medical questions, suggest a doctor. Never shame the user.
+- Suggestions are up to 3 short follow-up questions the user might tap next.`;
+const MAX_BODY_BYTES = 24_000;
 
 export async function POST(req: Request) {
   const denied = await requireUser(req);
@@ -54,7 +82,7 @@ export async function POST(req: Request) {
   const parsed = Input.safeParse(body);
   if (!parsed.success) return Response.json({ error: "Invalid coach request" }, { status: 400 });
   const { question, context, history } = parsed.data;
-  if (JSON.stringify(context).length > 3_200)
+  if (JSON.stringify(context).length > 14_000)
     return Response.json({ error: "Context is too large" }, { status: 400 });
   const result = await geminiJson(
     [{ text: JSON.stringify({ question, context, history: history.slice(-12) }) }],

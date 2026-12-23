@@ -27,6 +27,7 @@ import { applyFood } from "@/lib/foods";
 import { toDraft, type DraftItem } from "@/lib/nutrition";
 import { getQueued, queuePhoto, removeQueued, saveQueuedAnalysis, type QueuedPhoto } from "@/lib/offline";
 import { analyzePhoto, AnalysisError } from "@/lib/analyze";
+import { flushPendingDeletes } from "@/lib/undo";
 import type { Analysis } from "@/lib/nutrition";
 
 // Calories and protein still left today, for ranking menu dishes.
@@ -223,6 +224,10 @@ export default function Page() {
   const updateAvailable = useUpdateAvailable();
   const reviewingRef = useRef(false);
   const updateShownRef = useRef(false);
+  const cameraOpenRef = useRef(false);
+  useEffect(() => {
+    cameraOpenRef.current = cameraOpen;
+  }, [cameraOpen]);
   useEffect(() => {
     reviewingRef.current = !!review;
     if (!updateAvailable || review || updateShownRef.current) return;
@@ -235,7 +240,12 @@ export default function Page() {
   useEffect(() => {
     if (!updateAvailable) return;
     const onHide = () => {
-      if (document.visibilityState === "hidden" && !reviewingRef.current) window.location.reload();
+      // Not while the camera is open (a reload would throw the shot away), and only
+      // after any delete waiting on Undo has reached the server.
+      if (document.visibilityState !== "hidden" || reviewingRef.current || cameraOpenRef.current) return;
+      void flushPendingDeletes().then(() => {
+        if (document.visibilityState === "hidden") window.location.reload();
+      });
     };
     document.addEventListener("visibilitychange", onHide);
     return () => document.removeEventListener("visibilitychange", onHide);

@@ -2,7 +2,9 @@
 
 import { feedback } from "@/lib/feedback";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { saveMeal, saveMealWithPhoto, type Meal } from "@/lib/data";
+import { saveMeal, saveMealWithPhoto, type Goals, type Meal } from "@/lib/data";
+import { rateFood, useRatingGoals } from "@/lib/rating";
+import RatingChip from "@/components/ui/RatingChip";
 import { analyzePhoto, AnalysisError } from "@/lib/analyze";
 import type { MealType } from "@/components/ui/types";
 import Icon, { type IconName } from "@/components/ui/Icon";
@@ -138,6 +140,7 @@ export default function Review({
   const [expandedItem, setExpandedItem] = useState<string | null>(null);
   const [natural, setNatural] = useState<{ w: number; h: number } | null>(null);
   const view = useViewport();
+  const ratingGoals = useRatingGoals();
   const sheet = useSheet(view.h);
 
   useEffect(
@@ -328,7 +331,11 @@ export default function Review({
         <label className={`chip relative inline-flex items-center gap-1.5 ${otherDay ? "chip-on" : ""}`}>
           <Icon name="calendar" size={16} />
           {otherDay
-            ? new Date(`${day}T12:00`).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })
+            ? new Date(`${day}T12:00`).toLocaleDateString(undefined, {
+                weekday: "short",
+                day: "numeric",
+                month: "short",
+              })
             : "Earlier"}
           <input
             type="date"
@@ -383,6 +390,7 @@ export default function Review({
           expanded={expandedItem === item.key}
           onExpand={() => setExpandedItem((key) => (key === item.key ? null : item.key))}
           item={item}
+          goals={ratingGoals}
           highlighted={highlight === item.key}
           onChange={(fn) => update(item.key, fn)}
           onDelete={() => setItems((p) => p.filter((i) => i.key !== item.key))}
@@ -585,8 +593,10 @@ function ItemCard({
   setRef,
   expanded,
   onExpand,
+  goals,
 }: {
   item: DraftItem;
+  goals: Goals;
   onChange: (fn: (i: DraftItem) => DraftItem) => void;
   onDelete: () => void;
   highlighted: boolean;
@@ -595,6 +605,8 @@ function ItemCard({
   onExpand: () => void;
 }) {
   const open = expanded;
+  // Only rate a food that has numbers; a blank hand-added row has nothing to judge yet.
+  const rating = item.kcal > 0 ? rateFood(item, goals) : null;
   const [numbersOpen, setNumbersOpen] = useState(false);
   const [unit, setUnit] = useState<keyof typeof UNITS | "g">("g");
   const low = item.source === "photo" && item.confidence < 0.5;
@@ -637,6 +649,7 @@ function ItemCard({
         <button onClick={onExpand} className="flex w-full items-center gap-2 text-left" aria-expanded={false}>
           <Icon name={foodIcon(item.name)} size={20} className="shrink-0 text-muted" />
           <span className="min-w-0 flex-1 truncate font-semibold">{item.name || "Food name"}</span>
+          {rating && <RatingChip rating={rating} />}
           <span className="text-sm tabular-nums text-muted">
             {item.pieceGrams
               ? formatPieces(item.grams / item.pieceGrams, isFat(item.name) ? "tsp" : "piece")
@@ -670,6 +683,13 @@ function ItemCard({
             <Icon name="chevron-up" size={18} />
           </button>
         </div>
+      )}
+
+      {open && rating && (
+        <p className="flex items-center gap-2 pl-7 text-sm text-muted">
+          <RatingChip rating={rating} full />
+          <span className="min-w-0 truncate">{rating.reasons.join(" · ")}</span>
+        </p>
       )}
 
       {open && blank && !numbersOpen && (

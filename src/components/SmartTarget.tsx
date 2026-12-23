@@ -1,5 +1,6 @@
 "use client";
 
+import { forgetRatingGoals } from "@/lib/rating";
 import { useEffect, useMemo, useState } from "react";
 import { getDayTotals, getWeights, updateGoals, type DayTotals, type Goals, type Weight } from "@/lib/data";
 import {
@@ -71,6 +72,7 @@ export default function SmartTarget({ goals, onGoals }: { goals: Goals; onGoals:
     setBusy(true);
     try {
       await updateGoals(next);
+      forgetRatingGoals(next);
       onGoals(next);
       feedback("success", [10, 40, 10]);
       snack(`Daily target set to ${target.toLocaleString()} kcal.`);
