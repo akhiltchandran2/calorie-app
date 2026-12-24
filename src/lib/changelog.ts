@@ -6,8 +6,9 @@ export type ChangelogEntry = { date: string; title: string; items: string[] };
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-24",
-    title: "Search your food history",
+    title: "Search your history, log what the coach suggests",
     items: [
+      "When the coach suggests a food, it shows the portion, calories and protein with a Log it button that opens it ready to save.",
       "In History, search any food you've logged to see every time you had it, and tap one to open that day.",
       "History now sums up each month: days logged, your average calories and protein, and days near your goal.",
     ],

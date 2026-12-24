@@ -415,6 +415,16 @@ export default function Page() {
               reloadToken={refresh}
               initialDay={viewDay}
               onLoaded={onTodayLoaded}
+              onLogFood={(food) =>
+                setReview({
+                  photo: null,
+                  mealType: mealTypeRef.current,
+                  prefill: {
+                    title: food.name,
+                    items: [toDraft({ ...food, box: null, confidence: 0.5 }, "manual")],
+                  },
+                })
+              }
               active={tab === "today"}
               onSnap={snap}
               onType={(mealType) => setReview({ photo: null, mealType })}

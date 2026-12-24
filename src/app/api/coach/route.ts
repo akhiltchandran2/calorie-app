@@ -70,6 +70,23 @@ const Input = z.object({
 const Output = z.object({
   answer: z.string().min(1).max(900),
   suggestions: z.array(z.string().min(1).max(100)).max(3),
+  // Specific foods the answer recommends eating, with a portion, so the app can offer to log one.
+  // Number limits are applied after parsing, so one odd estimate can't fail the whole answer.
+  foods: z
+    .array(
+      z.object({
+        name: z.string().min(1).max(60),
+        grams: z.number(),
+        kcal: z.number(),
+        protein_g: z.number(),
+        carbs_g: z.number(),
+        fat_g: z.number(),
+        fiber_g: z.number(),
+        sugar_g: z.number(),
+        sodium_mg: z.number(),
+      }),
+    )
+    .max(3),
 });
 const SYSTEM = `You are Coach, the food assistant inside Snap & Track, a calorie app for one user in Kerala, India. You know their plan (today.goals), what they have eaten today (todayMeals, each with the app's 1-10 meal score for their plan, and todayFoods, each with grams, macros and a 1-10 rating the app worked out against the plan), what is left (today.remaining), the last 14 days, saved meals and top foods.
 
@@ -83,7 +100,8 @@ How to answer:
 - Give concrete Indian food suggestions with rough kcal and protein when relevant.
 - Keep answers to 2-5 short sentences. Plain text, no markdown, no lists unless asked.
 - Do not give medical advice or diagnose; for medical questions, suggest a doctor. Never shame the user.
-- Suggestions are up to 3 short follow-up questions the user might tap next.`;
+- Suggestions are up to 3 short follow-up questions the user might tap next.
+- foods: when the answer recommends specific foods to eat next (or a swap), list up to 3 of them, each as one portion with realistic grams and nutrition for that portion, so the user can log it with a tap. Use the same names and numbers as in the answer. Leave foods empty when the answer recommends no specific food.`;
 const MAX_BODY_BYTES = 24_000;
 
 export async function POST(req: Request) {
@@ -118,5 +136,19 @@ export async function POST(req: Request) {
     req,
   );
   if ("response" in result) return result.response;
-  return Response.json(result.data);
+  const clamp = (n: number, max: number) => Math.min(max, Math.max(0, Number.isFinite(n) ? n : 0));
+  const foods = result.data.foods
+    .filter((f) => f.grams > 0 && f.kcal > 0)
+    .map((f) => ({
+      name: f.name,
+      grams: clamp(f.grams, 1500),
+      kcal: clamp(f.kcal, 2500),
+      protein_g: clamp(f.protein_g, 200),
+      carbs_g: clamp(f.carbs_g, 400),
+      fat_g: clamp(f.fat_g, 200),
+      fiber_g: clamp(f.fiber_g, 100),
+      sugar_g: clamp(f.sugar_g, 300),
+      sodium_mg: clamp(f.sodium_mg, 10_000),
+    }));
+  return Response.json({ ...result.data, foods });
 }

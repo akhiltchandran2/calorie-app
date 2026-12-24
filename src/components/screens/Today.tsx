@@ -34,7 +34,7 @@ import WeeklySummary from "@/components/WeeklySummary";
 import FitsToday from "@/components/FitsToday";
 import MealAdjust from "@/components/MealAdjust";
 import DayRing from "@/components/ui/DayRing";
-import Coach from "@/components/Coach";
+import Coach, { type CoachFood } from "@/components/Coach";
 import RatingChip from "@/components/ui/RatingChip";
 import { PLAN_FOR, rateFood, rateMeal, scoreDayMeals } from "@/lib/rating";
 import { usePlan } from "@/lib/goalPlan";
@@ -231,6 +231,7 @@ export default function Today({
   reloadToken = 0,
   initialDay,
   onLoaded,
+  onLogFood,
   active,
 }: {
   onSnap: (mealType?: MealType) => void;
@@ -248,6 +249,8 @@ export default function Today({
   initialDay?: string;
   // Called each time a load finishes (a pull to refresh waits for it).
   onLoaded?: () => void;
+  // Opens a food the coach recommended in Review, ready to log.
+  onLogFood?: (food: CoachFood) => void;
   // False while the Me tab is shown. This screen stays mounted then.
   active: boolean;
 }) {
@@ -1297,7 +1300,20 @@ export default function Today({
         onSelect={(date) => setSelected(startOfDay(date))}
         goal={goals.goal_kcal}
       />
-      {coachOpen && <Coach open initialQuestion={coachAsk} onClose={() => setCoachOpen(false)} />}
+      {coachOpen && (
+        <Coach
+          open
+          initialQuestion={coachAsk}
+          onClose={() => setCoachOpen(false)}
+          onLogFood={
+            onLogFood &&
+            ((food) => {
+              setCoachOpen(false);
+              onLogFood(food);
+            })
+          }
+        />
+      )}
       {plannerOpen && (
         <Planner
           open
