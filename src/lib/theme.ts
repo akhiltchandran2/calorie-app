@@ -4,10 +4,11 @@ import { useEffect, useState } from "react";
 import { ACCENT_KEY, DARK_QUERY, STYLE_KEY, THEME_KEY } from "./theme-script";
 
 // Appearance preferences, stored per device. Applied to <html> as
-// data-theme (light | dark) and data-style (classic | minimal); the inline
+// data-theme (light | dark), data-style (classic | minimal) and data-skin (glow,
+// which is the Minimal layout with its own look); the inline
 // script in theme-script.ts applies them before first paint.
 export type ThemePref = "system" | "light" | "dark";
-export type StylePref = "classic" | "minimal";
+export type StylePref = "classic" | "minimal" | "glow";
 export const ACCENTS = ["green", "blue", "violet", "orange", "rose"] as const;
 export type AccentPref = (typeof ACCENTS)[number];
 
@@ -49,11 +50,15 @@ export function useStyle(): [StylePref, (pref: StylePref) => void] {
   const [pref, setPref] = useState<StylePref>("minimal");
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- read the saved preference after mount
-    setPref(read<StylePref>(STYLE_KEY, ["classic"], "minimal"));
+    setPref(read<StylePref>(STYLE_KEY, ["classic", "glow"], "minimal"));
   }, []);
   const update = (next: StylePref) => {
     save(STYLE_KEY, next === "minimal" ? null : next);
-    document.documentElement.dataset.style = next;
+    const root = document.documentElement;
+    // Glow shares the Minimal layout, so it keeps data-style="minimal".
+    root.dataset.style = next === "classic" ? "classic" : "minimal";
+    if (next === "glow") root.dataset.skin = "glow";
+    else delete root.dataset.skin;
     setPref(next);
   };
   return [pref, update];

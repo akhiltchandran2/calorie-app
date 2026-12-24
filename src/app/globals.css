@@ -113,6 +113,155 @@
   --accent: #e0457b;
   --accent-fg: #1a070e;
 }
+/* Glow style (Me > Appearance > Glow): the Minimal layout with a bolder look. Deep
+   background with a soft accent glow at the top, vivid accent colours, heavier type,
+   cards with a fine edge, and a lit primary button. Text keeps strong contrast, and
+   nothing moves that doesn't move in the other styles. Dark is its home; light mode
+   gets a bright version. */
+:root[data-skin="glow"] {
+  --accent: #12b981;
+  --accent-fg: #04140d;
+  --background: #f3f4f8;
+  --foreground: #0d111c;
+  --surface: #ffffff;
+  --surface-2: #e9ebf2;
+  --muted: #555d70;
+  --brand: color-mix(in oklab, var(--accent) 80%, #000);
+  --brand-ink: #fff;
+  --ink: #0d111c;
+  --ink-fg: #fff;
+  --peach: color-mix(in oklab, var(--accent) 18%, #fff);
+  --protein: var(--accent);
+  --carbs: #f5a524;
+  --fat: #f0527a;
+  --danger: #d92d3a;
+  --edge: color-mix(in oklab, #0d111c 8%, transparent);
+  --glow: color-mix(in oklab, var(--accent) 22%, transparent);
+  --tile-1: color-mix(in oklab, var(--accent) 16%, #fff);
+  --tile-1-fg: #0d111c;
+  --tile-2: #ffffff;
+  --tile-2-fg: #0d111c;
+  --tile-3: #0d111c;
+  --tile-3-fg: #f4f6fb;
+}
+:root[data-skin="glow"][data-theme="dark"] {
+  --accent: #2ee6a0;
+  --accent-fg: #03140c;
+  --background: #090b11;
+  --foreground: #f4f6fb;
+  --surface: #12151e;
+  --surface-2: #1c2030;
+  --muted: #a0a8bb;
+  --brand: var(--accent);
+  --brand-ink: var(--accent-fg);
+  --ink: var(--accent);
+  --ink-fg: var(--accent-fg);
+  --peach: color-mix(in oklab, var(--accent) 20%, #12151e);
+  --protein: var(--accent);
+  --carbs: #ffc145;
+  --fat: #ff6b8e;
+  --danger: #ff6b6b;
+  --edge: color-mix(in oklab, #fff 9%, transparent);
+  --glow: color-mix(in oklab, var(--accent) 30%, transparent);
+  --tile-1: color-mix(in oklab, var(--accent) 22%, #12151e);
+  --tile-1-fg: #f4f6fb;
+  --tile-2: #171b27;
+  --tile-2-fg: #f4f6fb;
+  --tile-3: color-mix(in oklab, var(--accent) 12%, #0e1018);
+  --tile-3-fg: #f4f6fb;
+}
+:root[data-skin="glow"][data-accent="blue"] {
+  --accent: #3b82f6;
+  --accent-fg: #fff;
+}
+:root[data-skin="glow"][data-accent="violet"] {
+  --accent: #8b5cf6;
+  --accent-fg: #fff;
+}
+:root[data-skin="glow"][data-accent="orange"] {
+  --accent: #f97316;
+  --accent-fg: #1a0b02;
+}
+:root[data-skin="glow"][data-accent="rose"] {
+  --accent: #f43f7a;
+  --accent-fg: #fff;
+}
+:root[data-skin="glow"][data-theme="dark"][data-accent="blue"] {
+  --accent: #5c9dff;
+  --accent-fg: #050b18;
+}
+:root[data-skin="glow"][data-theme="dark"][data-accent="violet"] {
+  --accent: #a78bfa;
+  --accent-fg: #0f0820;
+}
+:root[data-skin="glow"][data-theme="dark"][data-accent="orange"] {
+  --accent: #ff9a4d;
+  --accent-fg: #1a0b02;
+}
+:root[data-skin="glow"][data-theme="dark"][data-accent="rose"] {
+  --accent: #ff6b9d;
+  --accent-fg: #1a0610;
+}
+/* The glow: a wide, soft light of the accent behind the top of the screen. */
+[data-skin="glow"] body {
+  background:
+    radial-gradient(120% 420px at 50% -120px, var(--glow), transparent 72%) no-repeat,
+    var(--background);
+}
+/* Cards and tiles: a fine edge instead of a shadow, so they read on the dark ground. */
+[data-skin="glow"] :is(.card, .mtile-1, .mtile-2, .mtile-3, .bg-tile-1, .bg-tile-2, .bg-tile-3) {
+  border: 1px solid var(--edge);
+  box-shadow: none;
+}
+/* The protein tile carries the accent, lit from its corner. */
+[data-skin="glow"] .bg-tile-1 {
+  background-image: radial-gradient(
+    140% 120% at 100% 0%,
+    color-mix(in oklab, var(--accent) 38%, transparent),
+    transparent 60%
+  );
+}
+/* The main button glows softly in the accent. */
+[data-skin="glow"] .btn-primary {
+  background: var(--accent);
+  color: var(--accent-fg);
+  box-shadow: 0 8px 24px -10px color-mix(in oklab, var(--accent) 75%, transparent);
+}
+[data-skin="glow"] .btn-primary:disabled {
+  box-shadow: none;
+}
+/* Heavier type than Minimal: confident labels and solid display numbers. */
+[data-skin="glow"]
+  :is(
+    .font-semibold,
+    .font-bold,
+    b,
+    strong,
+    .btn-primary,
+    .btn-secondary,
+    .btn-outline,
+    .btn-dashed,
+    .chip,
+    .badge,
+    .section-label
+  ) {
+  font-weight: 650;
+}
+[data-skin="glow"] :is(.font-extrabold, .font-black) {
+  font-weight: 750;
+}
+[data-skin="glow"] .font-light {
+  font-weight: 600;
+  letter-spacing: -0.045em;
+}
+/* In the dark, the big calorie number gives off a little light. */
+[data-skin="glow"][data-theme="dark"] .text-\[88px\] {
+  text-shadow: 0 0 36px var(--glow);
+}
+[data-skin="glow"] .tabbar-float {
+  background: color-mix(in oklab, var(--surface) 72%, transparent);
+  border-color: var(--edge);
+}
 /* Minimal: flat cards. */
 [data-style="minimal"] .card {
   box-shadow: none;

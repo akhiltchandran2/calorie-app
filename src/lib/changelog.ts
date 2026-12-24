@@ -6,6 +6,14 @@ export type ChangelogEntry = { date: string; title: string; items: string[] };
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-24",
+    title: "New look: Glow",
+    items: [
+      "A new style in Me > Appearance: Glow. It keeps the Minimal layout with a deep background, a soft glow of your accent colour, bolder numbers, cards with a fine edge and a lit main button.",
+      "It works best in Dark mode, and every accent colour has a brighter Glow version. Minimal and Classic stay as they were.",
+    ],
+  },
+  {
+    date: "2026-12-24",
     title: "Caffeine tracking",
     items: [
       "A new Caffeine card on Today adds up your coffee and tea against 400 mg a day, the limit the US FDA gives for most healthy adults.",
