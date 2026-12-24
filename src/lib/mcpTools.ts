@@ -18,7 +18,7 @@ export const TOOLS = [
     name: "get_day",
     title: "Get a day's food",
     description:
-      "Meals, calories and macros logged on one day, against the user's daily goals and plan (lose weight, maintain or bulk up), with calories and protein left and a 1-10 score for each meal, plus Apple Health activity if synced. Defaults to today in the user's time zone.",
+      "Meals, calories and macros logged on one day, against the user's daily goals and plan (lose weight, maintain or bulk up), with calories and protein left and a 1-10 score for each meal, plus Apple Health activity if synced and caffeine drinks (estimated mg against a 400 mg daily limit). Defaults to today in the user's time zone.",
     inputSchema: {
       type: "object",
       properties: { date: { type: "string", description: "YYYY-MM-DD. Defaults to today." } },
@@ -258,6 +258,14 @@ async function daySummary(db: SupabaseClient, day: string, goals: Goals, zone: s
     .select("active_kcal,steps,exercise_min")
     .eq("day", day)
     .maybeSingle();
+  // Caffeine drinks logged that day (an error just means none can be read).
+  const { data: caffeine } = await db
+    .from("caffeine_logs")
+    .select("drink,mg,taken_at")
+    .gte("taken_at", zoned(day, 0, zone).toISOString())
+    .lt("taken_at", zoned(addDays(day, 1), 0, zone).toISOString())
+    .order("taken_at");
+  const drinks = (caffeine ?? []) as { drink: string; mg: number; taken_at: string }[];
   return {
     date: day,
     time_zone: zone,
@@ -294,6 +302,12 @@ async function daySummary(db: SupabaseClient, day: string, goals: Goals, zone: s
     activity: activity
       ? { active_kcal: activity.active_kcal, steps: activity.steps, exercise_min: activity.exercise_min }
       : null,
+    caffeine: {
+      total_mg: drinks.reduce((n, d) => n + d.mg, 0),
+      daily_limit_mg: 400,
+      limit_source: "US FDA: up to 400 mg a day for most healthy adults",
+      drinks: drinks.map((d) => ({ drink: d.drink, mg: d.mg, time: localTime(new Date(d.taken_at), zone) })),
+    },
   };
 }
 
