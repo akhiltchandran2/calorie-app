@@ -597,6 +597,48 @@ export async function searchFoodHistory(query: string): Promise<FoodSuggestion[]
   return foods;
 }
 
+// Logged foods whose name matches, newest first, with the day they were eaten.
+export type FoodMatch = {
+  name: string;
+  kcal: number;
+  grams: number;
+  eaten_at: string;
+  meal_type: Meal["meal_type"];
+};
+export async function searchLoggedFoods(query: string, limit = 30): Promise<FoodMatch[]> {
+  const q = query.trim();
+  if (q.length < 2) return [];
+  const pattern = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`; // match literally
+  const { data, error } = await supabase
+    .from("meal_items")
+    .select("name,kcal,grams,created_at,meals!inner(eaten_at,meal_type)")
+    .ilike("name", pattern)
+    .order("created_at", { ascending: false })
+    .limit(limit);
+  if (error) throw error;
+  type Row = {
+    name: string;
+    kcal: number;
+    grams: number;
+    meals:
+      | { eaten_at: string; meal_type: Meal["meal_type"] }
+      | { eaten_at: string; meal_type: Meal["meal_type"] }[];
+  };
+  return ((data ?? []) as unknown as Row[])
+    .map((r) => {
+      const meal = Array.isArray(r.meals) ? r.meals[0] : r.meals;
+      return {
+        name: r.name,
+        kcal: Number(r.kcal) || 0,
+        grams: Number(r.grams) || 0,
+        eaten_at: meal?.eaten_at ?? "",
+        meal_type: meal?.meal_type ?? "snack",
+      };
+    })
+    .filter((m) => m.eaten_at)
+    .sort((a, b) => b.eaten_at.localeCompare(a.eaten_at));
+}
+
 // The foods you log most often lately, each with its latest portion.
 export async function getUsualFoods(limit = 8): Promise<FoodSuggestion[]> {
   const { data, error } = await withMicros((micros) =>

@@ -5,6 +5,14 @@ export type ChangelogEntry = { date: string; title: string; items: string[] };
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-24",
+    title: "Search your food history",
+    items: [
+      "In History, search any food you've logged to see every time you had it, and tap one to open that day.",
+      "History now sums up each month: days logged, your average calories and protein, and days near your goal.",
+    ],
+  },
+  {
     date: "2026-12-23",
     title: "No more double meals",
     items: [
