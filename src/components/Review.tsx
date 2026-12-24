@@ -387,7 +387,7 @@ export default function Review({
       <div className="min-w-0">
         <Stat label="kcal" value={t.kcal} accent />
         {items.some((i) => i.source === "photo" && i.confidence < 0.5) && (
-          <p className="text-[10px] text-muted">
+          <p className="text-xs text-muted">
             {Math.round(t.kcal * 0.75)}–{Math.round(t.kcal * 1.25)} range
           </p>
         )}

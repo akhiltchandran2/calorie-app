@@ -6,6 +6,15 @@ export type ChangelogEntry = { date: string; title: string; items: string[] };
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-24",
+    title: "Easier to read, no more zooming",
+    items: [
+      "Typing in any box, like changing a dish name or its numbers, no longer zooms the screen. Pinch to zoom still works.",
+      "Small text across the app is a size bigger.",
+      "Buttons respond straight away, without the tap delay or text selection on a long press.",
+    ],
+  },
+  {
+    date: "2026-12-24",
     title: "Protein pace",
     items: [
       "Today shows whether your protein is on pace for the time of day, and about how much to have at each remaining meal to reach your goal.",
