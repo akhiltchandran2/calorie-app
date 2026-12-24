@@ -2,6 +2,7 @@ import { getActivity, getDayTotals, getGoals, getMeals, getSavedMeals } from "@/
 import { supabase } from "@/lib/supabase";
 import { rateFood, rateMeal, scoreDayMeals, type Rating } from "@/lib/rating";
 import { getPlan } from "@/lib/goalPlan";
+import { CAFFEINE_LIMIT_MG, getCaffeine } from "@/lib/caffeine";
 
 export type CoachFood = {
   name: string;
@@ -28,7 +29,9 @@ export async function buildCoachContext(today: Date) {
   const start14 = new Date(startToday);
   start14.setDate(start14.getDate() - 13);
 
-  const [goals, meals, days, savedMeals, foodResult, activity] = await Promise.all([
+  const start7 = new Date(startToday);
+  start7.setDate(start7.getDate() - 6);
+  const [goals, meals, days, savedMeals, foodResult, activity, caffeine] = await Promise.all([
     getGoals(),
     getMeals(startToday, tomorrow),
     getDayTotals(start14, tomorrow),
@@ -40,6 +43,8 @@ export async function buildCoachContext(today: Date) {
       .lt("meals.eaten_at", tomorrow.toISOString()),
     // Today's Apple Health activity, if synced: a gym day changes what to eat.
     getActivity(startToday.toLocaleDateString("en-CA"), startToday, tomorrow).catch(() => null),
+    // Caffeine over the last week (none if the caffeine table isn't set up yet).
+    getCaffeine(start7, tomorrow).catch(() => []),
   ]);
   if (foodResult.error) throw foodResult.error;
 
@@ -107,7 +112,24 @@ export async function buildCoachContext(today: Date) {
       };
     });
 
+  const caffeineToday = caffeine.filter((c) => new Date(c.taken_at) >= startToday);
+  const caffeineByDay = new Map<string, number>();
+  for (const c of caffeine) {
+    const key = new Date(c.taken_at).toLocaleDateString("en-CA");
+    caffeineByDay.set(key, (caffeineByDay.get(key) ?? 0) + c.mg);
+  }
+
   return {
+    caffeine: {
+      limit_mg: CAFFEINE_LIMIT_MG,
+      today_mg: caffeineToday.reduce((n, c) => n + c.mg, 0),
+      today: caffeineToday.slice(-8).map((c) => ({
+        drink: c.drink.slice(0, 60),
+        mg: c.mg,
+        time: new Date(c.taken_at).toTimeString().slice(0, 5),
+      })),
+      last7Days: [...caffeineByDay.entries()].map(([date, mg]) => ({ date, mg })).slice(-7),
+    },
     activity: activity
       ? {
           active_kcal: activity.activity?.active_kcal ?? null,

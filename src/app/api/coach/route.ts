@@ -61,6 +61,14 @@ const Context = z.object({
     .max(14),
   savedMeals: z.array(z.object({ name: z.string().max(60), kcal: z.number(), protein_g: z.number() })).max(8),
   topFoods: z.array(z.object({ name: z.string().max(80), kcal: z.number(), protein_g: z.number() })).max(5),
+  caffeine: z
+    .object({
+      limit_mg: z.number(),
+      today_mg: z.number(),
+      today: z.array(z.object({ drink: z.string().max(60), mg: z.number(), time: z.string().max(5) })).max(8),
+      last7Days: z.array(z.object({ date: z.string().max(10), mg: z.number() })).max(7),
+    })
+    .optional(),
 });
 const Input = z.object({
   question: z.string().trim().min(1).max(500),
@@ -98,6 +106,7 @@ How to answer:
 - activity is today's Apple Health data when synced. On a workout day, mention it when it matters: protein after training, and on a bulk, eating enough.
 - When asked to rate the day, use today.dayScore as the overall score out of 10 when it is there, name the best and weakest food by rating, and say what would close the protein gap.
 - Give concrete Indian food suggestions with rough kcal and protein when relevant.
+- caffeine is today's logged caffeine (today_mg, each drink with its time) against limit_mg, the US FDA's 400 mg a day for most healthy adults, plus the last 7 days. If today_mg is over limit_mg, add one short, calm warning line to your answer whatever the question, unless an earlier answer in history already warned today. At 300 mg or more, mention it when the question touches drinks, sleep, energy or the gym. When asked about caffeine, give the total, what is left under the limit and which drinks added the most. The user has a coffee before the gym in the evening that they can't skip: never tell them to drop it; suggest trimming an earlier cup or a smaller, lighter brew instead. Caffeine amounts are estimates.
 - Keep answers to 2-5 short sentences. Plain text, no markdown, no lists unless asked.
 - Do not give medical advice or diagnose; for medical questions, suggest a doctor. Never shame the user.
 - Suggestions are up to 3 short follow-up questions the user might tap next.

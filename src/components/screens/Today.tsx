@@ -27,6 +27,7 @@ import Icon from "@/components/ui/Icon";
 import History from "@/components/History";
 import Insights from "@/components/Insights";
 import WaterCard from "@/components/WaterCard";
+import CaffeineCard from "@/components/CaffeineCard";
 import FastingCard from "@/components/FastingCard";
 import MicrosCard from "@/components/MicrosCard";
 import PlannedMeals from "@/components/PlannedMeals";
@@ -159,8 +160,7 @@ function MinimalHero({
   // "Target" on a bulk, where the goal is a number to reach.
   goalLabel?: string;
 }) {
-  const pill =
-    "rounded-full bg-black/10 px-2.5 py-0.5 text-xs font-semibold tracking-wide dark:bg-white/15";
+  const pill = "rounded-full bg-black/10 px-2.5 py-0.5 text-xs font-semibold tracking-wide dark:bg-white/15";
   return (
     <div className="only-minimal w-full">
       <p className="text-sm leading-tight">
@@ -952,6 +952,12 @@ export default function Today({
         )}
         {selectedIsToday && <FastingCard />}
         <WaterCard key={`water-${dayKey(selected)}`} day={dayKey(selected)} />
+        <CaffeineCard
+          key={`caffeine-${dayKey(selected)}`}
+          day={dayKey(selected)}
+          start={selected}
+          isToday={selectedIsToday}
+        />
         {!loading && !error && <MicrosCard meals={meals} />}
         <ActivityCard key={`activity-${dayKey(selected)}`} day={dayKey(selected)} start={selected} />
       </div>

@@ -6,6 +6,17 @@ export type ChangelogEntry = { date: string; title: string; items: string[] };
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-24",
+    title: "Caffeine tracking",
+    items: [
+      "A new Caffeine card on Today adds up your coffee and tea against 400 mg a day, the limit the US FDA gives for most healthy adults.",
+      "Pick a French press (set the tablespoons of ground coffee and the cups it made), filter coffee, espresso, instant, black tea, chai, green tea, cola, an energy drink or your own, and change the size and strength.",
+      "Again repeats your last drink in one tap, like your pre-gym coffee.",
+      "The coach warns you when you go over the limit and can tell you where your caffeine came from. It won't tell you to skip your evening coffee before the gym.",
+      "Claude Duet can see each day's caffeine too.",
+    ],
+  },
+  {
+    date: "2026-12-24",
     title: "Easier to read, no more zooming",
     items: [
       "Typing in any box, like changing a dish name or its numbers, no longer zooms the screen. Pinch to zoom still works.",

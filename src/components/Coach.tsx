@@ -27,6 +27,7 @@ const starters = (plan: Plan) => [
     ? "What should I eat with what's left?"
     : `What should I eat next for ${PLAN_FOR[plan]}?`,
   "How was my week?",
+  "How's my caffeine today?",
   "High-protein Kerala snack ideas",
 ];
 
@@ -162,7 +163,7 @@ function CoachSession({
           />
           <p className="text-center text-sm text-muted" role="status">
             {today
-              ? `${Math.round(today.consumed.kcal).toLocaleString()} of ${today.goals.kcal.toLocaleString()} kcal · ${Math.max(0, Math.round(today.remaining.protein_g))} g protein to go`
+              ? `${Math.round(today.consumed.kcal).toLocaleString()} of ${today.goals.kcal.toLocaleString()} kcal · ${Math.max(0, Math.round(today.remaining.protein_g))} g protein to go${context?.caffeine.today_mg ? ` · ${context.caffeine.today_mg} mg caffeine` : ""}`
               : contextLoading
                 ? "Reading today's log…"
                 : "Couldn't read today's log"}
