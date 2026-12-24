@@ -8,7 +8,19 @@ import { buildCoachContext, type CoachContext } from "@/lib/coach";
 import { snackError } from "@/lib/snackbar";
 import { PLAN_FOR, type Plan } from "@/lib/score";
 
-type Message = { role: "user" | "assistant"; content: string; suggestions?: string[] };
+// A food the coach recommended, ready to log.
+export type CoachFood = {
+  name: string;
+  grams: number;
+  kcal: number;
+  protein_g: number;
+  carbs_g: number;
+  fat_g: number;
+  fiber_g: number;
+  sugar_g: number;
+  sodium_mg: number;
+};
+type Message = { role: "user" | "assistant"; content: string; suggestions?: string[]; foods?: CoachFood[] };
 const starters = (plan: Plan) => [
   "Rate what I've eaten today",
   plan === "maintain"
@@ -27,16 +39,27 @@ export default function Coach({
   open,
   onClose,
   initialQuestion,
+  onLogFood,
 }: {
   open: boolean;
   onClose: () => void;
   initialQuestion?: string;
+  // Opens a recommended food in Review to log it. Not offered while already reviewing.
+  onLogFood?: (food: CoachFood) => void;
 }) {
   if (!open) return null;
-  return <CoachSession onClose={onClose} initialQuestion={initialQuestion} />;
+  return <CoachSession onClose={onClose} initialQuestion={initialQuestion} onLogFood={onLogFood} />;
 }
 
-function CoachSession({ onClose, initialQuestion }: { onClose: () => void; initialQuestion?: string }) {
+function CoachSession({
+  onClose,
+  initialQuestion,
+  onLogFood,
+}: {
+  onClose: () => void;
+  initialQuestion?: string;
+  onLogFood?: (food: CoachFood) => void;
+}) {
   const [context, setContext] = useState<CoachContext | null>(null);
   const [messages, setMessages] = useState<Message[]>(() => (kept?.day === todayKey() ? kept.messages : []));
   const [question, setQuestion] = useState("");
@@ -93,7 +116,7 @@ function CoachSession({ onClose, initialQuestion }: { onClose: () => void; initi
         if (!response.ok) throw new Error(body.error || "Couldn't get a coach reply.");
         setMessages((current) => [
           ...current,
-          { role: "assistant", content: body.answer, suggestions: body.suggestions },
+          { role: "assistant", content: body.answer, suggestions: body.suggestions, foods: body.foods },
         ]);
         retry.current = null;
       } catch (error) {
@@ -203,6 +226,32 @@ function CoachSession({ onClose, initialQuestion }: { onClose: () => void; initi
               >
                 {message.content}
               </div>
+              {onLogFood && message.role === "assistant" && message.foods?.length ? (
+                <div className="mt-2 max-w-[90%] space-y-1.5" aria-label="Foods from this answer">
+                  {message.foods.map((food) => (
+                    <div
+                      key={food.name}
+                      className="flex items-center gap-3 rounded-2xl border border-border px-3 py-2"
+                    >
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-semibold">{food.name}</span>
+                        <span className="block text-xs text-muted tabular-nums">
+                          {Math.round(food.grams)} g · {Math.round(food.kcal)} kcal ·{" "}
+                          {Math.round(food.protein_g)} g protein
+                        </span>
+                      </span>
+                      <button
+                        type="button"
+                        className="btn-secondary min-h-9 shrink-0 px-3 text-xs"
+                        aria-label={`Log ${food.name}`}
+                        onClick={() => onLogFood(food)}
+                      >
+                        Log it
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              ) : null}
               {index === messages.length - 1 && message.suggestions?.length ? (
                 <div className="mt-2 flex flex-wrap gap-2">
                   {message.suggestions.map((suggestion) => (
