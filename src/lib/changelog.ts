@@ -6,6 +6,13 @@ export type ChangelogEntry = { date: string; title: string; items: string[] };
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-24",
+    title: "Protein pace",
+    items: [
+      "Today shows whether your protein is on pace for the time of day, and about how much to have at each remaining meal to reach your goal.",
+    ],
+  },
+  {
+    date: "2026-12-24",
     title: "Search your history, log what the coach suggests",
     items: [
       "When the coach suggests a food, it shows the portion, calories and protein with a Log it button that opens it ready to save.",
