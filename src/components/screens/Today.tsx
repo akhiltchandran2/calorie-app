@@ -160,7 +160,7 @@ function MinimalHero({
   goalLabel?: string;
 }) {
   const pill =
-    "rounded-full bg-black/10 px-2.5 py-0.5 text-[11px] font-semibold tracking-wide dark:bg-white/15";
+    "rounded-full bg-black/10 px-2.5 py-0.5 text-xs font-semibold tracking-wide dark:bg-white/15";
   return (
     <div className="only-minimal w-full">
       <p className="text-sm leading-tight">
@@ -1132,7 +1132,7 @@ export default function Today({
                                 return rating ? <RatingChip rating={rating} /> : null;
                               })()}
                             </span>
-                            <span className="mt-1 flex gap-1.5 text-[11px] font-bold tabular-nums">
+                            <span className="mt-1 flex gap-1.5 text-xs font-bold tabular-nums">
                               <MacroPill label="P" grams={t.protein_g} color="var(--protein)" />
                               <MacroPill label="C" grams={t.carbs_g} color="var(--carbs)" />
                               <MacroPill label="F" grams={t.fat_g} color="var(--fat)" />

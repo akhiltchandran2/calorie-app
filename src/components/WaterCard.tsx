@@ -81,7 +81,7 @@ export default function WaterCard({ day }: { day: string }) {
   const pct = Math.min(1, shown / goal);
   const status = ml >= goal ? "DONE" : ml >= goal / 2 ? "ON TRACK" : "LOW";
   const pill =
-    "rounded-full bg-black/10 px-2.5 py-0.5 text-[11px] font-semibold tracking-wide dark:bg-white/15";
+    "rounded-full bg-black/10 px-2.5 py-0.5 text-xs font-semibold tracking-wide dark:bg-white/15";
   const soft =
     "inline-flex min-h-11 items-center justify-center rounded-full bg-black/10 px-4 text-sm font-semibold transition-transform active:scale-95 disabled:opacity-40 dark:bg-white/15";
 

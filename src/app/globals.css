@@ -164,6 +164,13 @@
 :root:not([data-style="minimal"]) .only-minimal {
   display: none;
 }
+/* Bigger small text: the smallest sizes were hard to read on a phone. */
+@theme {
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.15rem;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.375rem;
+}
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -184,6 +191,23 @@
 }
 * {
   -webkit-tap-highlight-color: transparent;
+}
+/* App feel on a phone: no double-tap zoom delay on controls (pinch zoom still works),
+   no text-selection or long-press callout on buttons, and no font inflation when the
+   phone turns sideways. */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+:is(button, a, [role="button"], [role="tab"], [role="radio"]) {
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+:is(input, textarea, [contenteditable]) {
+  -webkit-user-select: text;
+  user-select: text;
 }
 html,
 body {
@@ -253,7 +277,7 @@ body {
   }
   .section-label {
     color: var(--muted);
-    font-size: 0.7rem;
+    font-size: 0.78rem;
     font-weight: 750;
     letter-spacing: 0.12em;
     text-transform: uppercase;
@@ -791,12 +815,17 @@ body:has(.oauth-page) .splash {
    keyboard closes. On touch screens, small text fields get 16px. Larger fields keep
    their designed size. */
 @media (pointer: coarse) {
-  input.text-sm,
-  input.text-xs,
-  textarea.text-sm,
-  textarea.text-xs,
-  select.text-sm,
-  select.text-xs {
+  :is(input, textarea, select):not(
+    [type="range"],
+    [type="checkbox"],
+    [type="radio"],
+    [type="file"],
+    .text-lg,
+    .text-xl,
+    .text-2xl,
+    .text-3xl,
+    .text-4xl
+  ) {
     font-size: 16px;
   }
 }

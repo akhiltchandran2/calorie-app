@@ -198,7 +198,7 @@ export function AnalyzingScreen({
           {readouts.map((r) => (
             <span
               key={r.label}
-              className="min-w-[4.6rem] rounded-full bg-white/10 px-2.5 py-1 text-center text-[11px] tabular-nums text-white/80 backdrop-blur-md"
+              className="min-w-[4.6rem] rounded-full bg-white/10 px-2.5 py-1 text-center text-xs tabular-nums text-white/80 backdrop-blur-md"
             >
               {r.value} <span className="text-white/45">{r.label}</span>
             </span>

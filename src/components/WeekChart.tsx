@@ -68,7 +68,7 @@ export default function WeekChart({
           })}
         </div>
       </div>
-      <div className="mt-2 flex gap-2 text-center text-[11px] font-semibold text-muted">
+      <div className="mt-2 flex gap-2 text-center text-xs font-semibold text-muted">
         {week.map((d) => {
           const [y, m, day] = d.date.split("-").map(Number);
           return (

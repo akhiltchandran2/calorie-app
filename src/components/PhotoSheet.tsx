@@ -251,7 +251,7 @@ export function PhotoStage({
                       animationDelay: `${200 + i * 120}ms`,
                     }}
                   >
-                    <span className="truncate text-[11px] leading-tight">{p.item.name}</span>
+                    <span className="truncate text-xs leading-tight">{p.item.name}</span>
                     <span className="text-sm font-semibold tabular-nums leading-tight">
                       {low ? "≈" : ""}
                       {Math.round(p.item.kcal)} kcal
