@@ -6,6 +6,13 @@ export type ChangelogEntry = { date: string; title: string; items: string[] };
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-25",
+    title: "Steadier Today screen",
+    items: [
+      'Today no longer flashes a "Loading planned meals" line that then disappears and moves the page when you switch days.',
+    ],
+  },
+  {
+    date: "2026-12-25",
     title: "Clearer History calendar",
     items: [
       "The calendar now has a colour key for under, near and over your goal.",
