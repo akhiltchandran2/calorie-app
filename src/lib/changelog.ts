@@ -6,6 +6,14 @@ export type ChangelogEntry = { date: string; title: string; items: string[] };
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-25",
+    title: "Easier coach chat",
+    items: [
+      "Your messages to the coach are easier to read in every style. In Glow, they were white on bright green.",
+      "Once you're chatting, the coach's orb shrinks so the answers have more room.",
+    ],
+  },
+  {
+    date: "2026-12-25",
     title: "Coach knows the time",
     items: [
       "The coach now knows your local time and day, so what it suggests fits the moment, like something light late in the evening.",
