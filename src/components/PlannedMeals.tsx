@@ -39,7 +39,9 @@ export default function PlannedMeals({ day, onLogged }: { day: string; onLogged:
       setBusy(null);
     }
   };
-  if (loading) return <p className="text-sm text-muted">Loading planned meals…</p>;
+  // Most days have nothing planned, so stay out of the way while loading instead of
+  // flashing a line that then disappears and moves the page.
+  if (loading) return null;
   if (error)
     return (
       <div className="text-sm text-muted">
