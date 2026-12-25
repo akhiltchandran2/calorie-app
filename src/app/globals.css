@@ -279,7 +279,7 @@
   background: color-mix(in oklab, var(--surface) 72%, transparent);
   border-color: var(--edge);
 }
-/* Raw style (Me > Appearance > Raw): brutalist. Structure left showing: 2px ink rules,
+/* Raw style (Me > Appearance > Raw): brutalist. Structure left showing: thin quiet rules,
    square corners, heavy type, monospace for data, and one signal colour (acid lime,
    always with black text on it). No shadows except a hard offset on the main button,
    no blur, no glow, no motion beyond what the other styles have. Its Today layout is
@@ -308,6 +308,9 @@
   --tile-2-fg: #0a0a0a;
   --tile-3: #0a0a0a;
   --tile-3-fg: #f3f1ea;
+  /* Lines: quiet hairlines for structure, a firmer grey for things you tap or type in. */
+  --raw-line: #dedad0;
+  --raw-control: #8a877e;
 }
 :root[data-skin="raw"][data-theme="dark"] {
   --background: #0a0a0a;
@@ -329,6 +332,8 @@
   --tile-2-fg: #f3f1ea;
   --tile-3: #f3f1ea;
   --tile-3-fg: #0a0a0a;
+  --raw-line: #2b2b29;
+  --raw-control: #6c6a64;
 }
 .raw-mono {
   font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
@@ -375,7 +380,7 @@
   border-radius: 0 !important;
 }
 [data-skin="raw"] :is(.card, .glow-panel, .mtile-1, .mtile-2, .mtile-3, .bg-tile-1, .bg-tile-2, .bg-tile-3) {
-  border: 2px solid var(--foreground);
+  border: 1px solid var(--raw-line);
   box-shadow: none;
 }
 [data-skin="raw"] .field,
@@ -383,45 +388,46 @@
   :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea, select):not(
     [class*="bg-transparent"]
   ) {
-  border: 2px solid var(--foreground);
+  border: 1px solid var(--raw-control);
   border-radius: 0;
   background: var(--surface);
 }
 [data-skin="raw"] .btn-primary {
   background: var(--accent);
   color: #0a0a0a;
-  border: 2px solid var(--foreground);
-  box-shadow: 4px 4px 0 var(--foreground);
+  border: 1px solid #0a0a0a;
+  box-shadow: none;
   font-weight: 900;
 }
 [data-skin="raw"] .btn-primary:active:not(:disabled) {
-  transform: translate(4px, 4px);
-  box-shadow: none;
+  background: #0a0a0a;
+  color: var(--accent);
 }
 [data-skin="raw"] :is(.btn-secondary, .btn-outline) {
   background: var(--surface);
-  border: 2px solid var(--foreground);
+  border: 1px solid var(--raw-control);
   font-weight: 800;
 }
 [data-skin="raw"] .btn-dashed {
-  border-color: var(--foreground);
+  border-color: var(--raw-control);
   color: var(--foreground);
 }
 [data-skin="raw"] .chip {
   background: var(--surface);
-  border: 2px solid var(--foreground);
+  border: 1px solid var(--raw-control);
 }
 [data-skin="raw"] :is(.chip-on, .chip[aria-pressed="true"], .chip[aria-checked="true"]) {
   background: var(--foreground);
+  border-color: var(--foreground);
   color: var(--background);
 }
 [data-skin="raw"] .icon-btn {
   background: var(--surface);
-  border: 2px solid var(--foreground);
+  border: 1px solid var(--raw-control);
   box-shadow: none;
 }
 [data-skin="raw"] :where(button, a, input, textarea, select):focus-visible {
-  outline: 3px solid var(--foreground);
+  outline: 2px solid var(--foreground);
   outline-offset: 2px;
 }
 /* Buttons press flat instead of shrinking. */
@@ -433,8 +439,8 @@
   background: var(--background);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
-  border: 2px solid var(--foreground);
-  box-shadow: 4px 4px 0 var(--foreground);
+  border: 1px solid var(--raw-line);
+  box-shadow: 0 6px 20px color-mix(in oklab, #000 10%, transparent);
   border-radius: 0 !important;
 }
 [data-skin="raw"] .tabbar-float [aria-current="page"] {
@@ -444,7 +450,7 @@
 [data-skin="raw"] .tabbar-float [aria-label="Snap a meal"] {
   background: var(--accent);
   color: #0a0a0a;
-  border: 2px solid var(--foreground);
+  border: none;
 }
 /* Round buttons, tabs and pills go square too; small dots, rings and avatars stay round. */
 [data-skin="raw"] :is(button, a, [role="tab"], [role="tablist"], [role="radiogroup"]).rounded-full,
@@ -452,25 +458,25 @@
   border-radius: 0 !important;
 }
 [data-skin="raw"] [role="tablist"][class*="rounded-"] {
-  border: 2px solid var(--foreground);
+  border: 1px solid var(--raw-line);
 }
 /* Scores: a square stamp with a rule, not a soft pill. */
 [data-skin="raw"] .rating-chip {
   border-radius: 0 !important;
-  border: 1.5px solid currentColor;
+  border: 1px solid currentColor;
   background: transparent !important;
 }
 /* Sheets get a hard top edge. */
 [data-skin="raw"] [role="dialog"] {
-  border-top: 2px solid var(--foreground);
+  border-top: 1px solid var(--raw-line);
   --tw-ring-shadow: 0 0 #0000;
 }
 /* Coach: a solid square block, not a glowing orb. Thinking blinks in steps. */
 [data-skin="raw"] .coach-orb {
   border-radius: 0;
   background: var(--accent);
-  border: 2px solid var(--foreground);
-  box-shadow: 4px 4px 0 var(--foreground);
+  border: 1px solid #0a0a0a;
+  box-shadow: none;
 }
 [data-skin="raw"] .coach-orb-thinking {
   animation: raw-blink 0.9s steps(2, jump-none) infinite;
@@ -483,7 +489,7 @@
 /* History calendar: a ruled grid; today inverted; logged days get a square mark. */
 [data-skin="raw"] .history-day:not(:disabled) {
   border-radius: 0;
-  outline: 1.5px solid var(--foreground);
+  outline: 1px solid var(--raw-line);
   outline-offset: -1px;
   font-weight: 700;
 }
@@ -499,7 +505,7 @@
 /* Raw layout pieces (RawDay.tsx). */
 .raw-box {
   background: var(--surface);
-  border: 2px solid var(--foreground);
+  border: 1px solid var(--raw-line);
 }
 .raw-cell {
   background: var(--surface);
