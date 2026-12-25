@@ -465,6 +465,37 @@
   border-top: 2px solid var(--foreground);
   --tw-ring-shadow: 0 0 #0000;
 }
+/* Coach: a solid square block, not a glowing orb. Thinking blinks in steps. */
+[data-skin="raw"] .coach-orb {
+  border-radius: 0;
+  background: var(--accent);
+  border: 2px solid var(--foreground);
+  box-shadow: 4px 4px 0 var(--foreground);
+}
+[data-skin="raw"] .coach-orb-thinking {
+  animation: raw-blink 0.9s steps(2, jump-none) infinite;
+}
+@keyframes raw-blink {
+  50% {
+    background: var(--foreground);
+  }
+}
+/* History calendar: a ruled grid; today inverted; logged days get a square mark. */
+[data-skin="raw"] .history-day:not(:disabled) {
+  border-radius: 0;
+  outline: 1.5px solid var(--foreground);
+  outline-offset: -1px;
+  font-weight: 700;
+}
+[data-skin="raw"] .history-day[aria-current="date"] {
+  background: var(--foreground);
+  color: var(--background) !important;
+}
+[data-skin="raw"] .history-dot {
+  border-radius: 0;
+  width: 0.75rem;
+  height: 0.3rem;
+}
 /* Raw layout pieces (RawDay.tsx). */
 .raw-box {
   background: var(--surface);
