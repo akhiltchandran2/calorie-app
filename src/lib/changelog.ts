@@ -6,6 +6,13 @@ export type ChangelogEntry = { date: string; title: string; items: string[] };
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-25",
+    title: "Coach starters fit the time",
+    items: [
+      "The questions the coach offers change with the time of day: planning the day in the morning, what to eat next later on, and a light dinner idea at night.",
+    ],
+  },
+  {
+    date: "2026-12-25",
     title: "Steadier Today screen",
     items: [
       'Today no longer flashes a "Loading planned meals" line that then disappears and moves the page when you switch days.',

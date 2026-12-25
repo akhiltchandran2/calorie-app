@@ -26,15 +26,22 @@ export type Message = {
   suggestions?: string[];
   foods?: CoachFood[];
 };
-const starters = (plan: Plan) => [
-  "Rate what I've eaten today",
-  plan === "maintain"
-    ? "What should I eat with what's left?"
-    : `What should I eat next for ${PLAN_FOR[plan]}?`,
-  "How was my week?",
-  "How's my caffeine today?",
-  "High-protein Kerala snack ideas",
-];
+// Starter questions follow the time of day, so the first one is usually what you'd ask now.
+const starters = (plan: Plan, hour: number) => {
+  const next =
+    plan === "maintain"
+      ? "What should I eat with what's left?"
+      : `What should I eat next for ${PLAN_FOR[plan]}?`;
+  const moment =
+    hour < 11
+      ? "Plan my meals for today"
+      : hour >= 20
+        ? "A light dinner idea for tonight"
+        : "High-protein Kerala snack ideas";
+  return hour < 11
+    ? [moment, "How was my week?", "How's my caffeine today?", next]
+    : [next, moment, "Rate what I've eaten today", "How's my caffeine today?", "How was my week?"];
+};
 
 // The conversation stays while the app is open, so closing the sheet to check a meal
 // and coming back doesn't lose it. It starts fresh on a new day.
@@ -216,7 +223,7 @@ function CoachSession({
         <div className="flex-1 space-y-3 pb-4" aria-live="polite">
           {!messages.length && (
             <div className="grid grid-cols-1 gap-2" aria-label="Starter questions">
-              {starters(context?.today.plan ?? "maintain").map((starter) => (
+              {starters(context?.today.plan ?? "maintain", new Date().getHours()).map((starter) => (
                 <button
                   key={starter}
                   type="button"
