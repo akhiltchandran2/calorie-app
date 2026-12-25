@@ -813,7 +813,10 @@ function ItemCard({
             <PieceStepper item={item} onChange={onChange} unitLabel={isFat(item.name) ? "tsp" : "piece"} />
           ) : (
             <>
-              <div className="flex gap-1 overflow-x-auto" aria-label="Portion unit">
+              <div
+                className="flex gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                aria-label="Portion unit"
+              >
                 {(["g", "katori", "ladle", "cup", "tbsp"] as const).map((u) => (
                   <button
                     key={u}
@@ -864,7 +867,7 @@ function ItemCard({
                       onClick={() => onChange((i) => rescale(i, i.baseGrams * factor))}
                       className={`chip py-1 ${item.grams === round1(item.baseGrams * factor) ? "chip-on" : ""}`}
                     >
-                      {factor === 0.5 ? "½x" : `${factor}x`}
+                      {factor === 0.5 ? "½×" : `${factor}×`}
                     </button>
                   ))}
                 </div>
