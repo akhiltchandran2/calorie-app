@@ -104,13 +104,24 @@ export default function Insights({ days, goals }: { days: DayTotals[]; goals: Go
             );
           })}
         </dl>
-        <p className="text-sm">
-          Protein goal: {logged.filter((d) => d.protein_g >= goals.goal_protein_g).length} of {logged.length}{" "}
-          days · Calories{" "}
-          {before
-            ? `${trend > 0 ? "up" : trend < 0 ? "down" : "steady"} ${Math.abs(trend)}% vs previous week`
-            : "trend available next week"}
-        </p>
+        <ul className="space-y-1 text-sm">
+          <li>
+            <span className="text-muted">Protein goal met:</span>{" "}
+            <b>
+              {logged.filter((d) => d.protein_g >= goals.goal_protein_g).length} of {logged.length} days
+            </b>
+          </li>
+          <li>
+            <span className="text-muted">Calories:</span>{" "}
+            <b>
+              {before
+                ? trend === 0
+                  ? "steady vs last week"
+                  : `${trend > 0 ? "up" : "down"} ${Math.abs(trend)}% vs last week`
+                : "trend shows next week"}
+            </b>
+          </li>
+        </ul>
         <button className="btn-secondary min-h-11 w-full" onClick={() => void getTip()} disabled={busy}>
           {busy ? "Thinking…" : "Get AI tip"}
         </button>
