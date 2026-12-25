@@ -2,8 +2,16 @@
 
 import { Fragment, useEffect, useMemo, useState } from "react";
 import type { DayTotals, Goals, Meal } from "@/lib/data";
-import { getWater } from "@/lib/data";
-import { CAFFEINE_LIMIT_MG, getCaffeine, type CaffeineEntry } from "@/lib/caffeine";
+import { addWater, getWater } from "@/lib/data";
+import {
+  CAFFEINE_LIMIT_MG,
+  addCaffeine,
+  getCaffeine,
+  lastCaffeine,
+  type CaffeineEntry,
+} from "@/lib/caffeine";
+import { feedback } from "@/lib/feedback";
+import { snack } from "@/lib/snackbar";
 import { fastingState, getFastingSettings, type FastingSettings } from "@/lib/fasting";
 import { totals } from "@/lib/nutrition";
 import type { MealScore } from "@/lib/score";
@@ -108,6 +116,37 @@ export default function GlowDay({
   const [caffeine, setCaffeine] = useState<{ day: string; list: CaffeineEntry[] }>({ day: "", list: [] });
   const [water, setWater] = useState<{ day: string; ml: number; goal: number } | null>(null);
   const [reloadTiles, setReloadTiles] = useState(0);
+  // The last drink, so the caffeine tile can repeat it in one tap.
+  const [lastDrink, setLastDrink] = useState<CaffeineEntry | null>(null);
+  useEffect(() => {
+    let live = true;
+    lastCaffeine()
+      .then((d) => live && setLastDrink(d))
+      .catch(() => live && setLastDrink(null));
+    return () => {
+      live = false;
+    };
+  }, [reloadTiles]);
+  const quickWater = async () => {
+    feedback("pop", 8);
+    try {
+      const ml = await addWater(dayKey, 250);
+      setWater((w) => (w ? { ...w, ml } : { day: dayKey, ml, goal: 2500 }));
+    } catch {
+      snack("Couldn't add water. Try again.", { kind: "info" });
+    }
+  };
+  const quickDrink = async () => {
+    if (!lastDrink) return;
+    feedback("pop", 8);
+    try {
+      const entry = await addCaffeine(lastDrink.drink, lastDrink.mg);
+      setCaffeine((c) => ({ day: dayKey, list: [...(c.day === dayKey ? c.list : []), entry] }));
+      snack(`Added ${entry.drink}, ${entry.mg} mg`);
+    } catch {
+      snack("Couldn't add that drink. Try again.", { kind: "info" });
+    }
+  };
   // The fasting window, if it's switched on in Me: the tile shows where it stands.
   const [fasting, setFasting] = useState<FastingSettings | null>(null);
   useEffect(() => {
@@ -417,6 +456,9 @@ export default function GlowDay({
             }
             pct={water && water.day === dayKey ? water.ml / Math.max(1, water.goal) : 0}
             onOpen={() => setTracker("water")}
+            quick={
+              isToday ? { label: "Add a 250 ml glass of water", onClick: () => void quickWater() } : undefined
+            }
           />
           <Tile
             label="Caffeine"
@@ -426,6 +468,14 @@ export default function GlowDay({
             pct={caffeineMg / CAFFEINE_LIMIT_MG}
             warn={caffeineMg > CAFFEINE_LIMIT_MG}
             onOpen={() => setTracker("caffeine")}
+            quick={
+              isToday && lastDrink
+                ? {
+                    label: `Add ${lastDrink.drink} again, ${lastDrink.mg} mg`,
+                    onClick: () => void quickDrink(),
+                  }
+                : undefined
+            }
           />
           <Tile
             label="Activity"
@@ -669,6 +719,7 @@ function Tile({
   pct,
   warn,
   onOpen,
+  quick,
 }: {
   label: string;
   icon: string;
@@ -677,34 +728,48 @@ function Tile({
   pct?: number;
   warn?: boolean;
   onOpen: () => void;
+  // A one-tap action on the tile itself, like adding a glass of water.
+  quick?: { label: string; onClick: () => void };
 }) {
   return (
-    <button
-      type="button"
-      onClick={onOpen}
-      className="glow-panel flex w-32 shrink-0 snap-start flex-col gap-2 p-3 text-left"
-      aria-label={`${label}: ${value}, ${detail}. Open`}
-    >
-      <span className="flex items-center gap-1.5 text-xs font-semibold text-muted">
-        <Icon name={icon as never} size={14} />
-        {label}
-      </span>
-      <span className={`text-xl font-black tabular-nums leading-tight ${warn ? "text-danger" : ""}`}>
-        {value}
-      </span>
-      <span className="text-xs text-muted">{detail}</span>
-      {pct !== undefined && (
-        <span className="h-1 w-full overflow-hidden rounded-full bg-surface-2" aria-hidden>
-          <span
-            className="block h-full rounded-full"
-            style={{
-              width: `${Math.min(1, pct) * 100}%`,
-              background: warn ? "var(--danger)" : "var(--accent, var(--brand))",
-            }}
-          />
+    <div className="glow-panel relative flex w-32 shrink-0 snap-start">
+      <button
+        type="button"
+        onClick={onOpen}
+        className="flex w-full flex-col gap-2 rounded-[inherit] p-3 text-left"
+        aria-label={`${label}: ${value}, ${detail}. Open`}
+      >
+        <span className="flex items-center gap-1.5 text-xs font-semibold text-muted">
+          <Icon name={icon as never} size={14} />
+          {label}
         </span>
+        <span className={`text-xl font-black tabular-nums leading-tight ${warn ? "text-danger" : ""}`}>
+          {value}
+        </span>
+        <span className="text-xs text-muted">{detail}</span>
+        {pct !== undefined && (
+          <span className="h-1 w-full overflow-hidden rounded-full bg-surface-2" aria-hidden>
+            <span
+              className="block h-full rounded-full"
+              style={{
+                width: `${Math.min(1, pct) * 100}%`,
+                background: warn ? "var(--danger)" : "var(--accent, var(--brand))",
+              }}
+            />
+          </span>
+        )}
+      </button>
+      {quick && (
+        <button
+          type="button"
+          onClick={quick.onClick}
+          aria-label={quick.label}
+          className="absolute right-1.5 top-1.5 grid size-9 place-items-center rounded-full bg-surface-2 text-foreground"
+        >
+          <Icon name="plus" size={16} />
+        </button>
       )}
-    </button>
+    </div>
   );
 }
 
