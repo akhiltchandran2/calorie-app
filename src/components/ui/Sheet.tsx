@@ -60,6 +60,35 @@ export default function Sheet({
       previous?.focus();
     };
   }, [open]);
+  // Drag the top of the sheet down to close it, like a native sheet. Only the handle
+  // area drags, so lists inside the sheet still scroll.
+  const drag = useRef<{ y: number; t: number; dy: number } | null>(null);
+  const onDragStart = (e: React.PointerEvent) => {
+    if (e.pointerType === "mouse" || (e.target as HTMLElement).closest("button")) return;
+    drag.current = { y: e.clientY, t: performance.now(), dy: 0 };
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+  };
+  const onDragMove = (e: React.PointerEvent) => {
+    const d = drag.current;
+    const node = panel.current;
+    if (!d || !node) return;
+    d.dy = Math.max(0, e.clientY - d.y);
+    node.style.transition = "none";
+    node.style.transform = `translateY(${d.dy}px)`;
+  };
+  const onDragEnd = () => {
+    const d = drag.current;
+    const node = panel.current;
+    drag.current = null;
+    if (!d || !node) return;
+    const speed = d.dy / Math.max(1, performance.now() - d.t);
+    if (d.dy > 120 || (d.dy > 40 && speed > 0.6)) {
+      closeRef.current();
+      return;
+    }
+    node.style.transition = "transform 0.2s ease";
+    node.style.transform = "";
+  };
   if (!open) return null;
   return (
     <div
@@ -75,15 +104,23 @@ export default function Sheet({
         aria-labelledby="sheet-title"
         className="fade-up flex max-h-[92dvh] w-full max-w-lg flex-col rounded-t-[2rem] bg-background px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-4 shadow-2xl md:mb-6 md:rounded-[2rem]"
       >
-        <div className="mx-auto mb-5 h-1 w-10 shrink-0 rounded-full bg-muted/30" />
-        <header className="mb-4 flex shrink-0 items-center justify-between">
-          <h2 id="sheet-title" className="text-lg font-extrabold">
-            {title}
-          </h2>
-          <button onClick={onClose} aria-label="Close" className="btn-ghost">
-            <Icon name="close" />
-          </button>
-        </header>
+        <div
+          className="-mx-5 -mt-4 shrink-0 touch-none px-5 pt-4"
+          onPointerDown={onDragStart}
+          onPointerMove={onDragMove}
+          onPointerUp={onDragEnd}
+          onPointerCancel={onDragEnd}
+        >
+          <div className="mx-auto mb-5 h-1 w-10 shrink-0 rounded-full bg-muted/30" aria-hidden />
+          <header className="mb-4 flex shrink-0 items-center justify-between">
+            <h2 id="sheet-title" className="text-lg font-extrabold">
+              {title}
+            </h2>
+            <button onClick={onClose} aria-label="Close" className="btn-ghost">
+              <Icon name="close" />
+            </button>
+          </header>
+        </div>
         {/* A tall sheet scrolls inside itself, never the page. */}
         <div className="-mx-1 min-h-0 overflow-y-auto overscroll-contain px-1">{children}</div>
       </section>
