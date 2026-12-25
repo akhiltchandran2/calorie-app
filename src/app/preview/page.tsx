@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import GlowDay from "@/components/GlowDay";
+import TabBar from "@/components/ui/TabBar";
 import type { Goals, Meal, MealItem } from "@/lib/data";
 import { scoreDayMeals } from "@/lib/score";
 
@@ -95,7 +96,7 @@ export default function Preview() {
   }, [today]);
   if (!params || !today) return null;
   return (
-    <main className="mx-auto w-[390px] max-w-full px-4 pb-16 pt-5">
+    <main className="mx-auto w-[390px] max-w-full px-4 pb-32 pt-5">
       <GlowDay
         selected={today}
         onSelect={() => {}}
@@ -124,6 +125,7 @@ export default function Preview() {
         onLogged={() => {}}
         plannedKey={0}
       />
+      <TabBar tab="today" onTab={() => {}} onCamera={() => {}} />
     </main>
   );
 }
