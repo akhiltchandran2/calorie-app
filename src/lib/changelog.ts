@@ -5,6 +5,18 @@ export type ChangelogEntry = { date: string; title: string; items: string[] };
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-25",
+    title: "Glow gets its own layout",
+    items: [
+      "Glow (Me > Appearance) now lays out the day differently, not just in new colours.",
+      "A week rail at the top moves between days. The fuel line shows calories left, with one bar split by meal so you see where the day went.",
+      "Protein, carbs and fat sit side by side as upright meters.",
+      "Your day is a timeline: meals and caffeine at the time you had them, a Now marker, and the next meal waiting with Snap and Type.",
+      "Water, caffeine, activity, fasting, vitamins, the week and insights are small tiles in one row. Tap one to open it.",
+      "Minimal and Classic stay as they were.",
+    ],
+  },
+  {
     date: "2026-12-24",
     title: "New look: Glow",
     items: [

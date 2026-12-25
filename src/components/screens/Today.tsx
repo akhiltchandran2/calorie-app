@@ -51,6 +51,9 @@ import Avatar from "@/components/ui/Avatar";
 import MealPhoto from "@/components/ui/MealPhoto";
 import { useStickyColumn } from "@/lib/useStickyColumn";
 import WeekChart from "@/components/WeekChart";
+import ProteinPace from "@/components/ProteinPace";
+import GlowDay from "@/components/GlowDay";
+import { useStyle } from "@/lib/theme";
 import { shareDayCard } from "@/lib/shareCard";
 
 const TYPES: MealType[] = ["breakfast", "lunch", "dinner", "snack"];
@@ -98,37 +101,6 @@ function MacroPill({ label, grams, color }: { label: string; grams: number; colo
 function status(value: number, goal: number) {
   const pct = value / Math.max(1, goal);
   return pct > 1.05 ? "OVER" : pct >= 0.5 ? "ON TRACK" : "LOW";
-}
-
-// Where protein stands against an even pace from 8 AM to 9 PM, and what's needed per
-// meal to finish the day on goal. Quiet once the goal is met or the day is done.
-function ProteinPace({ eaten, goal }: { eaten: number; goal: number }) {
-  const now = new Date();
-  const hour = now.getHours() + now.getMinutes() / 60;
-  const left = goal - eaten;
-  if (goal <= 0 || left <= 2 || hour < 8 || hour >= 21) return null;
-  const expected = goal * Math.min(1, (hour - 8) / 13);
-  const behind = Math.round(expected - eaten);
-  const meals = hour < 11 ? 3 : hour < 16 ? 2 : 1;
-  const per = Math.ceil(left / meals / 5) * 5;
-  const onPace = behind <= Math.max(5, goal * 0.08);
-  return (
-    <p className="flex w-full items-start gap-2 px-1 text-sm text-muted md:justify-start" role="status">
-      <span
-        aria-hidden
-        className="mt-1.5 h-2 w-2 shrink-0 rounded-full"
-        style={{ background: onPace ? "var(--protein)" : "var(--fat)" }}
-      />
-      <span>
-        <b className="font-semibold text-foreground">
-          {onPace ? "On pace for protein." : `${behind} g behind your protein pace.`}
-        </b>{" "}
-        {meals === 1
-          ? `About ${per} g at dinner finishes the day.`
-          : `About ${per} g at each of your next ${meals} meals finishes the day.`}
-      </span>
-    </p>
-  );
 }
 
 // Minimal style hero (hidden in Classic): big light-weight number and a bento
@@ -476,6 +448,7 @@ export default function Today({
   }, [active]);
   // Each meal scored for the plan, against what was eaten before it that day.
   const { plan } = usePlan();
+  const [style] = useStyle();
   const mealScores = useMemo(() => scoreDayMeals(meals, goals, plan), [meals, goals, plan]);
   const day = totals(meals.flatMap((m) => m.meal_items)),
     left = goals.goal_kcal - day.kcal;
@@ -687,513 +660,567 @@ export default function Today({
     // Phone: one column. iPad and wider: header and date strip across the
     // top, today's numbers on the left, meals and insights on the right.
     <main className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-4 px-4 pb-[calc(7.5rem+env(safe-area-inset-bottom))] pt-5 md:grid md:max-w-5xl md:grid-cols-2 md:content-start md:items-start md:gap-x-8 md:gap-y-5 md:px-8 md:pt-8">
-      <header className="flex items-center justify-between md:col-span-2">
-        <button
-          aria-label="Open profile"
-          onClick={onOpenMe}
-          className="h-11 w-11 overflow-hidden rounded-full bg-[#FDE8DC] text-lg font-bold text-[#F26B1D]"
-        >
-          <Avatar url={avatar} initial={email.slice(0, 1).toUpperCase() || "•"} />
-        </button>
-        <div className="flex items-center gap-2">
-          {healthLinked && (
-            // Runs the Apple Health shortcut; the Activity card reloads when the app comes back.
-            <a
-              href={SYNC_SHORTCUT}
-              aria-label="Sync Apple Health now"
-              className="icon-btn"
-              onClick={() => haptic()}
-            >
-              <Icon name="refresh" />
-            </a>
-          )}
-          <button aria-label="Browse history" className="icon-btn" onClick={() => setHistoryOpen(true)}>
-            <Icon name="calendar" />
-          </button>
-        </div>
-      </header>
-      <div className="md:col-span-2">
-        <p className="text-sm text-muted">
-          {prettyDate(selected)}
-          {streak > 0 && (
-            <button
-              type="button"
-              onClick={() => snack(streakText(streakInfo))}
-              className="ml-2 inline-flex items-center gap-1 rounded-full bg-surface px-2 py-1 text-xs font-bold"
-              aria-label={streakText(streakInfo)}
-            >
-              <Icon name="flame" size={14} filled className="text-brand" />
-              {streak}
-              {streakInfo.freezesUsed > 0 && (
-                <>
-                  <Icon name="snowflake" size={13} className="ml-0.5 text-sky-500" />
-                  {streakInfo.freezesUsed}
-                </>
-              )}
-            </button>
-          )}
-        </p>
-        <h1 className="text-[34px] font-black leading-tight tracking-tight">{todayTitle}</h1>
-      </div>
-      <nav
-        ref={stripRef}
-        aria-label="Choose a day"
-        // Left padding lets the oldest day reach the centre. Today sits flush
-        // at the right end; scrolled fully right always means today.
-        className="card flex snap-x snap-mandatory gap-1 overflow-x-auto py-2 pl-[calc(50%-27px)] pr-2 [scrollbar-width:none] md:col-span-2 [&::-webkit-scrollbar]:hidden"
-        onScroll={() => {
-          if (autoScrollRef.current) return;
-          const key = centerDay();
-          if (settleRef.current) clearTimeout(settleRef.current);
-          settleRef.current = setTimeout(() => {
-            if (autoScrollRef.current) return;
-            const settledKey = centerDay() ?? key;
-            if (settledKey && settledKey !== dayKey(selected)) {
-              const [year, month, date] = settledKey.split("-").map(Number);
-              setSelected(new Date(year, month - 1, date));
-            }
-          }, 120);
-        }}
-        onClickCapture={(event) => {
-          const target = (event.target as HTMLElement).closest<HTMLElement>("[data-date]");
-          if (!target) return;
-          const [year, month, date] = (target.dataset.date ?? "").split("-").map(Number);
-          if (year) {
-            feedback("tap");
-            setSelected(new Date(year, month - 1, date));
-            scrollToDate(new Date(year, month - 1, date));
-          }
-        }}
-      >
-        {stripDays.map((date) => {
-          const key = dayKey(date),
-            entry = kcalByDay.get(key),
-            pct = Math.min(1, (entry?.kcal ?? 0) / Math.max(1, goals.goal_kcal)),
-            // Same rule as the week chart: more than 5% over the daily budget.
-            over = (entry?.kcal ?? 0) > goals.goal_kcal * 1.05,
-            isSelected = key === dayKey(selected);
-          return (
-            <button
-              key={key}
-              data-date={key}
-              aria-label={`${date.toLocaleDateString(undefined, {
-                weekday: "long",
-                month: "short",
-                day: "numeric",
-              })}${over ? ", over budget" : ""}`}
-              aria-pressed={isSelected}
-              className={`min-w-[54px] min-h-[68px] snap-center flex shrink-0 flex-col items-center justify-center gap-0.5 rounded-xl text-xs ${isSelected ? "bg-ink text-[var(--ink-fg)]" : "text-muted hover:bg-surface-2"}`}
-            >
-              <span className="font-semibold">
-                {date.toLocaleDateString(undefined, { weekday: "narrow" })}
-              </span>
-              <span className={`text-base tabular-nums ${isSelected ? "" : "text-foreground"}`}>
-                {date.getDate()}
-              </span>
-              <DayRing pct={pct} over={over} />
-            </button>
-          );
-        })}
-      </nav>
-      <div ref={stickyColumn} className="flex sticky-column min-w-0 flex-col gap-4">
-        {loading ? (
-          <>
-            <section className="only-classic card space-y-4 p-5" aria-busy="true">
-              <Skeleton className="mx-auto h-24 w-48" />
-              <Skeleton className="h-12 w-full" />
-              <Skeleton className="h-3 w-2/3 mx-auto" />
-            </section>
-            {/* Same shapes as the Minimal hero: status line, big number, progress bar, bento tiles. */}
-            <section className="only-minimal w-full" aria-busy="true" aria-label="Loading your day">
-              <Skeleton className="h-3 w-24" />
-              <Skeleton className="mt-2 h-3 w-36" />
-              <Skeleton className="mt-6 h-20 w-56 rounded-2xl" />
-              <Skeleton className="mt-3 h-3 w-20" />
-              <Skeleton className="mt-4 h-1.5 w-full rounded-full" />
-              <div className="mt-5 grid grid-cols-2 gap-2.5">
-                <Skeleton className="col-span-2 h-28 rounded-3xl" />
-                <Skeleton className="row-span-2 h-[12.5rem] rounded-3xl" />
-                <Skeleton className="h-24 rounded-3xl" />
-                <Skeleton className="h-24 rounded-3xl" />
-              </div>
-            </section>
-          </>
-        ) : error ? (
-          // A failed load must not look like an empty day.
-          <section className="card flex flex-col items-center gap-3 p-6 text-center" role="alert">
-            <Icon name="warning" size={32} className="text-muted" />
-            <p className="font-bold">Couldn&apos;t load this day</p>
-            <p className="text-sm text-muted">Check your connection, then try again.</p>
-            <button onClick={() => void load()} className="btn-primary min-h-11 px-6 text-sm">
-              Retry
-            </button>
-          </section>
-        ) : (
-          <section
-            key={dayKey(selected)}
-            className="appear flex flex-col items-center gap-4"
-            aria-label="Daily progress"
-          >
-            <MinimalHero
-              kcal={day.kcal}
-              left={left}
-              goals={goals}
-              protein={day.protein_g}
-              carbs={day.carbs_g}
-              fat={day.fat_g}
-              showEaten={showEaten}
-              onFlip={() => setShowEaten((v) => !v)}
-              animatedKcal={animatedKcal}
-              overIsBad={overIsBad}
-              goalLabel={plan === "gain" ? "Target" : "Budget"}
-            />
-            <button
-              onClick={() => setShowEaten((v) => !v)}
-              aria-pressed={showEaten}
-              aria-label={`Show ${showEaten ? "calories left" : "calories eaten"}`}
-              className="only-classic rounded-3xl"
-            >
-              <Gauge
-                key={`gauge-${celebrate}`}
-                value={day.kcal}
-                goal={goals.goal_kcal}
-                overIsBad={overIsBad}
-                className={celebrate > 0 ? "ring-pop" : ""}
-              >
-                <div className="text-[56px] font-black leading-none tabular-nums">
-                  {Math.round(showEaten ? animatedKcal : Math.abs(goals.goal_kcal - animatedKcal))}
-                </div>
-                <div
-                  className={`text-sm font-semibold ${!showEaten && left < 0 && overIsBad ? "text-danger" : "text-muted"}`}
-                >
-                  {showEaten ? "kcal eaten" : left >= 0 ? "kcal left" : "kcal over"}
-                </div>
-                <div className="mt-1 text-xs font-semibold text-muted">
-                  {plan === "gain" ? "Target" : "Budget"}: {goals.goal_kcal.toLocaleString()} kcal
-                </div>
-              </Gauge>
-            </button>
-            {burnedKcal > 0 && (
-              <p
-                className="flex w-full flex-wrap items-center justify-center gap-x-3 gap-y-1 text-sm text-muted tabular-nums md:justify-start"
-                aria-label={`Burned ${Math.round(burnedKcal)} kcal, net ${Math.round(day.kcal - burnedKcal)} kcal`}
-              >
-                <span className="inline-flex items-center gap-1">
-                  <Icon name="flame" size={16} filled className="text-brand" />
-                  Burned{" "}
-                  <b className="font-semibold text-foreground">{Math.round(burnedKcal).toLocaleString()}</b>
-                </span>
-                <span aria-hidden>·</span>
-                <span>
-                  Net{" "}
-                  <b className="font-semibold text-foreground">
-                    {Math.round(day.kcal - burnedKcal).toLocaleString()}
-                  </b>{" "}
-                  kcal
-                </span>
-              </p>
-            )}
-            <div className="only-classic grid w-full grid-cols-3 gap-2">
-              <div className="card p-3">
-                <MacroRing
-                  label="Protein"
-                  value={day.protein_g}
-                  goal={goals.goal_protein_g}
-                  color="var(--protein)"
-                />
-              </div>
-              <div className="card p-3">
-                <MacroRing label="Carbs" value={day.carbs_g} goal={goals.goal_carbs_g} color="var(--carbs)" />
-              </div>
-              <div className="card p-3">
-                <MacroRing label="Fat" value={day.fat_g} goal={goals.goal_fat_g} color="var(--fat)" />
-              </div>
-            </div>
-            {selectedIsToday && <ProteinPace eaten={day.protein_g} goal={goals.goal_protein_g} />}
-            <div className="card w-full p-3">
-              <button
-                type="button"
-                aria-expanded={showMoreNutrients}
-                onClick={() => {
-                  play("toggle");
-                  setShowMoreNutrients((value) => !value);
-                }}
-                className="flex min-h-8 w-full items-center gap-2 text-sm font-semibold"
-              >
-                <Icon name="bars" />
-                <span className="flex-1 text-left">More nutrients</span>
-                <Icon
-                  name="chevron-down"
-                  size={18}
-                  className={`transition-transform ${showMoreNutrients ? "rotate-180" : ""}`}
-                />
-              </button>
-              {showMoreNutrients && (
-                <div className="grid grid-cols-3 gap-2 pt-3 text-center text-xs text-muted tabular-nums">
-                  <span>
-                    Fiber
-                    <br />
-                    <b className="text-foreground">{Math.round(day.fiber_g)} g</b>
-                  </span>
-                  <span>
-                    Sugar
-                    <br />
-                    <b className="text-foreground">{Math.round(day.sugar_g)} g</b>
-                  </span>
-                  <span>
-                    Sodium
-                    <br />
-                    <b className="text-foreground">{Math.round(day.sodium_mg)} mg</b>
-                  </span>
-                </div>
-              )}
-            </div>
-          </section>
-        )}
-        {selectedIsToday && <FastingCard />}
-        <WaterCard key={`water-${dayKey(selected)}`} day={dayKey(selected)} />
-        <CaffeineCard
-          key={`caffeine-${dayKey(selected)}`}
-          day={dayKey(selected)}
-          start={selected}
-          isToday={selectedIsToday}
-        />
-        {!loading && !error && <MicrosCard meals={meals} />}
-        <ActivityCard key={`activity-${dayKey(selected)}`} day={dayKey(selected)} start={selected} />
-      </div>
-      <div className="flex min-w-0 flex-col gap-4">
-        {selectedIsToday && !loading && (
-          <WeeklySummary goals={goals} onSelectDay={(date) => setSelected(startOfDay(date))} />
-        )}
-        <button
-          className="btn-primary flex min-h-14 w-full items-center justify-center gap-2 rounded-full text-base"
-          onClick={onAddMeal}
-        >
-          <Icon name="plus" size={20} />
-          Add a meal
-        </button>
-        <div className="grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            onClick={() => openCoach()}
-            className="btn-secondary inline-flex min-h-11 items-center justify-center gap-2 text-sm"
-          >
-            <Icon name="sparkle" size={18} />
-            Ask coach
-          </button>
-          <button
-            type="button"
-            onClick={() => setPlannerOpen(true)}
-            className="btn-secondary inline-flex min-h-11 items-center justify-center gap-2 text-sm"
-          >
-            <Icon name="calendar" size={18} />
-            Plan meals
-          </button>
-        </div>
-        {selectedIsToday && !loading && !error && (
-          <FitsToday
-            kcalLeft={left}
-            proteinLeft={goals.goal_protein_g - day.protein_g}
-            mealType={suggestedType}
-            onLogged={(kcal) => {
-              snack(`Logged! ${Math.round(kcal)} kcal`);
-              void load({ quiet: true });
-            }}
-          />
-        )}
-        <PlannedMeals
-          key={`planned-${dayKey(selected)}-${plannedKey}`}
-          day={dayKey(selected)}
+      {style === "glow" ? (
+        <GlowDay
+          selected={selected}
+          onSelect={(date) => setSelected(startOfDay(date))}
+          week={week}
+          meals={meals}
+          goals={goals}
+          mealScores={mealScores}
+          loading={loading}
+          error={error}
+          overIsBad={overIsBad}
+          goalLabel={plan === "gain" ? "Target" : "Budget"}
+          burnedKcal={burnedKcal}
+          streak={streak}
+          suggestedType={suggestedType}
+          insightDays={insightDays}
+          avatar={avatar}
+          email={email}
+          onOpenMe={onOpenMe}
+          onOpenHistory={() => setHistoryOpen(true)}
+          onOpenMeal={(meal) => setDetail(meal)}
+          onSnap={onSnap}
+          onType={onType}
+          onAddMeal={onAddMeal}
+          onAskCoach={() => openCoach()}
+          onPlanMeals={() => setPlannerOpen(true)}
           onLogged={(kcal) => {
             snack(`Logged! ${Math.round(kcal)} kcal`);
             void load({ quiet: true });
           }}
+          plannedKey={plannedKey}
         />
-        <section key={`meals-${dayKey(selected)}`} className="appear flex flex-col gap-3" aria-label="Meals">
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="flex items-center gap-2 text-xl font-extrabold">
-              Meals
-              {!loading &&
-                (() => {
-                  // The day as a whole, scored like a single food (calorie-weighted).
-                  const dayRating = rateMeal(
-                    meals.flatMap((m) => m.meal_items),
-                    goals,
-                    "day",
-                  );
-                  return dayRating ? (
-                    <span className="text-sm font-semibold text-muted">
-                      <span className="sr-only">Day score</span>
-                      <RatingChip rating={dayRating} full />
-                    </span>
-                  ) : null;
-                })()}
-            </h2>
-            {!loading && meals.length > 0 && (
-              <button
-                type="button"
-                onClick={() => void share()}
-                disabled={sharing}
-                className="btn-ghost inline-flex min-h-11 items-center gap-1.5 px-3 text-sm font-semibold"
-              >
-                <Icon name="share" size={18} />
-                {sharing ? "Preparing…" : "Share day"}
-              </button>
-            )}
-          </div>
-          {loading ? (
-            <>
-              {[1, 2].map((n) => (
-                <Skeleton key={n} className="h-20 w-full rounded-3xl" />
-              ))}
-            </>
-          ) : null}
-          {!loading && !error && repeatable.length > 0 && (
-            <div className="flex flex-wrap gap-2" aria-label="Same as yesterday">
-              {repeatable.map(({ type, group, kcal }) => (
-                <button
-                  key={type}
-                  type="button"
-                  disabled={repeating !== null}
-                  onClick={() => void repeatMeals(type, group)}
-                  className="chip inline-flex items-center gap-1.5 normal-case"
+      ) : (
+        <>
+          <header className="flex items-center justify-between md:col-span-2">
+            <button
+              aria-label="Open profile"
+              onClick={onOpenMe}
+              className="h-11 w-11 overflow-hidden rounded-full bg-[#FDE8DC] text-lg font-bold text-[#F26B1D]"
+            >
+              <Avatar url={avatar} initial={email.slice(0, 1).toUpperCase() || "•"} />
+            </button>
+            <div className="flex items-center gap-2">
+              {healthLinked && (
+                // Runs the Apple Health shortcut; the Activity card reloads when the app comes back.
+                <a
+                  href={SYNC_SHORTCUT}
+                  aria-label="Sync Apple Health now"
+                  className="icon-btn"
+                  onClick={() => haptic()}
                 >
-                  <Icon name="refresh" size={16} style={{ color: `var(--meal-${type})` }} />
-                  {repeating === type ? "Logging…" : `Same ${type} as yesterday`}
-                  <span className="tabular-nums text-muted">{Math.round(kcal)}</span>
+                  <Icon name="refresh" />
+                </a>
+              )}
+              <button aria-label="Browse history" className="icon-btn" onClick={() => setHistoryOpen(true)}>
+                <Icon name="calendar" />
+              </button>
+            </div>
+          </header>
+          <div className="md:col-span-2">
+            <p className="text-sm text-muted">
+              {prettyDate(selected)}
+              {streak > 0 && (
+                <button
+                  type="button"
+                  onClick={() => snack(streakText(streakInfo))}
+                  className="ml-2 inline-flex items-center gap-1 rounded-full bg-surface px-2 py-1 text-xs font-bold"
+                  aria-label={streakText(streakInfo)}
+                >
+                  <Icon name="flame" size={14} filled className="text-brand" />
+                  {streak}
+                  {streakInfo.freezesUsed > 0 && (
+                    <>
+                      <Icon name="snowflake" size={13} className="ml-0.5 text-sky-500" />
+                      {streakInfo.freezesUsed}
+                    </>
+                  )}
                 </button>
-              ))}
-            </div>
-          )}
-          {loading ? null : meals.length === 0 && !error ? (
-            <div className="card p-6 text-center">
-              <Icon name="meal" size={32} className="mx-auto text-muted" />
-              <p className="mt-2 font-bold">A fresh start for today</p>
-            </div>
-          ) : null}
-          {!loading &&
-            TYPES.filter((type) => loggedTypes.has(type)).map((type) => {
-              const group = meals.filter((m) => m.meal_type === type);
+              )}
+            </p>
+            <h1 className="text-[34px] font-black leading-tight tracking-tight">{todayTitle}</h1>
+          </div>
+          <nav
+            ref={stripRef}
+            aria-label="Choose a day"
+            // Left padding lets the oldest day reach the centre. Today sits flush
+            // at the right end; scrolled fully right always means today.
+            className="card flex snap-x snap-mandatory gap-1 overflow-x-auto py-2 pl-[calc(50%-27px)] pr-2 [scrollbar-width:none] md:col-span-2 [&::-webkit-scrollbar]:hidden"
+            onScroll={() => {
+              if (autoScrollRef.current) return;
+              const key = centerDay();
+              if (settleRef.current) clearTimeout(settleRef.current);
+              settleRef.current = setTimeout(() => {
+                if (autoScrollRef.current) return;
+                const settledKey = centerDay() ?? key;
+                if (settledKey && settledKey !== dayKey(selected)) {
+                  const [year, month, date] = settledKey.split("-").map(Number);
+                  setSelected(new Date(year, month - 1, date));
+                }
+              }, 120);
+            }}
+            onClickCapture={(event) => {
+              const target = (event.target as HTMLElement).closest<HTMLElement>("[data-date]");
+              if (!target) return;
+              const [year, month, date] = (target.dataset.date ?? "").split("-").map(Number);
+              if (year) {
+                feedback("tap");
+                setSelected(new Date(year, month - 1, date));
+                scrollToDate(new Date(year, month - 1, date));
+              }
+            }}
+          >
+            {stripDays.map((date) => {
+              const key = dayKey(date),
+                entry = kcalByDay.get(key),
+                pct = Math.min(1, (entry?.kcal ?? 0) / Math.max(1, goals.goal_kcal)),
+                // Same rule as the week chart: more than 5% over the daily budget.
+                over = (entry?.kcal ?? 0) > goals.goal_kcal * 1.05,
+                isSelected = key === dayKey(selected);
               return (
-                <div key={type} className="space-y-2">
-                  <h3 className="flex items-center gap-2 px-1 text-xs font-bold uppercase tracking-wider text-muted">
-                    <span
-                      className="size-2 rounded-full"
-                      style={{ background: `var(--meal-${type})` }}
-                      aria-hidden
-                    />
-                    <span style={{ color: `var(--meal-${type})` }}>{titleCase(type)}</span>
-                    <span className="ml-auto tabular-nums normal-case tracking-normal">
-                      {Math.round(totals(group.flatMap((m) => m.meal_items)).kcal).toLocaleString()} kcal
-                    </span>
-                  </h3>
-                  {group.length > 0 &&
-                    group.map((m) => {
-                      const t = totals(m.meal_items);
-                      return (
-                        <button
-                          key={m.id}
-                          onClick={() => {
-                            setDetail(m);
-                          }}
-                          className="card relative isolate flex min-h-20 w-full items-center gap-3 overflow-hidden p-3 text-left"
-                        >
-                          {m.photo_url && (
-                            // The meal photo, blurred, washes the card in its colours.
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img
-                              src={m.photo_url}
-                              alt=""
-                              aria-hidden
-                              decoding="async"
-                              className="pointer-events-none absolute inset-0 -z-10 size-full scale-125 object-cover opacity-20 blur-2xl saturate-150 dark:opacity-30"
-                            />
-                          )}
-                          <span
-                            className="relative flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl text-2xl"
-                            style={{
-                              background: m.photo_url
-                                ? "var(--surface-2)"
-                                : `color-mix(in srgb, var(--meal-${m.meal_type}) 16%, var(--surface-2))`,
-                            }}
-                            aria-label={m.photo_url ? "Meal photo" : "Manual meal"}
-                          >
-                            {m.photo_url ? (
-                              <MealPhoto url={m.photo_url} />
-                            ) : (
-                              <Icon name="meal" size={24} style={{ color: `var(--meal-${m.meal_type})` }} />
-                            )}
-                          </span>
-                          <span className="min-w-0 flex-1">
-                            <span className="block truncate font-bold">
-                              {m.title || m.meal_items.map((i) => i.name).join(", ") || "Meal"}
-                            </span>
-                            <span className="flex items-center gap-1.5 text-xs text-muted">
-                              {new Date(m.eaten_at).toLocaleTimeString([], {
-                                hour: "numeric",
-                                minute: "2-digit",
-                              })}
-                              {(() => {
-                                const rating = mealScores.get(m);
-                                return rating ? <RatingChip rating={rating} /> : null;
-                              })()}
-                            </span>
-                            <span className="mt-1 flex gap-1.5 text-xs font-bold tabular-nums">
-                              <MacroPill label="P" grams={t.protein_g} color="var(--protein)" />
-                              <MacroPill label="C" grams={t.carbs_g} color="var(--carbs)" />
-                              <MacroPill label="F" grams={t.fat_g} color="var(--fat)" />
-                            </span>
-                          </span>
-                          <span className="shrink-0 text-lg font-black text-brand tabular-nums">
-                            {Math.round(t.kcal)}
-                          </span>
-                        </button>
-                      );
-                    })}
-                </div>
+                <button
+                  key={key}
+                  data-date={key}
+                  aria-label={`${date.toLocaleDateString(undefined, {
+                    weekday: "long",
+                    month: "short",
+                    day: "numeric",
+                  })}${over ? ", over budget" : ""}`}
+                  aria-pressed={isSelected}
+                  className={`min-w-[54px] min-h-[68px] snap-center flex shrink-0 flex-col items-center justify-center gap-0.5 rounded-xl text-xs ${isSelected ? "bg-ink text-[var(--ink-fg)]" : "text-muted hover:bg-surface-2"}`}
+                >
+                  <span className="font-semibold">
+                    {date.toLocaleDateString(undefined, { weekday: "narrow" })}
+                  </span>
+                  <span className={`text-base tabular-nums ${isSelected ? "" : "text-foreground"}`}>
+                    {date.getDate()}
+                  </span>
+                  <DayRing pct={pct} over={over} />
+                </button>
               );
             })}
-        </section>
-        {!loading && !error && (
-          <WeekChart
-            week={week}
-            goal={goals.goal_kcal}
-            selected={dayKey(selected)}
-            today={dayKey(new Date())}
-            onSelect={(key) => {
-              const [year, month, date] = key.split("-").map(Number);
-              feedback("tap");
-              setSelected(new Date(year, month - 1, date));
-            }}
-          />
-        )}
-        {!loading && (
-          <div key={`insights-${dayKey(selected)}`} className="appear">
-            <Insights days={insightDays} goals={goals} />
-          </div>
-        )}
-        {!loading && suggestedType && (
-          <section className="card flex items-center justify-between gap-3 p-4" aria-label="Meal suggestion">
-            <p className="font-bold">Time for {suggestedType}?</p>
-            <div className="flex shrink-0 gap-2">
-              <button
-                onClick={() => onSnap(suggestedType)}
-                className="btn-primary inline-flex min-h-11 items-center gap-1.5 px-3 text-sm"
+          </nav>
+          <div ref={stickyColumn} className="flex sticky-column min-w-0 flex-col gap-4">
+            {loading ? (
+              <>
+                <section className="only-classic card space-y-4 p-5" aria-busy="true">
+                  <Skeleton className="mx-auto h-24 w-48" />
+                  <Skeleton className="h-12 w-full" />
+                  <Skeleton className="h-3 w-2/3 mx-auto" />
+                </section>
+                {/* Same shapes as the Minimal hero: status line, big number, progress bar, bento tiles. */}
+                <section className="only-minimal w-full" aria-busy="true" aria-label="Loading your day">
+                  <Skeleton className="h-3 w-24" />
+                  <Skeleton className="mt-2 h-3 w-36" />
+                  <Skeleton className="mt-6 h-20 w-56 rounded-2xl" />
+                  <Skeleton className="mt-3 h-3 w-20" />
+                  <Skeleton className="mt-4 h-1.5 w-full rounded-full" />
+                  <div className="mt-5 grid grid-cols-2 gap-2.5">
+                    <Skeleton className="col-span-2 h-28 rounded-3xl" />
+                    <Skeleton className="row-span-2 h-[12.5rem] rounded-3xl" />
+                    <Skeleton className="h-24 rounded-3xl" />
+                    <Skeleton className="h-24 rounded-3xl" />
+                  </div>
+                </section>
+              </>
+            ) : error ? (
+              // A failed load must not look like an empty day.
+              <section className="card flex flex-col items-center gap-3 p-6 text-center" role="alert">
+                <Icon name="warning" size={32} className="text-muted" />
+                <p className="font-bold">Couldn&apos;t load this day</p>
+                <p className="text-sm text-muted">Check your connection, then try again.</p>
+                <button onClick={() => void load()} className="btn-primary min-h-11 px-6 text-sm">
+                  Retry
+                </button>
+              </section>
+            ) : (
+              <section
+                key={dayKey(selected)}
+                className="appear flex flex-col items-center gap-4"
+                aria-label="Daily progress"
               >
-                <Icon name="camera" size={18} />
-                Snap it
+                <MinimalHero
+                  kcal={day.kcal}
+                  left={left}
+                  goals={goals}
+                  protein={day.protein_g}
+                  carbs={day.carbs_g}
+                  fat={day.fat_g}
+                  showEaten={showEaten}
+                  onFlip={() => setShowEaten((v) => !v)}
+                  animatedKcal={animatedKcal}
+                  overIsBad={overIsBad}
+                  goalLabel={plan === "gain" ? "Target" : "Budget"}
+                />
+                <button
+                  onClick={() => setShowEaten((v) => !v)}
+                  aria-pressed={showEaten}
+                  aria-label={`Show ${showEaten ? "calories left" : "calories eaten"}`}
+                  className="only-classic rounded-3xl"
+                >
+                  <Gauge
+                    key={`gauge-${celebrate}`}
+                    value={day.kcal}
+                    goal={goals.goal_kcal}
+                    overIsBad={overIsBad}
+                    className={celebrate > 0 ? "ring-pop" : ""}
+                  >
+                    <div className="text-[56px] font-black leading-none tabular-nums">
+                      {Math.round(showEaten ? animatedKcal : Math.abs(goals.goal_kcal - animatedKcal))}
+                    </div>
+                    <div
+                      className={`text-sm font-semibold ${!showEaten && left < 0 && overIsBad ? "text-danger" : "text-muted"}`}
+                    >
+                      {showEaten ? "kcal eaten" : left >= 0 ? "kcal left" : "kcal over"}
+                    </div>
+                    <div className="mt-1 text-xs font-semibold text-muted">
+                      {plan === "gain" ? "Target" : "Budget"}: {goals.goal_kcal.toLocaleString()} kcal
+                    </div>
+                  </Gauge>
+                </button>
+                {burnedKcal > 0 && (
+                  <p
+                    className="flex w-full flex-wrap items-center justify-center gap-x-3 gap-y-1 text-sm text-muted tabular-nums md:justify-start"
+                    aria-label={`Burned ${Math.round(burnedKcal)} kcal, net ${Math.round(day.kcal - burnedKcal)} kcal`}
+                  >
+                    <span className="inline-flex items-center gap-1">
+                      <Icon name="flame" size={16} filled className="text-brand" />
+                      Burned{" "}
+                      <b className="font-semibold text-foreground">
+                        {Math.round(burnedKcal).toLocaleString()}
+                      </b>
+                    </span>
+                    <span aria-hidden>·</span>
+                    <span>
+                      Net{" "}
+                      <b className="font-semibold text-foreground">
+                        {Math.round(day.kcal - burnedKcal).toLocaleString()}
+                      </b>{" "}
+                      kcal
+                    </span>
+                  </p>
+                )}
+                <div className="only-classic grid w-full grid-cols-3 gap-2">
+                  <div className="card p-3">
+                    <MacroRing
+                      label="Protein"
+                      value={day.protein_g}
+                      goal={goals.goal_protein_g}
+                      color="var(--protein)"
+                    />
+                  </div>
+                  <div className="card p-3">
+                    <MacroRing
+                      label="Carbs"
+                      value={day.carbs_g}
+                      goal={goals.goal_carbs_g}
+                      color="var(--carbs)"
+                    />
+                  </div>
+                  <div className="card p-3">
+                    <MacroRing label="Fat" value={day.fat_g} goal={goals.goal_fat_g} color="var(--fat)" />
+                  </div>
+                </div>
+                {selectedIsToday && <ProteinPace eaten={day.protein_g} goal={goals.goal_protein_g} />}
+                <div className="card w-full p-3">
+                  <button
+                    type="button"
+                    aria-expanded={showMoreNutrients}
+                    onClick={() => {
+                      play("toggle");
+                      setShowMoreNutrients((value) => !value);
+                    }}
+                    className="flex min-h-8 w-full items-center gap-2 text-sm font-semibold"
+                  >
+                    <Icon name="bars" />
+                    <span className="flex-1 text-left">More nutrients</span>
+                    <Icon
+                      name="chevron-down"
+                      size={18}
+                      className={`transition-transform ${showMoreNutrients ? "rotate-180" : ""}`}
+                    />
+                  </button>
+                  {showMoreNutrients && (
+                    <div className="grid grid-cols-3 gap-2 pt-3 text-center text-xs text-muted tabular-nums">
+                      <span>
+                        Fiber
+                        <br />
+                        <b className="text-foreground">{Math.round(day.fiber_g)} g</b>
+                      </span>
+                      <span>
+                        Sugar
+                        <br />
+                        <b className="text-foreground">{Math.round(day.sugar_g)} g</b>
+                      </span>
+                      <span>
+                        Sodium
+                        <br />
+                        <b className="text-foreground">{Math.round(day.sodium_mg)} mg</b>
+                      </span>
+                    </div>
+                  )}
+                </div>
+              </section>
+            )}
+            {selectedIsToday && <FastingCard />}
+            <WaterCard key={`water-${dayKey(selected)}`} day={dayKey(selected)} />
+            <CaffeineCard
+              key={`caffeine-${dayKey(selected)}`}
+              day={dayKey(selected)}
+              start={selected}
+              isToday={selectedIsToday}
+            />
+            {!loading && !error && <MicrosCard meals={meals} />}
+            <ActivityCard key={`activity-${dayKey(selected)}`} day={dayKey(selected)} start={selected} />
+          </div>
+          <div className="flex min-w-0 flex-col gap-4">
+            {selectedIsToday && !loading && (
+              <WeeklySummary goals={goals} onSelectDay={(date) => setSelected(startOfDay(date))} />
+            )}
+            <button
+              className="btn-primary flex min-h-14 w-full items-center justify-center gap-2 rounded-full text-base"
+              onClick={onAddMeal}
+            >
+              <Icon name="plus" size={20} />
+              Add a meal
+            </button>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => openCoach()}
+                className="btn-secondary inline-flex min-h-11 items-center justify-center gap-2 text-sm"
+              >
+                <Icon name="sparkle" size={18} />
+                Ask coach
               </button>
               <button
-                onClick={() => onType(suggestedType)}
-                className="btn-secondary inline-flex min-h-11 items-center gap-1.5 px-3 text-sm"
+                type="button"
+                onClick={() => setPlannerOpen(true)}
+                className="btn-secondary inline-flex min-h-11 items-center justify-center gap-2 text-sm"
               >
-                <Icon name="pencil" size={18} />
-                Type
+                <Icon name="calendar" size={18} />
+                Plan meals
               </button>
             </div>
-          </section>
-        )}
-      </div>
+            {selectedIsToday && !loading && !error && (
+              <FitsToday
+                kcalLeft={left}
+                proteinLeft={goals.goal_protein_g - day.protein_g}
+                mealType={suggestedType}
+                onLogged={(kcal) => {
+                  snack(`Logged! ${Math.round(kcal)} kcal`);
+                  void load({ quiet: true });
+                }}
+              />
+            )}
+            <PlannedMeals
+              key={`planned-${dayKey(selected)}-${plannedKey}`}
+              day={dayKey(selected)}
+              onLogged={(kcal) => {
+                snack(`Logged! ${Math.round(kcal)} kcal`);
+                void load({ quiet: true });
+              }}
+            />
+            <section
+              key={`meals-${dayKey(selected)}`}
+              className="appear flex flex-col gap-3"
+              aria-label="Meals"
+            >
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="flex items-center gap-2 text-xl font-extrabold">
+                  Meals
+                  {!loading &&
+                    (() => {
+                      // The day as a whole, scored like a single food (calorie-weighted).
+                      const dayRating = rateMeal(
+                        meals.flatMap((m) => m.meal_items),
+                        goals,
+                        "day",
+                      );
+                      return dayRating ? (
+                        <span className="text-sm font-semibold text-muted">
+                          <span className="sr-only">Day score</span>
+                          <RatingChip rating={dayRating} full />
+                        </span>
+                      ) : null;
+                    })()}
+                </h2>
+                {!loading && meals.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => void share()}
+                    disabled={sharing}
+                    className="btn-ghost inline-flex min-h-11 items-center gap-1.5 px-3 text-sm font-semibold"
+                  >
+                    <Icon name="share" size={18} />
+                    {sharing ? "Preparing…" : "Share day"}
+                  </button>
+                )}
+              </div>
+              {loading ? (
+                <>
+                  {[1, 2].map((n) => (
+                    <Skeleton key={n} className="h-20 w-full rounded-3xl" />
+                  ))}
+                </>
+              ) : null}
+              {!loading && !error && repeatable.length > 0 && (
+                <div className="flex flex-wrap gap-2" aria-label="Same as yesterday">
+                  {repeatable.map(({ type, group, kcal }) => (
+                    <button
+                      key={type}
+                      type="button"
+                      disabled={repeating !== null}
+                      onClick={() => void repeatMeals(type, group)}
+                      className="chip inline-flex items-center gap-1.5 normal-case"
+                    >
+                      <Icon name="refresh" size={16} style={{ color: `var(--meal-${type})` }} />
+                      {repeating === type ? "Logging…" : `Same ${type} as yesterday`}
+                      <span className="tabular-nums text-muted">{Math.round(kcal)}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+              {loading ? null : meals.length === 0 && !error ? (
+                <div className="card p-6 text-center">
+                  <Icon name="meal" size={32} className="mx-auto text-muted" />
+                  <p className="mt-2 font-bold">A fresh start for today</p>
+                </div>
+              ) : null}
+              {!loading &&
+                TYPES.filter((type) => loggedTypes.has(type)).map((type) => {
+                  const group = meals.filter((m) => m.meal_type === type);
+                  return (
+                    <div key={type} className="space-y-2">
+                      <h3 className="flex items-center gap-2 px-1 text-xs font-bold uppercase tracking-wider text-muted">
+                        <span
+                          className="size-2 rounded-full"
+                          style={{ background: `var(--meal-${type})` }}
+                          aria-hidden
+                        />
+                        <span style={{ color: `var(--meal-${type})` }}>{titleCase(type)}</span>
+                        <span className="ml-auto tabular-nums normal-case tracking-normal">
+                          {Math.round(totals(group.flatMap((m) => m.meal_items)).kcal).toLocaleString()} kcal
+                        </span>
+                      </h3>
+                      {group.length > 0 &&
+                        group.map((m) => {
+                          const t = totals(m.meal_items);
+                          return (
+                            <button
+                              key={m.id}
+                              onClick={() => {
+                                setDetail(m);
+                              }}
+                              className="card relative isolate flex min-h-20 w-full items-center gap-3 overflow-hidden p-3 text-left"
+                            >
+                              {m.photo_url && (
+                                // The meal photo, blurred, washes the card in its colours.
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img
+                                  src={m.photo_url}
+                                  alt=""
+                                  aria-hidden
+                                  decoding="async"
+                                  className="pointer-events-none absolute inset-0 -z-10 size-full scale-125 object-cover opacity-20 blur-2xl saturate-150 dark:opacity-30"
+                                />
+                              )}
+                              <span
+                                className="relative flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl text-2xl"
+                                style={{
+                                  background: m.photo_url
+                                    ? "var(--surface-2)"
+                                    : `color-mix(in srgb, var(--meal-${m.meal_type}) 16%, var(--surface-2))`,
+                                }}
+                                aria-label={m.photo_url ? "Meal photo" : "Manual meal"}
+                              >
+                                {m.photo_url ? (
+                                  <MealPhoto url={m.photo_url} />
+                                ) : (
+                                  <Icon
+                                    name="meal"
+                                    size={24}
+                                    style={{ color: `var(--meal-${m.meal_type})` }}
+                                  />
+                                )}
+                              </span>
+                              <span className="min-w-0 flex-1">
+                                <span className="block truncate font-bold">
+                                  {m.title || m.meal_items.map((i) => i.name).join(", ") || "Meal"}
+                                </span>
+                                <span className="flex items-center gap-1.5 text-xs text-muted">
+                                  {new Date(m.eaten_at).toLocaleTimeString([], {
+                                    hour: "numeric",
+                                    minute: "2-digit",
+                                  })}
+                                  {(() => {
+                                    const rating = mealScores.get(m);
+                                    return rating ? <RatingChip rating={rating} /> : null;
+                                  })()}
+                                </span>
+                                <span className="mt-1 flex gap-1.5 text-xs font-bold tabular-nums">
+                                  <MacroPill label="P" grams={t.protein_g} color="var(--protein)" />
+                                  <MacroPill label="C" grams={t.carbs_g} color="var(--carbs)" />
+                                  <MacroPill label="F" grams={t.fat_g} color="var(--fat)" />
+                                </span>
+                              </span>
+                              <span className="shrink-0 text-lg font-black text-brand tabular-nums">
+                                {Math.round(t.kcal)}
+                              </span>
+                            </button>
+                          );
+                        })}
+                    </div>
+                  );
+                })}
+            </section>
+            {!loading && !error && (
+              <WeekChart
+                week={week}
+                goal={goals.goal_kcal}
+                selected={dayKey(selected)}
+                today={dayKey(new Date())}
+                onSelect={(key) => {
+                  const [year, month, date] = key.split("-").map(Number);
+                  feedback("tap");
+                  setSelected(new Date(year, month - 1, date));
+                }}
+              />
+            )}
+            {!loading && (
+              <div key={`insights-${dayKey(selected)}`} className="appear">
+                <Insights days={insightDays} goals={goals} />
+              </div>
+            )}
+            {!loading && suggestedType && (
+              <section
+                className="card flex items-center justify-between gap-3 p-4"
+                aria-label="Meal suggestion"
+              >
+                <p className="font-bold">Time for {suggestedType}?</p>
+                <div className="flex shrink-0 gap-2">
+                  <button
+                    onClick={() => onSnap(suggestedType)}
+                    className="btn-primary inline-flex min-h-11 items-center gap-1.5 px-3 text-sm"
+                  >
+                    <Icon name="camera" size={18} />
+                    Snap it
+                  </button>
+                  <button
+                    onClick={() => onType(suggestedType)}
+                    className="btn-secondary inline-flex min-h-11 items-center gap-1.5 px-3 text-sm"
+                  >
+                    <Icon name="pencil" size={18} />
+                    Type
+                  </button>
+                </div>
+              </section>
+            )}
+          </div>
+        </>
+      )}
       <Sheet
         open={!!detail}
         onClose={() => setDetail(null)}
