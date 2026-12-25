@@ -17,6 +17,11 @@ export const CHANGELOG: ChangelogEntry[] = [
     ],
   },
   {
+    date: "2026-12-25",
+    title: "Swipe sheets away",
+    items: ["Pull any sheet down by its top to close it, like in other iPhone apps."],
+  },
+  {
     date: "2026-12-24",
     title: "New look: Glow",
     items: [
