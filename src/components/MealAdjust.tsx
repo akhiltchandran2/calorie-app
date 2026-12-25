@@ -67,7 +67,7 @@ export default function MealAdjust({
               role="radio"
               aria-checked={scale === p.scale}
               onClick={() => setScale(p.scale)}
-              className={`min-h-11 rounded-xl text-sm font-semibold ${scale === p.scale ? "bg-brand text-white" : "bg-background"}`}
+              className={`min-h-11 rounded-xl text-sm font-semibold ${scale === p.scale ? "bg-[var(--brand)] text-[var(--brand-ink)]" : "bg-background"}`}
             >
               {p.label}
             </button>
@@ -84,7 +84,7 @@ export default function MealAdjust({
               role="radio"
               aria-checked={type === t}
               onClick={() => setType(t)}
-              className={`min-h-11 rounded-xl text-sm font-semibold capitalize ${type === t ? "bg-brand text-white" : "bg-background"}`}
+              className={`min-h-11 rounded-xl text-sm font-semibold capitalize ${type === t ? "bg-[var(--brand)] text-[var(--brand-ink)]" : "bg-background"}`}
             >
               {t}
             </button>

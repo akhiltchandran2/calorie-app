@@ -9,6 +9,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     title: "Easier coach chat",
     items: [
       "Your messages to the coach are easier to read in every style. In Glow, they were white on bright green.",
+      "The same fix applies to the chosen portion and meal type when you adjust a logged meal.",
       "Once you're chatting, the coach's orb shrinks so the answers have more room.",
     ],
   },
