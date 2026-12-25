@@ -6,6 +6,15 @@ export type ChangelogEntry = { date: string; title: string; items: string[] };
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-25",
+    title: "Calmer tracker cards",
+    items: [
+      "Water and caffeine no longer show a status before your first glass or drink, so a fresh morning doesn't say LOW.",
+      "Status labels read in plain words, like On track or Getting high, instead of capitals.",
+      "Sheets have a fine edge and a slightly darker backdrop, so they stand apart from the page in dark mode.",
+    ],
+  },
+  {
+    date: "2026-12-25",
     title: "Coach starters fit the time",
     items: [
       "The questions the coach offers change with the time of day: planning the day in the morning, what to eat next later on, and a light dinner idea at night.",

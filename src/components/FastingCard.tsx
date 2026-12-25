@@ -33,7 +33,6 @@ export default function FastingCard() {
     <section className="card mtile-1 w-full rounded-3xl p-4" aria-label="Fasting window">
       <div className="flex items-start justify-between">
         <p className="text-sm">{label}</p>
-        <span className="text-xs font-semibold tracking-wide text-muted">{state.phase.toUpperCase()}</span>
       </div>
       <div className="mt-3 flex items-center gap-4">
         <div

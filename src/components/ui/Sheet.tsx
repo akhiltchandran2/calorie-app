@@ -94,7 +94,7 @@ export default function Sheet({
   if (!open) return null;
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center overscroll-contain bg-black/40"
+      className="fixed inset-0 z-50 flex items-end justify-center overscroll-contain bg-black/50"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -104,7 +104,7 @@ export default function Sheet({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="fade-up flex max-h-[92dvh] w-full max-w-lg flex-col rounded-t-[2rem] bg-background px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-4 shadow-2xl md:mb-6 md:rounded-[2rem]"
+        className="fade-up flex max-h-[92dvh] w-full max-w-lg flex-col rounded-t-[2rem] bg-background ring-1 ring-border px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-4 shadow-2xl md:mb-6 md:rounded-[2rem]"
       >
         <div
           className="-mx-5 -mt-4 shrink-0 touch-none px-5 pt-4"
