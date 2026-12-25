@@ -21,7 +21,11 @@ export default function ProteinPace({ eaten, goal }: { eaten: number; goal: numb
       />
       <span>
         <b className="font-semibold text-foreground">
-          {onPace ? "On pace for protein." : `${behind} g behind your protein pace.`}
+          {eaten <= 0 && onPace
+            ? "Protein for today."
+            : onPace
+              ? "On pace for protein."
+              : `${behind} g behind your protein pace.`}
         </b>{" "}
         {meals === 1
           ? `About ${per} g at dinner finishes the day.`
@@ -30,4 +34,3 @@ export default function ProteinPace({ eaten, goal }: { eaten: number; goal: numb
     </p>
   );
 }
-
