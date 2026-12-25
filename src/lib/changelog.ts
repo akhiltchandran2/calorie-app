@@ -11,6 +11,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       "Raw keeps its layout, heavy type, square blocks and lime, but the thick black borders are gone. Blocks, cells, table rows and the day strip now use thin, quiet lines.",
       "Things you tap or type in, like buttons, fields and chips, keep a firmer grey edge, and selected days and chips still turn solid, so they stay easy to spot.",
       "The tab bar and the main button lost their hard offset shadow. In light and dark.",
+      "The 20-cell calorie bar is now a row of small blocks under the number, filled in black (white in dark) as you eat, so it no longer runs into the lime Snap button.",
     ],
   },
   {

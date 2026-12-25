@@ -362,7 +362,7 @@ export default function RawDay({
         </div>
         {/* 20 ticks, each 5% of the day's budget. */}
         <div
-          className="grid grid-cols-[repeat(20,minmax(0,1fr))] gap-px border-t border-[var(--raw-line)] bg-[var(--raw-line)]"
+          className="grid grid-cols-[repeat(20,minmax(0,1fr))] gap-[3px] px-3 pb-3"
           role="img"
           aria-label={
             over
@@ -373,9 +373,9 @@ export default function RawDay({
           {Array.from({ length: cells }, (_, i) => (
             <span
               key={i}
-              className={`h-5 ${i < overCells ? "raw-hatch" : ""}`}
+              className={`h-3 ${i < overCells ? "raw-hatch" : ""}`}
               style={{
-                background: i < overCells ? undefined : i < filled ? "var(--accent)" : "var(--surface)",
+                background: i < overCells ? undefined : i < filled ? "var(--foreground)" : "var(--surface-2)",
               }}
             />
           ))}
