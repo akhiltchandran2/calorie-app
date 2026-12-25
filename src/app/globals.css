@@ -11,6 +11,10 @@
   --surface-2: #f0eeec;
   --muted: #7a7672;
   --brand: #f26b1d;
+  /* Classic's accent is its orange, so screens that use the accent (the camera
+     button, menu scan) have a colour in every style. */
+  --accent: #f26b1d;
+  --accent-fg: #fff;
   --ink: #1c1c1e;
   --ink-fg: #fff;
   --peach: #fde8dc;
@@ -354,6 +358,7 @@
 @theme inline {
   /* Hairlines: a faint tint of the text colour, so they suit light, dark and Glow. */
   --color-border: color-mix(in oklab, var(--foreground) 12%, transparent);
+  --color-accent: var(--accent);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-surface: var(--surface);
