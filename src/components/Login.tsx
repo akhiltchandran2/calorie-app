@@ -98,7 +98,7 @@ export default function Login() {
         </svg>
       </div>
       <header className="text-center">
-        <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-brand text-white">
+        <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--brand)] text-[var(--brand-ink)]">
           <Icon name="camera" size={25} />
         </div>
         <h1 className="text-3xl font-black tracking-tight">Snap &amp; Track</h1>

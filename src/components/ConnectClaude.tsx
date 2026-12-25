@@ -78,7 +78,7 @@ export default function ConnectClaude() {
   return (
     <main className="oauth-page mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-5 px-5 py-10">
       <header className="flex flex-col items-center gap-3 text-center">
-        <span className="grid size-14 place-items-center rounded-2xl bg-brand text-white">
+        <span className="grid size-14 place-items-center rounded-2xl bg-[var(--brand)] text-[var(--brand-ink)]">
           <Icon name="sparkle" size={28} />
         </span>
         <h1 className="text-2xl font-black tracking-tight">Connect Claude to Snap &amp; Track</h1>
