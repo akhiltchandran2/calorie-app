@@ -71,30 +71,39 @@ export default function Insights({ days, goals }: { days: DayTotals[]; goals: Go
           <h2 className="font-extrabold">Your week</h2>
           <p className="text-xs text-muted">Averages over {logged.length} logged days</p>
         </div>
-        <div className="grid grid-cols-2 gap-2 text-sm">
+        <dl className="grid grid-cols-2 gap-2">
           {(
             [
-              ["Calories", "kcal", goals.goal_kcal],
-              ["Protein", "protein_g", goals.goal_protein_g],
-              ["Carbs", "carbs_g", goals.goal_carbs_g],
-              ["Fat", "fat_g", goals.goal_fat_g],
+              ["Calories", "kcal", goals.goal_kcal, "kcal", "of"],
+              ["Protein", "protein_g", goals.goal_protein_g, "g", "of"],
+              ["Carbs", "carbs_g", goals.goal_carbs_g, "g", "of"],
+              ["Fat", "fat_g", goals.goal_fat_g, "g", "of"],
+              // No user goals for these: compare with common guidance (ICMR-NIN fibre, WHO sodium).
+              ["Fibre", "fiber_g", FIBER_AIM, "g", "aim"],
+              ["Sodium", "sodium_mg", SODIUM_LIMIT, "mg", "under"],
             ] as const
-          ).map(([label, key, goal]) => (
-            <p key={key} className="rounded-xl bg-surface-2 p-2">
-              {label}: <b>{Math.round(avg(logged, key))}</b> / {goal}
-              {key === "kcal" ? " kcal" : " g"}
-            </p>
-          ))}
-          {/* No user goals for these: compare with common guidance (ICMR-NIN fibre, WHO sodium). */}
-          <p className="rounded-xl bg-surface-2 p-2">
-            Fibre: <b>{Math.round(avg(logged, "fiber_g"))}</b> g{" "}
-            <span className="text-muted">· aim {FIBER_AIM}+</span>
-          </p>
-          <p className="rounded-xl bg-surface-2 p-2">
-            Sodium: <b>{Math.round(avg(logged, "sodium_mg")).toLocaleString()}</b> mg{" "}
-            <span className="text-muted">· under {SODIUM_LIMIT.toLocaleString()}</span>
-          </p>
-        </div>
+          ).map(([label, key, target, unit, relation]) => {
+            const value = Math.round(avg(logged, key));
+            // Flag only the clear misses: sodium over its limit, fibre well under its aim.
+            const off =
+              (key === "sodium_mg" && value > target) || (key === "fiber_g" && value < target * 0.7);
+            return (
+              <div key={key} className="rounded-xl bg-surface-2 px-3 py-2">
+                <dt className="text-xs text-muted">{label}</dt>
+                <dd className="mt-0.5 tabular-nums">
+                  <span className={`text-base font-semibold ${off ? "text-danger" : ""}`}>
+                    {value.toLocaleString()}
+                  </span>
+                  <span className="text-xs text-muted">
+                    {" "}
+                    {unit} · {relation} {target.toLocaleString()}
+                    {relation === "aim" ? "+" : ""}
+                  </span>
+                </dd>
+              </div>
+            );
+          })}
+        </dl>
         <p className="text-sm">
           Protein goal: {logged.filter((d) => d.protein_g >= goals.goal_protein_g).length} of {logged.length}{" "}
           days · Calories{" "}
