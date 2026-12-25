@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
 import Icon from "./Icon";
 import { lockScroll } from "@/lib/scrollLock";
 
@@ -15,6 +15,8 @@ export default function Sheet({
   children: ReactNode;
 }) {
   const panel = useRef<HTMLDivElement>(null);
+  // Each sheet names itself; a sheet opened from another one must not borrow its title.
+  const titleId = useId();
   // Callers pass a new onClose on every render. Reading it from a ref keeps the focus
   // effect below from re-running on each keystroke, which used to pull focus out of
   // the field being typed in and close the keyboard.
@@ -101,7 +103,7 @@ export default function Sheet({
         ref={panel}
         role="dialog"
         aria-modal="true"
-        aria-labelledby="sheet-title"
+        aria-labelledby={titleId}
         className="fade-up flex max-h-[92dvh] w-full max-w-lg flex-col rounded-t-[2rem] bg-background px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-4 shadow-2xl md:mb-6 md:rounded-[2rem]"
       >
         <div
@@ -113,7 +115,7 @@ export default function Sheet({
         >
           <div className="mx-auto mb-5 h-1 w-10 shrink-0 rounded-full bg-muted/30" aria-hidden />
           <header className="mb-4 flex shrink-0 items-center justify-between">
-            <h2 id="sheet-title" className="text-lg font-extrabold">
+            <h2 id={titleId} className="text-lg font-extrabold">
               {title}
             </h2>
             <button onClick={onClose} aria-label="Close" className="btn-ghost">
