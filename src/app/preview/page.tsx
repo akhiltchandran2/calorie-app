@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import GlowDay from "@/components/GlowDay";
 import TabBar from "@/components/ui/TabBar";
 import Coach from "@/components/Coach";
+import Review from "@/components/Review";
+import { toDraft } from "@/lib/nutrition";
 import type { Goals, Meal, MealItem } from "@/lib/data";
 import { scoreDayMeals } from "@/lib/score";
 
@@ -97,6 +99,32 @@ export default function Preview() {
     });
   }, [today]);
   if (!params || !today) return null;
+  if (params.get("screen") === "review")
+    return (
+      <div className="mx-auto w-[390px] max-w-full">
+        <Review
+          photo={null}
+          prefill={{
+            title: "Kerala meals with fish fry",
+            items: demo()[1].meal_items.map((i) =>
+              toDraft(
+                {
+                  ...i,
+                  box: null,
+                  confidence: 0.8,
+                  iron_mg: null,
+                  calcium_mg: null,
+                  folate_ug: null,
+                  b12_ug: null,
+                },
+                "photo",
+              ),
+            ),
+          }}
+          onClose={() => {}}
+        />
+      </div>
+    );
   return (
     <main className="mx-auto w-[390px] max-w-full px-4 pb-32 pt-5">
       <GlowDay
