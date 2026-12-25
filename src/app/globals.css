@@ -262,6 +262,24 @@
   background: color-mix(in oklab, var(--surface) 72%, transparent);
   border-color: var(--edge);
 }
+/* Glow layout pieces (GlowDay.tsx). */
+.glow-panel {
+  background: var(--surface);
+  border: 1px solid var(--edge, transparent);
+  border-radius: 1.5rem;
+}
+[data-theme="dark"] .glow-number {
+  text-shadow: 0 0 32px var(--glow, transparent);
+}
+.glow-orb-btn {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--edge, transparent);
+}
 /* Minimal: flat cards. */
 [data-style="minimal"] .card {
   box-shadow: none;

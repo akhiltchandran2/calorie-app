@@ -46,11 +46,16 @@ export function useTheme(): [ThemePref, (pref: ThemePref) => void] {
   return [pref, update];
 }
 
+const STYLE_EVENT = "snaptrack-style";
+
 export function useStyle(): [StylePref, (pref: StylePref) => void] {
   const [pref, setPref] = useState<StylePref>("minimal");
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- read the saved preference after mount
-    setPref(read<StylePref>(STYLE_KEY, ["classic", "glow"], "minimal"));
+    // Every screen that reads the style follows a change made in Appearance.
+    const sync = () => setPref(read<StylePref>(STYLE_KEY, ["classic", "glow"], "minimal"));
+    sync();
+    window.addEventListener(STYLE_EVENT, sync);
+    return () => window.removeEventListener(STYLE_EVENT, sync);
   }, []);
   const update = (next: StylePref) => {
     save(STYLE_KEY, next === "minimal" ? null : next);
@@ -60,6 +65,7 @@ export function useStyle(): [StylePref, (pref: StylePref) => void] {
     if (next === "glow") root.dataset.skin = "glow";
     else delete root.dataset.skin;
     setPref(next);
+    window.dispatchEvent(new Event(STYLE_EVENT));
   };
   return [pref, update];
 }
