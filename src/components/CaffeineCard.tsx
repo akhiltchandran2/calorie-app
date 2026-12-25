@@ -124,14 +124,24 @@ export default function CaffeineCard({
       </section>
     );
 
-  const pill = "rounded-full bg-black/10 px-2.5 py-0.5 text-xs font-semibold tracking-wide dark:bg-white/15";
+  const pill = "rounded-full bg-black/10 px-2.5 py-0.5 text-xs font-semibold dark:bg-white/15";
   return (
     <section className="card w-full rounded-3xl p-4" aria-label="Caffeine" aria-busy={!loaded}>
-      <div className={`flex items-start ${hideLabel ? "justify-end" : "justify-between"}`}>
-        {!hideLabel && <p className="text-sm">Caffeine.</p>}
-        <span className={`${pill} ${over ? "text-danger" : ""}`}>{over ? "OVER" : near ? "HIGH" : "OK"}</span>
-      </div>
-      <p className="mt-3 text-4xl font-light tracking-[-0.04em] tabular-nums" aria-live="polite">
+      {(!hideLabel || total > 0) && (
+        <div className={`flex items-start ${hideLabel ? "justify-end" : "justify-between"}`}>
+          {!hideLabel && <p className="text-sm">Caffeine.</p>}
+          {/* Nothing to judge before the first drink. */}
+          {total > 0 && (
+            <span className={`${pill} ${over ? "text-danger" : ""}`}>
+              {over ? "Over the limit" : near ? "Getting high" : "Within limit"}
+            </span>
+          )}
+        </div>
+      )}
+      <p
+        className={`${!hideLabel || total > 0 ? "mt-3" : ""} text-4xl font-light tracking-[-0.04em] tabular-nums`}
+        aria-live="polite"
+      >
         <span className={over ? "text-danger" : ""}>{total}</span>
         <span className="text-base tracking-normal"> / {CAFFEINE_LIMIT_MG} mg</span>
       </p>

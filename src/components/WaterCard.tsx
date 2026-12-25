@@ -80,8 +80,8 @@ export default function WaterCard({ day, hideLabel = false }: { day: string; hid
   };
 
   const pct = Math.min(1, shown / goal);
-  const status = ml >= goal ? "DONE" : ml >= goal / 2 ? "ON TRACK" : "LOW";
-  const pill = "rounded-full bg-black/10 px-2.5 py-0.5 text-xs font-semibold tracking-wide dark:bg-white/15";
+  const status = ml <= 0 ? "" : ml >= goal ? "Goal reached" : ml >= goal / 2 ? "On track" : "Keep going";
+  const pill = "rounded-full bg-black/10 px-2.5 py-0.5 text-xs font-semibold dark:bg-white/15";
   const soft =
     "inline-flex min-h-11 items-center justify-center rounded-full bg-black/10 px-4 text-sm font-semibold transition-transform active:scale-95 disabled:opacity-40 dark:bg-white/15";
 
@@ -100,7 +100,7 @@ export default function WaterCard({ day, hideLabel = false }: { day: string; hid
     <section className="card mtile-1 w-full rounded-3xl p-4" aria-label="Water" aria-busy={!loaded}>
       <div className={`flex items-start ${hideLabel ? "justify-end" : "justify-between"}`}>
         {!hideLabel && <p className="text-sm">Water.</p>}
-        <span className={pill}>{status}</span>
+        {status && <span className={pill}>{status}</span>}
       </div>
       <p className="mt-3 text-4xl font-light tracking-[-0.04em] tabular-nums" aria-live="polite">
         {Math.round(shown).toLocaleString()}
