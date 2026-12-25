@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import GlowDay from "@/components/GlowDay";
 import TabBar from "@/components/ui/TabBar";
-import Coach from "@/components/Coach";
+import Coach, { seedCoachConversation } from "@/components/Coach";
 import Review from "@/components/Review";
 import Me from "@/components/screens/Me";
 import { toDraft } from "@/lib/nutrition";
@@ -157,13 +157,49 @@ export default function Preview() {
         onSnap={() => {}}
         onType={() => {}}
         onAddMeal={() => {}}
-        onAskCoach={() => setCoach(true)}
+        onAskCoach={() => {
+          if (params.get("chat"))
+            seedCoachConversation([
+              { role: "user", content: "What should I eat for dinner?" },
+              {
+                role: "assistant",
+                content:
+                  "You have 780 kcal and 50 g of protein left, so a protein-heavy dinner fits your bulk well. Grilled chicken with chapati covers most of the protein gap, or try egg curry with a small portion of rice.",
+                suggestions: ["Something vegetarian?", "How's my caffeine today?"],
+                foods: [
+                  {
+                    name: "Grilled chicken with 2 chapati",
+                    grams: 320,
+                    kcal: 560,
+                    protein_g: 48,
+                    carbs_g: 46,
+                    fat_g: 18,
+                    fiber_g: 5,
+                    sugar_g: 3,
+                    sodium_mg: 700,
+                  },
+                  {
+                    name: "Egg curry with rice",
+                    grams: 350,
+                    kcal: 520,
+                    protein_g: 26,
+                    carbs_g: 58,
+                    fat_g: 20,
+                    fiber_g: 3,
+                    sugar_g: 5,
+                    sodium_mg: 800,
+                  },
+                ],
+              },
+            ]);
+          setCoach(true);
+        }}
         onPlanMeals={() => {}}
         onLogged={() => {}}
         plannedKey={0}
       />
       <TabBar tab="today" onTab={() => {}} onCamera={() => {}} />
-      {coach && <Coach open onClose={() => setCoach(false)} />}
+      {coach && <Coach open onClose={() => setCoach(false)} onLogFood={() => setCoach(false)} />}
     </main>
   );
 }

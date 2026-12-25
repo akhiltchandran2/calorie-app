@@ -20,7 +20,12 @@ export type CoachFood = {
   sugar_g: number;
   sodium_mg: number;
 };
-type Message = { role: "user" | "assistant"; content: string; suggestions?: string[]; foods?: CoachFood[] };
+export type Message = {
+  role: "user" | "assistant";
+  content: string;
+  suggestions?: string[];
+  foods?: CoachFood[];
+};
 const starters = (plan: Plan) => [
   "Rate what I've eaten today",
   plan === "maintain"
@@ -35,6 +40,10 @@ const starters = (plan: Plan) => [
 // and coming back doesn't lose it. It starts fresh on a new day.
 let kept: { day: string; messages: Message[] } | null = null;
 const todayKey = () => new Date().toDateString();
+// For the demo preview page only: start the coach with a made-up conversation.
+export function seedCoachConversation(messages: Message[]) {
+  kept = { day: todayKey(), messages };
+}
 
 export default function Coach({
   open,
