@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import type { DayTotals, Goals, Meal } from "@/lib/data";
 import { getWater } from "@/lib/data";
 import { CAFFEINE_LIMIT_MG, getCaffeine, type CaffeineEntry } from "@/lib/caffeine";
@@ -355,16 +355,24 @@ export default function GlowDay({
               <li className="py-3 text-sm text-muted">Nothing logged on this day.</li>
             )}
             {events.map((e, i) => (
-              <TimelineRow key={e.kind === "meal" ? e.meal.id : e.drink.id}>
+              <Fragment key={e.kind === "meal" ? e.meal.id : e.drink.id}>
                 {i === nowIndex && (
-                  <NowMarker suggestedType={suggestedType} onSnap={onSnap} onType={onType} />
+                  <TimelineRow>
+                    <NowMarker suggestedType={suggestedType} onSnap={onSnap} onType={onType} />
+                  </TimelineRow>
                 )}
-                {e.kind === "meal" ? (
-                  <MealNode meal={e.meal} score={mealScores.get(e.meal)} onOpen={() => onOpenMeal(e.meal)} />
-                ) : (
-                  <DrinkNode drink={e.drink} onOpen={() => setTracker("caffeine")} />
-                )}
-              </TimelineRow>
+                <TimelineRow>
+                  {e.kind === "meal" ? (
+                    <MealNode
+                      meal={e.meal}
+                      score={mealScores.get(e.meal)}
+                      onOpen={() => onOpenMeal(e.meal)}
+                    />
+                  ) : (
+                    <DrinkNode drink={e.drink} onOpen={() => setTracker("caffeine")} />
+                  )}
+                </TimelineRow>
+              </Fragment>
             ))}
             {isToday && nowIndex === -1 && (
               <TimelineRow>
@@ -524,14 +532,18 @@ export default function GlowDay({
 }
 
 function TimelineRow({ children }: { children: React.ReactNode }) {
-  return <li className="relative pb-4 last:pb-0">{children}</li>;
+  return (
+    <li className="pb-4 last:pb-0">
+      <div className="relative">{children}</div>
+    </li>
+  );
 }
 
 function Dot({ color }: { color: string }) {
   return (
     <span
       aria-hidden
-      className="absolute -left-[1.78rem] top-4 size-3.5 rounded-full border-2 border-[var(--background)]"
+      className="absolute -left-[1.78rem] top-1/2 size-3.5 -translate-y-1/2 rounded-full border-2 border-[var(--background)]"
       style={{ background: color }}
     />
   );
@@ -607,14 +619,12 @@ function NowMarker({
   onType: (mealType?: MealType) => void;
 }) {
   return (
-    <div className="relative mb-4">
+    <div className="relative">
       <span
         aria-hidden
         className="absolute -left-[1.82rem] top-1 size-4 rounded-full border-4 border-[var(--background)] bg-[var(--accent,var(--brand))]"
       />
-      <p className="text-xs font-bold uppercase tracking-wider text-[var(--accent,var(--brand))]">
-        Now · {clock(new Date())}
-      </p>
+      <p className="text-sm font-semibold text-[var(--accent,var(--brand))]">Now, {clock(new Date())}</p>
       {suggestedType && (
         <div className="mt-2 flex items-center gap-2 rounded-2xl border border-dashed border-[var(--edge,var(--surface-2))] p-3">
           <p className="min-w-0 flex-1 text-sm font-semibold">{titleCase(suggestedType)} next?</p>
