@@ -347,6 +347,8 @@
   --text-sm--line-height: 1.375rem;
 }
 @theme inline {
+  /* Hairlines: a faint tint of the text colour, so they suit light, dark and Glow. */
+  --color-border: color-mix(in oklab, var(--foreground) 12%, transparent);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-surface: var(--surface);
