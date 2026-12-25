@@ -1,0 +1,129 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import GlowDay from "@/components/GlowDay";
+import type { Goals, Meal, MealItem } from "@/lib/data";
+import { scoreDayMeals } from "@/lib/score";
+
+// Made-up meals so the screens can be looked at without an account. Query:
+//   ?theme=light|dark  &skin=glow|minimal|classic  &empty=1
+const item = (name: string, grams: number, kcal: number, p: number, c: number, f: number): MealItem => ({
+  id: name,
+  name,
+  grams,
+  kcal,
+  protein_g: p,
+  carbs_g: c,
+  fat_g: f,
+  fiber_g: 3,
+  sugar_g: 4,
+  sodium_mg: 300,
+});
+const at = (h: number, m = 0) => {
+  const d = new Date();
+  d.setHours(h, m, 0, 0);
+  return d.toISOString();
+};
+const DEMO: Meal[] = [
+  {
+    id: "b",
+    eaten_at: at(8, 20),
+    meal_type: "breakfast",
+    photo_path: null,
+    photo_url: null,
+    title: "Puttu and kadala curry",
+    note: null,
+    meal_items: [item("Puttu", 150, 280, 6, 58, 2), item("Kadala curry", 180, 240, 12, 30, 8)],
+  },
+  {
+    id: "l",
+    eaten_at: at(13, 5),
+    meal_type: "lunch",
+    photo_path: null,
+    photo_url: null,
+    title: "Kerala meals with fish fry",
+    note: null,
+    meal_items: [
+      item("Matta rice", 250, 340, 7, 75, 1),
+      item("Fish fry", 120, 260, 24, 4, 16),
+      item("Sambar", 200, 120, 6, 18, 3),
+    ],
+  },
+  {
+    id: "s",
+    eaten_at: at(17, 30),
+    meal_type: "snack",
+    photo_path: null,
+    photo_url: null,
+    title: null,
+    note: null,
+    meal_items: [item("Whey protein shake", 300, 180, 25, 9, 3)],
+  },
+];
+const GOALS: Goals = { goal_kcal: 2200, goal_protein_g: 130, goal_carbs_g: 250, goal_fat_g: 70 };
+
+export default function Preview() {
+  const [params, setParams] = useState<URLSearchParams | null>(null);
+  useEffect(() => {
+    const p = new URLSearchParams(location.search);
+    const root = document.documentElement;
+    root.dataset.theme = p.get("theme") === "light" ? "light" : "dark";
+    const skin = p.get("skin") ?? "glow";
+    root.dataset.style = skin === "classic" ? "classic" : "minimal";
+    if (skin === "glow") root.dataset.skin = "glow";
+    else delete root.dataset.skin;
+    document.getElementById("splash")?.remove();
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- read the query once on load
+    setParams(p);
+  }, []);
+  const meals = useMemo(() => (params?.get("empty") ? [] : DEMO), [params]);
+  const scores = useMemo(() => scoreDayMeals(meals, GOALS, "gain"), [meals]);
+  const today = useMemo(() => {
+    const d = new Date();
+    d.setHours(0, 0, 0, 0);
+    return d;
+  }, []);
+  const week = useMemo(() => {
+    const monday = new Date(today);
+    monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
+    return Array.from({ length: 7 }, (_, i) => {
+      const d = new Date(monday);
+      d.setDate(d.getDate() + i);
+      const key = d.toLocaleDateString("en-CA");
+      return { date: key, kcal: d <= today ? 1400 + ((i * 337) % 900) : 0 };
+    });
+  }, [today]);
+  if (!params) return null;
+  return (
+    <main className="mx-auto w-[390px] max-w-full px-4 pb-16 pt-5">
+      <GlowDay
+        selected={today}
+        onSelect={() => {}}
+        week={week}
+        meals={meals}
+        goals={GOALS}
+        mealScores={scores}
+        loading={false}
+        error=""
+        overIsBad={false}
+        goalLabel="Target"
+        burnedKcal={420}
+        streak={6}
+        suggestedType="dinner"
+        insightDays={[]}
+        avatar={null}
+        email="a"
+        onOpenMe={() => {}}
+        onOpenHistory={() => {}}
+        onOpenMeal={() => {}}
+        onSnap={() => {}}
+        onType={() => {}}
+        onAddMeal={() => {}}
+        onAskCoach={() => {}}
+        onPlanMeals={() => {}}
+        onLogged={() => {}}
+        plannedKey={0}
+      />
+    </main>
+  );
+}
