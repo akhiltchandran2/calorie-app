@@ -89,6 +89,26 @@ export default function Preview() {
   const today = init?.today ?? null;
   const meals = useMemo(() => (!params || params.get("empty") ? [] : demo()), [params]);
   const scores = useMemo(() => scoreDayMeals(meals, GOALS, "gain"), [meals]);
+  // Two weeks of made-up daily totals for the week and insights tiles.
+  const insightDays = useMemo(() => {
+    if (!today) return [];
+    return Array.from({ length: 14 }, (_, i) => {
+      const d = new Date(today);
+      d.setDate(d.getDate() - 13 + i);
+      const kcal = 1700 + ((i * 263) % 700);
+      return {
+        date: d.toLocaleDateString("en-CA"),
+        meals: 3,
+        kcal,
+        protein_g: 90 + ((i * 17) % 50),
+        carbs_g: kcal * 0.12,
+        fat_g: kcal * 0.03,
+        fiber_g: 18 + (i % 9),
+        sugar_g: 40,
+        sodium_mg: 1800 + ((i * 91) % 900),
+      };
+    });
+  }, [today]);
   const week = useMemo(() => {
     if (!today) return [];
     const monday = new Date(today);
@@ -151,7 +171,7 @@ export default function Preview() {
         burnedKcal={420}
         streak={6}
         suggestedType="dinner"
-        insightDays={[]}
+        insightDays={params.get("empty") ? [] : insightDays}
         avatar={null}
         email="a"
         onOpenMe={() => {}}

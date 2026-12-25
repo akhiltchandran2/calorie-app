@@ -172,6 +172,19 @@ export default function GlowDay({
       live = false;
     };
   }, [dayKey, selected, reloadTiles]);
+  // Real numbers for the week and insights tiles, from the last 14 days of totals.
+  const weekStats = useMemo(() => {
+    const avgKcal = (rows: DayTotals[]) => {
+      const logged = rows.filter((d) => d.meals > 0);
+      return logged.length ? logged.reduce((n, d) => n + d.kcal, 0) / logged.length : 0;
+    };
+    const recent = insightDays.slice(-7);
+    const loggedDays = recent.filter((d) => d.meals > 0).length;
+    const avg = avgKcal(recent);
+    const before = avgKcal(insightDays.slice(-14, -7));
+    const trend = loggedDays >= 2 && before ? Math.round(((avg - before) / before) * 100) : null;
+    return { loggedDays, avg: Math.round(avg), trend };
+  }, [insightDays]);
   const drinks = useMemo(() => (caffeine.day === dayKey ? caffeine.list : []), [caffeine, dayKey]);
   const caffeineMg = drinks.reduce((n, d) => n + d.mg, 0);
 
@@ -498,16 +511,20 @@ export default function GlowDay({
             <Tile
               label="This week"
               icon="bars"
-              value="Week"
-              detail="Summary"
+              value={weekStats.loggedDays ? weekStats.avg.toLocaleString() : "–"}
+              detail={weekStats.loggedDays ? "avg kcal a day" : "No days logged yet"}
               onOpen={() => setTracker("week")}
             />
           )}
           <Tile
             label="Insights"
             icon="sparkle"
-            value="Trends"
-            detail="14 days"
+            value={
+              weekStats.trend === null
+                ? "–"
+                : `${weekStats.trend > 0 ? "+" : weekStats.trend < 0 ? "−" : ""}${Math.abs(weekStats.trend)}%`
+            }
+            detail={weekStats.trend === null ? "After 2 logged days" : "kcal vs last week"}
             onOpen={() => setTracker("insights")}
           />
         </div>
