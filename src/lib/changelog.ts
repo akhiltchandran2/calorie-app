@@ -6,6 +6,14 @@ export type ChangelogEntry = { date: string; title: string; items: string[] };
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-25",
+    title: "Caffeine on the widget",
+    items: [
+      "The Calories Today widget now shows today's caffeine, drinks in meals included, in the medium and larger sizes. Going over the limit shows in red with a warning mark.",
+      "The widget's data now also updates after you add or remove a drink, and each time you open the app.",
+    ],
+  },
+  {
+    date: "2026-12-25",
     title: "Tea and coffee in meals count as caffeine",
     items: [
       "Tea, coffee, cola and energy drinks you log as part of a meal now count toward the day's caffeine, on the Caffeine card, the Glow tile, the coach's warning and what Claude reads. Meals you already logged count too.",

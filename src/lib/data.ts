@@ -61,7 +61,7 @@ export const DEFAULT_GOALS: Goals = {
 
 // Refresh the public widget feed (/api/widget) after a change. Runs in the background:
 // a failure never affects the save, and the next change tries again.
-function refreshWidget() {
+export function refreshWidget() {
   void supabase.auth
     .getSession()
     .then(({ data }) =>
