@@ -1038,6 +1038,11 @@ body:has(.oauth-page) .splash {
     radial-gradient(circle at 50% 55%, var(--brand) 0%, color-mix(in oklab, var(--brand) 70%, #000) 100%);
   box-shadow: 0 10px 28px color-mix(in oklab, var(--brand) 28%, transparent);
 }
+/* Once a conversation is going, the orb steps back so the answers have the room. */
+.coach-orb.coach-orb-small {
+  width: 2.25rem;
+  height: 2.25rem;
+}
 .coach-orb-thinking {
   animation: coach-breathe 1.8s ease-in-out infinite;
 }

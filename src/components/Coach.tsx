@@ -168,7 +168,7 @@ function CoachSession({
         <div className="flex flex-col items-center gap-2 pb-4 pt-1">
           <span
             aria-hidden
-            className={`coach-orb ${loading || contextLoading ? "coach-orb-thinking" : ""}`}
+            className={`coach-orb ${messages.length ? "coach-orb-small" : ""} ${loading || contextLoading ? "coach-orb-thinking" : ""}`}
           />
           <p className="text-center text-sm text-muted" role="status">
             {today
@@ -232,7 +232,7 @@ function CoachSession({
           {messages.map((message, index) => (
             <div key={`${index}-${message.role}`}>
               <div
-                className={`max-w-[90%] whitespace-pre-line rounded-2xl px-4 py-3 text-sm leading-relaxed ${message.role === "user" ? "ml-auto bg-brand text-white" : "bg-surface-2"}`}
+                className={`max-w-[90%] whitespace-pre-line rounded-2xl px-4 py-3 text-sm leading-relaxed ${message.role === "user" ? "ml-auto bg-[var(--brand)] text-[var(--brand-ink)]" : "bg-surface-2"}`}
               >
                 {message.content}
               </div>
