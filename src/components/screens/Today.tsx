@@ -54,6 +54,7 @@ import { useStickyColumn } from "@/lib/useStickyColumn";
 import WeekChart from "@/components/WeekChart";
 import ProteinPace from "@/components/ProteinPace";
 import GlowDay from "@/components/GlowDay";
+import RawDay from "@/components/RawDay";
 import { useStyle } from "@/lib/theme";
 import { shareDayCard } from "@/lib/shareCard";
 
@@ -664,7 +665,39 @@ export default function Today({
     // Phone: one column. iPad and wider: header and date strip across the
     // top, today's numbers on the left, meals and insights on the right.
     <main className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-4 px-4 pb-[calc(7.5rem+env(safe-area-inset-bottom))] pt-5 md:grid md:max-w-5xl md:grid-cols-2 md:content-start md:items-start md:gap-x-8 md:gap-y-5 md:px-8 md:pt-8">
-      {style === "glow" ? (
+      {style === "raw" ? (
+        <RawDay
+          selected={selected}
+          onSelect={(date) => setSelected(startOfDay(date))}
+          week={week}
+          meals={meals}
+          goals={goals}
+          mealScores={mealScores}
+          loading={loading}
+          error={error}
+          overIsBad={overIsBad}
+          goalLabel={plan === "gain" ? "Target" : "Budget"}
+          burnedKcal={burnedKcal}
+          streak={streak}
+          suggestedType={suggestedType}
+          insightDays={insightDays}
+          avatar={avatar}
+          email={email}
+          onOpenMe={onOpenMe}
+          onOpenHistory={() => setHistoryOpen(true)}
+          onOpenMeal={(meal) => setDetail(meal)}
+          onSnap={onSnap}
+          onType={onType}
+          onAddMeal={onAddMeal}
+          onAskCoach={() => openCoach()}
+          onPlanMeals={() => setPlannerOpen(true)}
+          onLogged={(kcal) => {
+            snack(`Logged! ${Math.round(kcal)} kcal`);
+            void load({ quiet: true });
+          }}
+          plannedKey={plannedKey}
+        />
+      ) : style === "glow" ? (
         <GlowDay
           selected={selected}
           onSelect={(date) => setSelected(startOfDay(date))}

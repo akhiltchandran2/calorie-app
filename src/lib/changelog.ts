@@ -6,6 +6,17 @@ export type ChangelogEntry = { date: string; title: string; items: string[] };
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-25",
+    title: "New style: Raw",
+    items: [
+      "A new brutalist style, Raw, in Me > Appearance > Style. Square blocks, 2px black rules, heavy type, monospace numbers and one acid-lime signal colour. Minimal, Glow and Classic stay as they are.",
+      "Raw has its own Today layout: the calories left take most of the top block, with a 20-cell bar (each cell is 5% of your budget, striped when you go over), and Snap and Type sit right under the number.",
+      "Macros read as a plain table of eaten, goal and left. The day's meals and drinks are a ledger in time order, with a total at the bottom.",
+      "Trackers sit in a ruled two-column grid with one-tap water and repeat-drink buttons. Caffeine over the limit turns its whole cell red.",
+      "Every other screen follows the style: buttons, chips, fields, sheets and the tab bar go square and ruled, in light and dark.",
+    ],
+  },
+  {
+    date: "2026-12-25",
     title: "Caffeine on the widget",
     items: [
       "The Calories Today widget now shows today's caffeine, drinks in meals included, in the medium and larger sizes. Going over the limit shows in red with a warning mark.",

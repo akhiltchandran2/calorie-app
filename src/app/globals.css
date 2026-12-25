@@ -279,6 +279,183 @@
   background: color-mix(in oklab, var(--surface) 72%, transparent);
   border-color: var(--edge);
 }
+/* Raw style (Me > Appearance > Raw): brutalist. Structure left showing: 2px ink rules,
+   square corners, heavy type, monospace for data, and one signal colour (acid lime,
+   always with black text on it). No shadows except a hard offset on the main button,
+   no blur, no glow, no motion beyond what the other styles have. Its Today layout is
+   RawDay.tsx; every other screen picks up these rules. */
+:root[data-skin="raw"] {
+  --accent: #d4ff1e;
+  --accent-fg: #0a0a0a;
+  --background: #f3f1ea;
+  --foreground: #0a0a0a;
+  --surface: #ffffff;
+  --surface-2: #e4e1d8;
+  --muted: #45443f;
+  --brand: #0a0a0a;
+  --brand-ink: #f3f1ea;
+  --ink: #0a0a0a;
+  --ink-fg: #f3f1ea;
+  --peach: #f0ffb3;
+  --protein: #0a0a0a;
+  --carbs: #8a877d;
+  --fat: #e0261b;
+  --danger: #d1180c;
+  --edge: #0a0a0a;
+  --tile-1: #d4ff1e;
+  --tile-1-fg: #0a0a0a;
+  --tile-2: #ffffff;
+  --tile-2-fg: #0a0a0a;
+  --tile-3: #0a0a0a;
+  --tile-3-fg: #f3f1ea;
+}
+:root[data-skin="raw"][data-theme="dark"] {
+  --background: #0a0a0a;
+  --foreground: #f3f1ea;
+  --surface: #141414;
+  --surface-2: #2a2a2a;
+  --muted: #b9b6ac;
+  --brand: #d4ff1e;
+  --brand-ink: #0a0a0a;
+  --ink: #f3f1ea;
+  --ink-fg: #0a0a0a;
+  --peach: #2c3300;
+  --protein: #f3f1ea;
+  --carbs: #9a978d;
+  --fat: #ff5a4f;
+  --danger: #ff5a4f;
+  --edge: #f3f1ea;
+  --tile-2: #141414;
+  --tile-2-fg: #f3f1ea;
+  --tile-3: #f3f1ea;
+  --tile-3-fg: #0a0a0a;
+}
+.raw-mono {
+  font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+[data-skin="raw"] :is(h1, h2, h3, .font-bold, .font-extrabold) {
+  letter-spacing: -0.02em;
+}
+/* Square everything, including the pills, but keep dots, rings and avatars round. */
+[data-skin="raw"] [class*="rounded-"]:not(.rounded-full),
+[data-skin="raw"]
+  :is(
+    .card,
+    .field,
+    .glow-panel,
+    .btn-primary,
+    .btn-secondary,
+    .btn-outline,
+    .btn-ghost,
+    .btn-dashed,
+    .chip,
+    .icon-btn,
+    .mtile-1,
+    .mtile-2,
+    .mtile-3,
+    .bg-tile-1,
+    .bg-tile-2,
+    .bg-tile-3
+  ) {
+  border-radius: 0 !important;
+}
+[data-skin="raw"] :is(.card, .glow-panel, .mtile-1, .mtile-2, .mtile-3, .bg-tile-1, .bg-tile-2, .bg-tile-3) {
+  border: 2px solid var(--foreground);
+  box-shadow: none;
+}
+[data-skin="raw"] .field,
+[data-skin="raw"]
+  :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea, select) {
+  border: 2px solid var(--foreground);
+  border-radius: 0;
+  background: var(--surface);
+}
+[data-skin="raw"] .btn-primary {
+  background: var(--accent);
+  color: #0a0a0a;
+  border: 2px solid var(--foreground);
+  box-shadow: 4px 4px 0 var(--foreground);
+  font-weight: 900;
+}
+[data-skin="raw"] .btn-primary:active:not(:disabled) {
+  transform: translate(4px, 4px);
+  box-shadow: none;
+}
+[data-skin="raw"] :is(.btn-secondary, .btn-outline) {
+  background: var(--surface);
+  border: 2px solid var(--foreground);
+  font-weight: 800;
+}
+[data-skin="raw"] .btn-dashed {
+  border-color: var(--foreground);
+  color: var(--foreground);
+}
+[data-skin="raw"] .chip {
+  background: var(--surface);
+  border: 2px solid var(--foreground);
+}
+[data-skin="raw"] :is(.chip-on, .chip[aria-pressed="true"], .chip[aria-checked="true"]) {
+  background: var(--foreground);
+  color: var(--background);
+}
+[data-skin="raw"] .icon-btn {
+  background: var(--surface);
+  border: 2px solid var(--foreground);
+  box-shadow: none;
+}
+[data-skin="raw"] :where(button, a, input, textarea, select):focus-visible {
+  outline: 3px solid var(--foreground);
+  outline-offset: 2px;
+}
+/* Buttons press flat instead of shrinking. */
+[data-skin="raw"] button:active {
+  transform: none;
+}
+/* The tab bar becomes a ruled strip across the bottom. */
+[data-skin="raw"] .tabbar-float {
+  background: var(--background);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border: 2px solid var(--foreground);
+  box-shadow: 4px 4px 0 var(--foreground);
+  border-radius: 0 !important;
+}
+[data-skin="raw"] .tabbar-float [aria-current="page"] {
+  background: var(--foreground);
+  color: var(--background);
+}
+[data-skin="raw"] .tabbar-float [aria-label="Snap a meal"] {
+  background: var(--accent);
+  color: #0a0a0a;
+  border: 2px solid var(--foreground);
+}
+/* Raw layout pieces (RawDay.tsx). */
+.raw-box {
+  background: var(--surface);
+  border: 2px solid var(--foreground);
+}
+.raw-cell {
+  background: var(--surface);
+  color: var(--foreground);
+}
+.raw-cell:active,
+.raw-action:active {
+  background: var(--foreground) !important;
+  color: var(--background) !important;
+}
+.raw-action {
+  background: var(--accent);
+  color: #0a0a0a;
+}
+.raw-hero {
+  font-size: clamp(5rem, 28vw, 7.5rem);
+}
+/* Over the budget: diagonal stripes, so it reads without colour too. */
+.raw-hatch {
+  background: repeating-linear-gradient(-45deg, var(--danger) 0 4px, var(--surface) 4px 8px);
+}
 /* Glow layout pieces (GlowDay.tsx). */
 .glow-panel {
   background: var(--surface);
