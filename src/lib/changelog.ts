@@ -6,6 +6,13 @@ export type ChangelogEntry = { date: string; title: string; items: string[] };
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-25",
+    title: "Classic gets its colours back",
+    items: [
+      "In Classic, the camera button, the photo analysis steps, the weight chart line and the menu scan now show in orange. Some of them had no colour before.",
+    ],
+  },
+  {
+    date: "2026-12-25",
     title: "Fasting in Glow",
     items: [
       "Glow's Fasting tile shows the time left to fast or to eat, with a bar, and appears only when the fasting window is on in Me.",
