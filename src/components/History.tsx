@@ -175,7 +175,7 @@ export default function History({
               </button>
             </div>
             <div
-              className={`grid grid-cols-7 gap-1 text-center transition-opacity ${loading ? "opacity-40" : ""}`}
+              className={`history-cal grid grid-cols-7 gap-1 text-center transition-opacity ${loading ? "opacity-40" : ""}`}
               aria-busy={loading}
             >
               {["M", "T", "W", "T", "F", "S", "S"].map((d, i) => (
@@ -201,14 +201,14 @@ export default function History({
                     disabled={future}
                     aria-label={`${date.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}${entry?.meals ? `, ${Math.round(entry.kcal)} kcal` : ", no meals"}`}
                     aria-current={keyOf(date) === keyOf(today) ? "date" : undefined}
-                    className={`flex min-h-11 flex-col items-center justify-center rounded-xl disabled:opacity-30 hover:bg-surface-2 ${keyOf(date) === keyOf(today) ? "font-semibold text-[var(--brand)]" : ""}`}
+                    className={`history-day flex min-h-11 flex-col items-center justify-center rounded-xl disabled:opacity-30 hover:bg-surface-2 ${keyOf(date) === keyOf(today) ? "font-semibold text-[var(--brand)]" : ""}`}
                     onClick={() => {
                       onSelect(date);
                       onClose();
                     }}
                   >
                     <span>{date.getDate()}</span>
-                    <span className="mt-0.5 h-2 w-2 rounded-full" style={{ background: color }} />
+                    <span className="history-dot mt-0.5 h-2 w-2 rounded-full" style={{ background: color }} />
                   </button>
                 );
               })}

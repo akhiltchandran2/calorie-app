@@ -13,6 +13,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       "Macros read as a plain table of eaten, goal and left. The day's meals and drinks are a ledger in time order, with a total at the bottom.",
       "Trackers sit in a ruled two-column grid with one-tap water and repeat-drink buttons. Caffeine over the limit turns its whole cell red.",
       "Every other screen follows the style: buttons, chips, fields, sheets and the tab bar go square and ruled, in light and dark.",
+      "Meal scores read as small ruled stamps, the coach is a solid square block that blinks while it thinks, and the History calendar is a ruled grid with today inverted.",
     ],
   },
   {
