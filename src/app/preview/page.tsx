@@ -123,9 +123,12 @@ export default function Preview() {
       const d = new Date(monday);
       d.setDate(d.getDate() + i);
       const key = d.toLocaleDateString("en-CA");
-      return { date: key, kcal: d <= today ? 1400 + ((i * 337) % 900) : 0 };
+      // Today matches the demo meals, as it does in the app.
+      const todayKcal = meals.reduce((n, m) => n + m.meal_items.reduce((k, it) => k + it.kcal, 0), 0);
+      const kcal = key === today.toLocaleDateString("en-CA") ? todayKcal : 1400 + ((i * 337) % 900);
+      return { date: key, kcal: d <= today ? kcal : 0 };
     });
-  }, [today]);
+  }, [today, meals]);
   if (!params || !today) return null;
   if (params.get("screen") === "history")
     return <History open onClose={() => {}} onSelect={() => {}} goal={2200} />;
