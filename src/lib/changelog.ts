@@ -6,6 +6,15 @@ export type ChangelogEntry = { date: string; title: string; items: string[] };
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-25",
+    title: "Clearer History calendar",
+    items: [
+      "The calendar now has a colour key for under, near and over your goal.",
+      "Days with no meals no longer show an empty circle, so the days you logged stand out.",
+      "Today is highlighted.",
+    ],
+  },
+  {
+    date: "2026-12-25",
     title: "Easier coach chat",
     items: [
       "Your messages to the coach are easier to read in every style. In Glow, they were white on bright green.",

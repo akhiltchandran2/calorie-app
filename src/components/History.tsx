@@ -199,26 +199,32 @@ export default function History({
                   <button
                     key={keyOf(date)}
                     disabled={future}
-                    aria-label={`${date.toLocaleDateString()}${entry?.meals ? `, ${Math.round(entry.kcal)} kcal` : ", no meals"}`}
-                    className="flex min-h-11 flex-col items-center justify-center rounded-xl disabled:opacity-30 hover:bg-surface-2"
+                    aria-label={`${date.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}${entry?.meals ? `, ${Math.round(entry.kcal)} kcal` : ", no meals"}`}
+                    aria-current={keyOf(date) === keyOf(today) ? "date" : undefined}
+                    className={`flex min-h-11 flex-col items-center justify-center rounded-xl disabled:opacity-30 hover:bg-surface-2 ${keyOf(date) === keyOf(today) ? "font-semibold text-[var(--brand)]" : ""}`}
                     onClick={() => {
                       onSelect(date);
                       onClose();
                     }}
                   >
                     <span>{date.getDate()}</span>
-                    <span
-                      className="mt-0.5 h-2 w-2 rounded-full"
-                      style={{
-                        background: color,
-                        outline: entry?.meals ? "none" : "1px solid var(--text-muted, #888)",
-                      }}
-                    />
+                    <span className="mt-0.5 h-2 w-2 rounded-full" style={{ background: color }} />
                   </button>
                 );
               })}
             </div>
-            <p className="text-xs text-muted">Dots show calories: under, near, or over your goal.</p>
+            <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted">
+              {[
+                ["Under goal", "var(--protein)"],
+                ["Near goal", "var(--carbs)"],
+                ["Over goal", "var(--fat)"],
+              ].map(([label, c]) => (
+                <span key={label} className="inline-flex items-center gap-1.5">
+                  <span className="size-2 rounded-full" style={{ background: c }} />
+                  {label}
+                </span>
+              ))}
+            </p>
             {summary && !loading && (
               <dl className="grid grid-cols-3 gap-2 rounded-2xl bg-surface-2 p-3 text-center">
                 <div>
