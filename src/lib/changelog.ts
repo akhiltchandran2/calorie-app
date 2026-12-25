@@ -17,6 +17,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     items: [
       "Your week's averages are laid out label above number, with matching thousands separators.",
       "Sodium over its limit and fibre well under its aim now show in red, so the one to work on stands out.",
+      "The protein goal and calorie trend now sit on their own lines.",
     ],
   },
   {
