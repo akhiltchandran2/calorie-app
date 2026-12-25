@@ -6,6 +6,13 @@ export type ChangelogEntry = { date: string; title: string; items: string[] };
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-25",
+    title: "Calmer tab bar in Glow",
+    items: [
+      "In Glow, the camera is the one lit button in the tab bar, and the current tab is a quiet pill, so the two no longer compete.",
+    ],
+  },
+  {
+    date: "2026-12-25",
     title: "Glow, tidied after a look",
     items: [
       "The Now marker in Glow's timeline no longer overlaps the first meal, and each dot lines up with its card.",

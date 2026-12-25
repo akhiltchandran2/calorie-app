@@ -258,6 +258,14 @@
 [data-skin="glow"][data-theme="dark"] .text-\[88px\] {
   text-shadow: 0 0 36px var(--glow);
 }
+/* In Glow the camera is the one lit button in the tab bar; the current tab is a quiet pill. */
+[data-skin="glow"] .tabbar-float [aria-current="page"] {
+  background: var(--surface-2);
+  color: var(--foreground);
+}
+[data-skin="glow"] .tabbar-float [aria-label="Snap a meal"] {
+  box-shadow: 0 6px 20px -6px color-mix(in oklab, var(--accent) 80%, transparent);
+}
 [data-skin="glow"] .tabbar-float {
   background: color-mix(in oklab, var(--surface) 72%, transparent);
   border-color: var(--edge);
