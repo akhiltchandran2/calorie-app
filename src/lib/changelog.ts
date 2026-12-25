@@ -6,6 +6,13 @@ export type ChangelogEntry = { date: string; title: string; items: string[] };
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-25",
+    title: "Vitamins tile with a number",
+    items: [
+      "In Glow, the Vitamins tile shows the nutrient you're furthest from today, like Iron at 40%, instead of a placeholder.",
+    ],
+  },
+  {
+    date: "2026-12-25",
     title: "Easier to read Insights",
     items: [
       "Your week's averages are laid out label above number, with matching thousands separators.",

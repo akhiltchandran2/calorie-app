@@ -27,7 +27,7 @@ import WaterCard from "@/components/WaterCard";
 import CaffeineCard from "@/components/CaffeineCard";
 import ActivityCard from "@/components/ActivityCard";
 import FastingCard from "@/components/FastingCard";
-import MicrosCard from "@/components/MicrosCard";
+import MicrosCard, { lowestMicro } from "@/components/MicrosCard";
 import WeeklySummary from "@/components/WeeklySummary";
 import Insights from "@/components/Insights";
 import PlannedMeals from "@/components/PlannedMeals";
@@ -172,6 +172,7 @@ export default function GlowDay({
       live = false;
     };
   }, [dayKey, selected, reloadTiles]);
+  const micro = useMemo(() => lowestMicro(meals), [meals]);
   // Real numbers for the week and insights tiles, from the last 14 days of totals.
   const weekStats = useMemo(() => {
     const avgKcal = (rows: DayTotals[]) => {
@@ -503,8 +504,8 @@ export default function GlowDay({
           <Tile
             label="Vitamins"
             icon="shield"
-            value="Micros"
-            detail="Iron, calcium…"
+            value={micro ? `${micro.pct}%` : "–"}
+            detail={micro ? `${micro.label}, lowest so far` : "Iron, calcium and more"}
             onOpen={() => setTracker("micros")}
           />
           {isToday && (
@@ -588,9 +589,11 @@ export default function GlowDay({
           {tracker === "micros" && (
             <>
               <MicrosCard meals={meals} />
-              <p className="mt-3 text-sm text-muted">
-                Iron, calcium, folate and B12 show here once foods with that data are logged.
-              </p>
+              {!micro && (
+                <p className="py-6 text-center text-sm text-muted">
+                  Iron, calcium, folate and B12 show here once foods with that data are logged.
+                </p>
+              )}
             </>
           )}
           {tracker === "week" && (
