@@ -517,7 +517,7 @@ export default function RawDay({
       {/* Trackers: a ruled 2-column grid. */}
       <section aria-label="Trackers">
         <h2 className="mb-2 text-lg font-black">Trackers</h2>
-        <div className="raw-box grid grid-cols-2 gap-[2px] bg-[var(--foreground)]">
+        <div className="grid grid-cols-2 gap-[2px] border-2 border-[var(--foreground)] bg-[var(--foreground)]">
           <Cell
             label="Water"
             icon="water"
