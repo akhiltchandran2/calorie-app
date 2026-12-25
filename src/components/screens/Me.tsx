@@ -66,6 +66,7 @@ const STYLE_OPTIONS: { value: StylePref; label: string }[] = [
   { value: "minimal", label: "Minimal" },
   { value: "glow", label: "Glow" },
   { value: "raw", label: "Raw" },
+  { value: "vivid", label: "Vivid" },
   { value: "classic", label: "Classic" },
 ];
 // Swatch colors; keep in sync with the [data-accent] values in globals.css.
@@ -408,7 +409,7 @@ export default function Me() {
         <SettingsGroup title="Appearance">
           <div className="space-y-4 px-4 py-4">
             <Segmented label="Style" value={style} options={STYLE_OPTIONS} onChange={setStyle} />
-            {style !== "classic" && style !== "raw" && (
+            {style !== "classic" && style !== "raw" && style !== "vivid" && (
               <div>
                 <p className="mb-1.5 px-1 text-sm font-semibold">Accent</p>
                 <div role="radiogroup" aria-label="Accent color" className="flex gap-3 px-1">

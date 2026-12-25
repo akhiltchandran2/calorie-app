@@ -8,7 +8,7 @@ import { ACCENT_KEY, DARK_QUERY, STYLE_KEY, THEME_KEY } from "./theme-script";
 // each with its own Today layout and look); the inline
 // script in theme-script.ts applies them before first paint.
 export type ThemePref = "system" | "light" | "dark";
-export type StylePref = "classic" | "minimal" | "glow" | "raw";
+export type StylePref = "classic" | "minimal" | "glow" | "raw" | "vivid";
 export const ACCENTS = ["green", "blue", "violet", "orange", "rose"] as const;
 export type AccentPref = (typeof ACCENTS)[number];
 
@@ -52,7 +52,7 @@ export function useStyle(): [StylePref, (pref: StylePref) => void] {
   const [pref, setPref] = useState<StylePref>("minimal");
   useEffect(() => {
     // Every screen that reads the style follows a change made in Appearance.
-    const sync = () => setPref(read<StylePref>(STYLE_KEY, ["classic", "glow", "raw"], "minimal"));
+    const sync = () => setPref(read<StylePref>(STYLE_KEY, ["classic", "glow", "raw", "vivid"], "minimal"));
     sync();
     window.addEventListener(STYLE_EVENT, sync);
     return () => window.removeEventListener(STYLE_EVENT, sync);
@@ -62,7 +62,7 @@ export function useStyle(): [StylePref, (pref: StylePref) => void] {
     const root = document.documentElement;
     // Glow and Raw share the Minimal tokens, so they keep data-style="minimal".
     root.dataset.style = next === "classic" ? "classic" : "minimal";
-    if (next === "glow" || next === "raw") root.dataset.skin = next;
+    if (next === "glow" || next === "raw" || next === "vivid") root.dataset.skin = next;
     else delete root.dataset.skin;
     setPref(next);
     window.dispatchEvent(new Event(STYLE_EVENT));

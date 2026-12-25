@@ -279,6 +279,127 @@
   background: color-mix(in oklab, var(--surface) 72%, transparent);
   border-color: var(--edge);
 }
+/* Vivid style (Me > Appearance > Vivid): bright and friendly. A warm grey page with
+   borderless white cards, a few cards filled completely in orange, deep green or lime,
+   large light numbers, segmented tick bars, ring gauges and striped bars for the past.
+   Text on orange and lime is always near-black, and on green it is white, so every fill
+   stays readable. Its Today layout is VividDay.tsx; other screens pick up these tokens. */
+:root[data-skin="vivid"] {
+  --background: #ebe8e3;
+  --foreground: #151515;
+  --surface: #ffffff;
+  --surface-2: #f2f0ec;
+  --muted: #6b675f;
+  --edge: transparent;
+  --ink: #151515;
+  --ink-fg: #ffffff;
+  --brand: #151515;
+  --brand-ink: #ffffff;
+  --accent: #151515;
+  --accent-fg: #ffffff;
+  --danger: #d4380f;
+  --protein: #ff6b2c;
+  --carbs: #2e4636;
+  --fat: #a9d11f;
+  --vivid-orange: #ff6b2c;
+  --vivid-green: #2e4636;
+  --vivid-lime: #c8f53c;
+  --vivid-soft: #8a857c;
+  --vivid-track: #e7e4df;
+  --peach: #ffe6d9;
+  --tile-1: #ff6b2c;
+  --tile-1-fg: #151515;
+  --tile-2: #ffffff;
+  --tile-2-fg: #151515;
+  --tile-3: #2e4636;
+  --tile-3-fg: #ffffff;
+}
+:root[data-skin="vivid"][data-theme="dark"] {
+  --background: #111110;
+  --foreground: #f3f1ec;
+  --surface: #1c1c1a;
+  --surface-2: #272725;
+  --muted: #a39f96;
+  --ink: #f3f1ec;
+  --ink-fg: #111110;
+  --brand: #f3f1ec;
+  --brand-ink: #111110;
+  --accent: #f3f1ec;
+  --accent-fg: #111110;
+  --danger: #ff6a4d;
+  --carbs: #6f9a7d;
+  --vivid-green: #2f4b39;
+  --vivid-soft: #77736b;
+  --vivid-track: #2d2d2a;
+  --peach: #3a2116;
+  --tile-2: #1c1c1a;
+  --tile-2-fg: #f3f1ec;
+}
+[data-skin="vivid"]
+  :is(.card, .glow-panel, .mtile-1, .mtile-2, .mtile-3, .bg-tile-1, .bg-tile-2, .bg-tile-3) {
+  border: none;
+  box-shadow: none;
+  border-radius: 28px;
+}
+.vivid-card {
+  background: var(--surface);
+  border-radius: 28px;
+}
+.vivid-orange {
+  background: var(--vivid-orange);
+  color: #151515;
+}
+.vivid-green {
+  background: var(--vivid-green);
+  color: #ffffff;
+}
+.vivid-lime {
+  background: var(--vivid-lime);
+  color: #151515;
+}
+/* Past amounts: diagonal stripes, so the solid colour of now stands out. */
+.vivid-stripe {
+  background: repeating-linear-gradient(
+    -45deg,
+    color-mix(in oklab, var(--foreground) 16%, transparent) 0 3px,
+    transparent 3px 7px
+  );
+}
+.vivid-stripe-ink {
+  background: repeating-linear-gradient(-45deg, rgb(0 0 0 / 0.28) 0 3px, transparent 3px 7px);
+}
+.vivid-num {
+  font-weight: 300;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+:root[data-skin="vivid"] .vivid-num {
+  font-weight: 300;
+}
+/* Tab bar: a white floating pill; the camera is the one orange button. */
+[data-skin="vivid"] .tabbar-float {
+  background: var(--surface);
+  border-color: transparent;
+  box-shadow: 0 10px 30px -12px rgb(0 0 0 / 0.25);
+}
+[data-skin="vivid"] .tabbar-float [aria-current="page"] {
+  background: var(--foreground);
+  color: var(--background);
+}
+[data-skin="vivid"] .tabbar-float [aria-label="Snap a meal"] {
+  background: var(--vivid-orange);
+  color: #151515;
+}
+/* Coach: a flat orange disc with a lime core, no glow. */
+[data-skin="vivid"] .coach-orb {
+  background: radial-gradient(circle at 50% 50%, var(--vivid-lime) 0 30%, var(--vivid-orange) 31%);
+  box-shadow: none;
+}
+[data-skin="vivid"] .history-day[aria-current="date"] {
+  background: var(--vivid-orange);
+  color: #151515 !important;
+  border-radius: 999px;
+}
 /* Raw style (Me > Appearance > Raw): brutalist. Structure left showing: thin quiet rules,
    square corners, heavy type, monospace for data, and one signal colour (acid lime,
    always with black text on it). No shadows except a hard offset on the main button,
