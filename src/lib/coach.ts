@@ -120,6 +120,11 @@ export async function buildCoachContext(today: Date) {
   }
 
   return {
+    // The user's local time, so suggestions fit the moment (a light dinner late at night).
+    now: {
+      time: today.toTimeString().slice(0, 5),
+      weekday: today.toLocaleDateString("en-US", { weekday: "long" }),
+    },
     caffeine: {
       limit_mg: CAFFEINE_LIMIT_MG,
       today_mg: caffeineToday.reduce((n, c) => n + c.mg, 0),
