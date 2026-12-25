@@ -41,7 +41,7 @@ export default function FastingCard() {
           style={{ background: ring }}
           aria-hidden="true"
         >
-          <div className="grid size-[4.25rem] place-items-center rounded-full bg-surface-1 text-xs font-semibold tabular-nums">
+          <div className="grid size-[4.25rem] place-items-center rounded-full bg-surface text-xs font-semibold tabular-nums">
             {Math.round(state.progress * 100)}%
           </div>
         </div>
