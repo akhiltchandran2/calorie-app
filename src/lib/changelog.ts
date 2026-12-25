@@ -6,6 +6,13 @@ export type ChangelogEntry = { date: string; title: string; items: string[] };
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-25",
+    title: "Tiles with real numbers",
+    items: [
+      "In Glow, the This week tile shows your average calories a day, and Insights shows how this week compares with last week.",
+    ],
+  },
+  {
+    date: "2026-12-25",
     title: "No more empty Insights",
     items: [
       "In Glow, Insights now says what it needs, at least 2 logged days this week, instead of opening an empty sheet.",
