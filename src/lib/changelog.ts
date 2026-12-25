@@ -6,6 +6,14 @@ export type ChangelogEntry = { date: string; title: string; items: string[] };
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-25",
+    title: "Easier to read Insights",
+    items: [
+      "Your week's averages are laid out label above number, with matching thousands separators.",
+      "Sodium over its limit and fibre well under its aim now show in red, so the one to work on stands out.",
+    ],
+  },
+  {
+    date: "2026-12-25",
     title: "Tiles with real numbers",
     items: [
       "In Glow, the This week tile shows your average calories a day, and Insights shows how this week compares with last week.",
