@@ -229,7 +229,7 @@ export default function RawDay({
           aria-label="Open profile"
           onClick={onOpenMe}
           type="button"
-          className="raw-cell grid w-14 shrink-0 place-items-center overflow-hidden border-r-2 border-[var(--foreground)] text-lg font-black"
+          className="raw-cell grid w-14 shrink-0 place-items-center overflow-hidden border-r border-[var(--raw-line)] text-lg font-black"
         >
           <Avatar url={avatar} initial={email.slice(0, 1).toUpperCase() || "•"} />
         </button>
@@ -244,7 +244,7 @@ export default function RawDay({
           aria-label="Ask coach"
           onClick={onAskCoach}
           type="button"
-          className="raw-cell grid w-14 shrink-0 place-items-center border-l-2 border-[var(--foreground)]"
+          className="raw-cell grid w-14 shrink-0 place-items-center border-l border-[var(--raw-line)]"
         >
           <Icon name="sparkle" size={22} />
         </button>
@@ -252,7 +252,7 @@ export default function RawDay({
           aria-label="Browse history"
           onClick={onOpenHistory}
           type="button"
-          className="raw-cell grid w-14 shrink-0 place-items-center border-l-2 border-[var(--foreground)]"
+          className="raw-cell grid w-14 shrink-0 place-items-center border-l border-[var(--raw-line)]"
         >
           <Icon name="calendar" size={22} />
         </button>
@@ -262,7 +262,7 @@ export default function RawDay({
       <nav aria-label="Choose a day" className="raw-box flex items-stretch">
         <button
           type="button"
-          className="raw-cell grid w-11 shrink-0 place-items-center border-r-2 border-[var(--foreground)] disabled:opacity-30"
+          className="raw-cell grid w-11 shrink-0 place-items-center border-r border-[var(--raw-line)] disabled:opacity-30"
           aria-label="Previous week"
           onClick={() => {
             const d = new Date(selected);
@@ -288,7 +288,7 @@ export default function RawDay({
                 aria-label={`${date.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "short" })}, ${Math.round(w.kcal)} kcal`}
                 onClick={() => onSelect(date)}
                 className={`relative flex min-h-16 flex-col items-center justify-center gap-0.5 disabled:opacity-30 ${
-                  i > 0 ? "border-l-2 border-[var(--foreground)]" : ""
+                  i > 0 ? "border-l border-[var(--raw-line)]" : ""
                 } ${on ? "bg-[var(--foreground)] text-[var(--background)]" : ""}`}
               >
                 <span className="raw-mono text-xs">
@@ -310,7 +310,7 @@ export default function RawDay({
         </div>
         <button
           type="button"
-          className="raw-cell grid w-11 shrink-0 place-items-center border-l-2 border-[var(--foreground)] disabled:opacity-30"
+          className="raw-cell grid w-11 shrink-0 place-items-center border-l border-[var(--raw-line)] disabled:opacity-30"
           aria-label="Next week"
           disabled={isToday || week.some((w) => w.date === keyOf(new Date()))}
           onClick={() => {
@@ -332,16 +332,16 @@ export default function RawDay({
 
       {/* The count. */}
       <section className="raw-box" aria-label="Calories">
-        <dl className="raw-mono grid grid-cols-3 border-b-2 border-[var(--foreground)] text-sm">
+        <dl className="raw-mono grid grid-cols-3 border-b border-[var(--raw-line)] text-sm">
           <div className="px-3 py-2">
             <dt className="text-muted">{goalLabel}</dt>
             <dd className="font-bold tabular-nums">{goals.goal_kcal.toLocaleString()}</dd>
           </div>
-          <div className="border-l-2 border-[var(--foreground)] px-3 py-2">
+          <div className="border-l border-[var(--raw-line)] px-3 py-2">
             <dt className="text-muted">Eaten</dt>
             <dd className="font-bold tabular-nums">{Math.round(day.kcal).toLocaleString()}</dd>
           </div>
-          <div className="border-l-2 border-[var(--foreground)] px-3 py-2">
+          <div className="border-l border-[var(--raw-line)] px-3 py-2">
             <dt className="text-muted">Burned</dt>
             <dd className="font-bold tabular-nums">
               {burnedKcal > 0 ? Math.round(burnedKcal).toLocaleString() : "–"}
@@ -362,7 +362,7 @@ export default function RawDay({
         </div>
         {/* 20 ticks, each 5% of the day's budget. */}
         <div
-          className="grid grid-cols-[repeat(20,minmax(0,1fr))] gap-[2px] border-t-2 border-[var(--foreground)] bg-[var(--foreground)]"
+          className="grid grid-cols-[repeat(20,minmax(0,1fr))] gap-px border-t border-[var(--raw-line)] bg-[var(--raw-line)]"
           role="img"
           aria-label={
             over
@@ -381,7 +381,7 @@ export default function RawDay({
           ))}
         </div>
         {/* The two ways to log, under the number they change. */}
-        <div className="grid grid-cols-[2fr_1fr] border-t-2 border-[var(--foreground)]">
+        <div className="grid grid-cols-[2fr_1fr] border-t border-[var(--raw-line)]">
           <button
             type="button"
             onClick={() => onSnap(isToday ? suggestedType : undefined)}
@@ -393,7 +393,7 @@ export default function RawDay({
           <button
             type="button"
             onClick={() => onType(isToday ? suggestedType : undefined)}
-            className="raw-cell inline-flex min-h-16 items-center justify-center gap-2 border-l-2 border-[var(--foreground)] text-lg font-black"
+            className="raw-cell inline-flex min-h-16 items-center justify-center gap-2 border-l border-[var(--raw-line)] text-lg font-black"
           >
             <Icon name="pencil" size={22} />
             Type
@@ -405,7 +405,7 @@ export default function RawDay({
       <section className="raw-box" aria-label="Macros">
         <table className="w-full text-left">
           <thead className="raw-mono text-xs text-muted">
-            <tr className="border-b-2 border-[var(--foreground)]">
+            <tr className="border-b border-[var(--raw-line)]">
               <th className="px-3 py-2 font-normal">Macro</th>
               <th className="px-2 py-2 text-right font-normal">Eaten</th>
               <th className="px-2 py-2 text-right font-normal">Goal</th>
@@ -423,7 +423,7 @@ export default function RawDay({
               return (
                 <tr
                   key={m.label}
-                  className={`relative ${i > 0 ? "border-t-2 border-[var(--foreground)]" : ""}`}
+                  className={`relative ${i > 0 ? "border-t border-[var(--raw-line)]" : ""}`}
                   aria-label={`${m.label}: ${Math.round(m.value)} of ${m.goal} g`}
                 >
                   <th scope="row" className="px-3 py-3 font-black">
@@ -455,7 +455,7 @@ export default function RawDay({
 
       {/* The log: a ledger in time order, with a total. */}
       <section className="raw-box" aria-label="Your day">
-        <div className="flex items-center justify-between border-b-2 border-[var(--foreground)] pl-3">
+        <div className="flex items-center justify-between border-b border-[var(--raw-line)] pl-3">
           <h2 className="text-lg font-black">Log</h2>
           <span className="raw-mono ml-auto px-3 text-sm text-muted">
             {loading ? "…" : `${events.length} ${events.length === 1 ? "entry" : "entries"}`}
@@ -464,7 +464,7 @@ export default function RawDay({
             type="button"
             onClick={onAddMeal}
             aria-label="Add a meal"
-            className="raw-cell grid size-12 place-items-center border-l-2 border-[var(--foreground)]"
+            className="raw-cell grid size-12 place-items-center border-l border-[var(--raw-line)]"
           >
             <Icon name="plus" size={22} />
           </button>
@@ -505,7 +505,7 @@ export default function RawDay({
           </ol>
         )}
         {!loading && meals.length > 0 && (
-          <p className="flex items-baseline justify-between border-t-2 border-[var(--foreground)] px-3 py-3">
+          <p className="flex items-baseline justify-between border-t border-[var(--raw-line)] px-3 py-3">
             <span className="raw-mono text-sm">Total</span>
             <span className="text-xl font-black tabular-nums">
               {Math.round(day.kcal).toLocaleString()} kcal
@@ -517,7 +517,7 @@ export default function RawDay({
       {/* Trackers: a ruled 2-column grid. */}
       <section aria-label="Trackers">
         <h2 className="mb-2 text-lg font-black">Trackers</h2>
-        <div className="grid grid-cols-2 gap-[2px] border-2 border-[var(--foreground)] bg-[var(--foreground)]">
+        <div className="grid grid-cols-2 gap-px border border-[var(--raw-line)] bg-[var(--raw-line)]">
           <Cell
             label="Water"
             icon="water"
@@ -626,7 +626,7 @@ export default function RawDay({
         <button
           type="button"
           onClick={onPlanMeals}
-          className="raw-cell inline-flex min-h-14 items-center justify-center gap-2 border-l-2 border-[var(--foreground)] font-black"
+          className="raw-cell inline-flex min-h-14 items-center justify-center gap-2 border-l border-[var(--raw-line)] font-black"
         >
           <Icon name="calendar" size={20} />
           Plan meals
@@ -695,8 +695,8 @@ export default function RawDay({
 
 function NowRule() {
   return (
-    <p className="raw-mono flex items-center gap-2 border-t-2 border-dashed border-[var(--foreground)] px-3 py-1.5 text-xs font-bold">
-      <span aria-hidden className="size-2 bg-[var(--accent)] ring-2 ring-[var(--foreground)]" />
+    <p className="raw-mono flex items-center gap-2 border-t border-dashed border-[var(--raw-control)] px-3 py-1.5 text-xs font-bold">
+      <span aria-hidden className="size-2 bg-[var(--accent)] ring-1 ring-[var(--raw-control)]" />
       Now {clock(new Date())}
     </p>
   );
@@ -719,7 +719,7 @@ function LedgerMeal({
     <button
       type="button"
       onClick={onOpen}
-      className={`flex w-full items-start gap-3 px-3 py-3 text-left active:bg-[var(--surface-2)] ${first ? "" : "border-t-2 border-[var(--foreground)]"}`}
+      className={`flex w-full items-start gap-3 px-3 py-3 text-left active:bg-[var(--surface-2)] ${first ? "" : "border-t border-[var(--raw-line)]"}`}
     >
       <span className="raw-mono w-14 shrink-0 pt-0.5 text-sm tabular-nums">
         {clock(new Date(meal.eaten_at))}
@@ -748,7 +748,7 @@ function LedgerDrink({ drink, onOpen, first }: { drink: CaffeineEntry; onOpen: (
       type="button"
       onClick={onOpen}
       aria-label={`${drink.drink}, ${drink.mg} mg caffeine at ${clock(new Date(drink.taken_at))}`}
-      className={`flex min-h-12 w-full items-center gap-3 px-3 text-left text-sm ${first ? "" : "border-t-2 border-[var(--foreground)]"}`}
+      className={`flex min-h-12 w-full items-center gap-3 px-3 text-left text-sm ${first ? "" : "border-t border-[var(--raw-line)]"}`}
     >
       <span className="raw-mono w-14 shrink-0 tabular-nums">{clock(new Date(drink.taken_at))}</span>
       <Icon name="flash" size={16} />
@@ -806,7 +806,7 @@ function Cell({
           type="button"
           onClick={quick.onClick}
           aria-label={quick.label}
-          className="absolute right-0 top-0 grid size-11 place-items-center border-b-2 border-l-2 border-[var(--foreground)] bg-[var(--accent)] text-[#0a0a0a]"
+          className="absolute right-0 top-0 grid size-11 place-items-center border-b border-l border-[var(--raw-line)] bg-[var(--accent)] text-[#0a0a0a]"
         >
           <Icon name="plus" size={18} />
         </button>

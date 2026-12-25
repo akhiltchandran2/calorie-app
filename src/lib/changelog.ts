@@ -6,6 +6,15 @@ export type ChangelogEntry = { date: string; title: string; items: string[] };
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-25",
+    title: "Raw, with softer lines",
+    items: [
+      "Raw keeps its layout, heavy type, square blocks and lime, but the thick black borders are gone. Blocks, cells, table rows and the day strip now use thin, quiet lines.",
+      "Things you tap or type in, like buttons, fields and chips, keep a firmer grey edge, and selected days and chips still turn solid, so they stay easy to spot.",
+      "The tab bar and the main button lost their hard offset shadow. In light and dark.",
+    ],
+  },
+  {
+    date: "2026-12-25",
     title: "New style: Raw",
     items: [
       "A new brutalist style, Raw, in Me > Appearance > Style. Square blocks, 2px black rules, heavy type, monospace numbers and one acid-lime signal colour. Minimal, Glow and Classic stay as they are.",
