@@ -5,6 +5,7 @@ import GlowDay from "@/components/GlowDay";
 import TabBar from "@/components/ui/TabBar";
 import Coach from "@/components/Coach";
 import Review from "@/components/Review";
+import Me from "@/components/screens/Me";
 import { toDraft } from "@/lib/nutrition";
 import type { Goals, Meal, MealItem } from "@/lib/data";
 import { scoreDayMeals } from "@/lib/score";
@@ -99,6 +100,12 @@ export default function Preview() {
     });
   }, [today]);
   if (!params || !today) return null;
+  if (params.get("screen") === "me")
+    return (
+      <div className="mx-auto w-[390px] max-w-full">
+        <Me />
+      </div>
+    );
   if (params.get("screen") === "review")
     return (
       <div className="mx-auto w-[390px] max-w-full">
