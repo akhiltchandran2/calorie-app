@@ -9,7 +9,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     title: "Clearer meal score when you log",
     items: [
       "On the review screen, the meal score now uses two lines: the score and the calories left after this meal, then the reason. Nothing is cut off.",
-      "The Cooked with row scrolls without showing a scrollbar.",
+      "The Cooked with and portion unit rows scroll without showing a scrollbar, and the portion buttons read ½×, 1× and 2×.",
     ],
   },
   {
