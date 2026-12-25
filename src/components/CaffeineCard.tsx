@@ -14,6 +14,8 @@ import {
   type CaffeineEntry,
   type CaffeinePreset,
 } from "@/lib/caffeine";
+import { combineDrinks } from "@/lib/caffeineFood";
+import type { Meal } from "@/lib/data";
 import { feedback } from "@/lib/feedback";
 import { snack, useSnackError } from "@/lib/snackbar";
 import Icon from "@/components/ui/Icon";
@@ -40,11 +42,14 @@ export default function CaffeineCard({
   start,
   isToday,
   hideLabel = false,
+  meals = [],
 }: {
   day: string;
   start: Date;
   isToday: boolean;
   hideLabel?: boolean;
+  // The day's meals: tea, coffee and the like logged in a meal count too.
+  meals?: Meal[];
 }) {
   const [entries, setEntries] = useState<CaffeineEntry[]>([]);
   const [last, setLast] = useState<CaffeineEntry | null>(null);
@@ -71,7 +76,8 @@ export default function CaffeineCard({
     };
   }, [day, start]);
 
-  const total = entries.reduce((n, e) => n + e.mg, 0);
+  const shown = combineDrinks(entries, meals);
+  const total = shown.reduce((n, e) => n + e.mg, 0);
   const pct = Math.min(1, total / CAFFEINE_LIMIT_MG);
   const over = total > CAFFEINE_LIMIT_MG;
   const near = !over && total >= CAFFEINE_LIMIT_MG * 0.75;
@@ -91,7 +97,7 @@ export default function CaffeineCard({
       const next = [...entries, entry].sort((a, b) => a.taken_at.localeCompare(b.taken_at));
       setEntries(next);
       setLast(entry);
-      const sum = next.reduce((n, e) => n + e.mg, 0);
+      const sum = combineDrinks(next, meals).reduce((n, e) => n + e.mg, 0);
       if (total <= CAFFEINE_LIMIT_MG && sum > CAFFEINE_LIMIT_MG) {
         feedback("toggle", [20, 60, 20]);
         snack(`That's ${sum} mg today, over the ${CAFFEINE_LIMIT_MG} mg daily limit.`, { kind: "info" });
@@ -155,24 +161,37 @@ export default function CaffeineCard({
         />
       </div>
 
-      {entries.length > 0 && (
+      {shown.length > 0 && (
         <ul className="mt-3 space-y-1" aria-label="Drinks">
-          {entries.map((e) => (
+          {shown.map((e) => (
             <li key={e.id} className="flex min-h-10 items-center gap-3 text-sm">
               <span className="w-16 shrink-0 text-muted tabular-nums">{time(e.taken_at)}</span>
-              <span className="min-w-0 flex-1 truncate">{e.drink}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate">{e.drink}</span>
+                {e.fromMeal && <span className="block text-xs text-muted">From your {e.fromMeal.type}</span>}
+              </span>
               <span className="shrink-0 font-semibold tabular-nums">{e.mg} mg</span>
-              <button
-                type="button"
-                className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted hover:bg-surface-2"
-                aria-label={`Remove ${e.drink} at ${time(e.taken_at)}`}
-                onClick={() => void remove(e)}
-              >
-                <Icon name="close" size={16} />
-              </button>
+              {e.fromMeal ? (
+                // Counted from the meal: change or delete the meal to change it.
+                <span className="h-9 w-9 shrink-0" aria-hidden />
+              ) : (
+                <button
+                  type="button"
+                  className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted hover:bg-surface-2"
+                  aria-label={`Remove ${e.drink} at ${time(e.taken_at)}`}
+                  onClick={() => void remove(e as CaffeineEntry)}
+                >
+                  <Icon name="close" size={16} />
+                </button>
+              )}
             </li>
           ))}
         </ul>
+      )}
+      {shown.some((e) => e.fromMeal) && (
+        <p className="mt-2 text-xs text-muted">
+          Drinks from a meal are estimated from the portion. Edit or delete the meal to change them.
+        </p>
       )}
 
       <div className="mt-4 flex gap-2">

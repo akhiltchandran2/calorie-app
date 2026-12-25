@@ -39,7 +39,11 @@ const demo = (): Meal[] => [
     photo_url: null,
     title: "Puttu and kadala curry",
     note: null,
-    meal_items: [item("Puttu", 150, 280, 6, 58, 2), item("Kadala curry", 180, 240, 12, 30, 8)],
+    meal_items: [
+      item("Puttu", 150, 280, 6, 58, 2),
+      item("Kadala curry", 180, 240, 12, 30, 8),
+      item("Chai, unsweetened", 150, 30, 2, 3, 1),
+    ],
   },
   {
     id: "l",
