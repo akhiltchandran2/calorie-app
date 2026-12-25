@@ -235,9 +235,9 @@ export default function RawDay({
         </button>
         <div className="min-w-0 flex-1 px-3 py-2">
           <h1 className="truncate text-2xl font-black leading-none tracking-tight">{weekday}</h1>
-          <p className="raw-mono mt-1 truncate text-sm">
+          <p className="raw-mono mt-1 truncate text-xs">
             {dateLabel}
-            {streak > 0 ? ` · ${streak} day streak` : ""}
+            {streak > 0 ? ` · ${streak}-day streak` : ""}
           </p>
         </div>
         <button

@@ -335,7 +335,20 @@
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.01em;
 }
-[data-skin="raw"] :is(h1, h2, h3, .font-bold, .font-extrabold) {
+/* Heavy type: Minimal sets most weights to 500, Raw takes them back up. */
+:root[data-skin="raw"] .font-black {
+  font-weight: 900;
+}
+:root[data-skin="raw"] :is(.font-extrabold, .btn-primary, .btn-secondary, .btn-outline) {
+  font-weight: 800;
+}
+:root[data-skin="raw"] :is(.font-bold, b, strong, .chip, .btn-dashed, .badge) {
+  font-weight: 700;
+}
+:root[data-skin="raw"] .font-semibold {
+  font-weight: 650;
+}
+:root[data-skin="raw"] :is(h1, h2, h3, .font-bold, .font-extrabold, .font-black) {
   letter-spacing: -0.02em;
 }
 /* Square everything, including the pills, but keep dots, rings and avatars round. */
