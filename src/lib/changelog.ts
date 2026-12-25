@@ -6,6 +6,14 @@ export type ChangelogEntry = { date: string; title: string; items: string[] };
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-25",
+    title: "One-tap water and coffee in Glow",
+    items: [
+      "Glow's Water tile has a + button that adds a 250 ml glass straight away.",
+      "The Caffeine tile's + button adds your last drink again, like your pre-gym coffee.",
+    ],
+  },
+  {
+    date: "2026-12-25",
     title: "No scrollbars under chip rows",
     items: [
       "Rows of chips you swipe sideways, like the meal type on the review screen, no longer show a scrollbar on a computer or iPad with a mouse.",
