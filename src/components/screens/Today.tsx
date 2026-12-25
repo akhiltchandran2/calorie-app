@@ -16,6 +16,7 @@ import {
   type DayTotals,
   type Goals,
   type Meal,
+  refreshWidget,
 } from "@/lib/data";
 import Gauge from "@/components/ui/Gauge";
 import MacroRing from "@/components/ui/MacroRing";
@@ -314,6 +315,9 @@ export default function Today({
     hasHealthKey()
       .then(setHealthLinked)
       .catch(() => setHealthLinked(false));
+    // Bring the home screen widget's feed up to date when the app opens (new fields, a
+    // day that has turned over), not only after a change.
+    refreshWidget();
   }, []);
   const targetKcal = useMemo(() => totals(meals.flatMap((m) => m.meal_items)).kcal, [meals]);
   useEffect(() => {

@@ -4,7 +4,7 @@ import { callTool } from "@/lib/mcpTools";
 // Public, read-only widget feed (GET /api/widget). After a meal is logged, changed or deleted,
 // or the goals change, a plain JSON summary is saved to Cloudflare Workers KV, and the GET serves
 // that saved copy. Only the app can write: the Cloudflare API token is a server-side secret.
-// Totals only: no meal names, foods, photos, notes, weight or Apple Health data.
+// Totals only: no meal names, foods, drinks, photos, notes, weight or Apple Health data.
 
 export interface WidgetFeed {
   date: string;
@@ -22,6 +22,9 @@ export interface WidgetFeed {
   lastMonthAverageKcal: number | null;
   daily: number[];
   lastMonthDaily: number[];
+  // Today's caffeine, meal drinks included, and the daily limit the app uses.
+  caffeineMg: number;
+  caffeineLimitMg: number;
   updatedAt: string;
 }
 
@@ -40,6 +43,7 @@ type Day = {
   goals: { kcal: number; protein_g: number; carbs_g: number; fat_g: number };
   eaten: { kcal: number; protein_g: number; carbs_g: number; fat_g: number };
   remaining_kcal: number;
+  caffeine?: { total_mg: number; daily_limit_mg: number };
 };
 type Range = { days: { date: string; kcal: number }[]; average_kcal: number | null };
 
@@ -79,6 +83,8 @@ export async function buildWidget(db: SupabaseClient): Promise<WidgetFeed> {
     lastMonthAverageKcal: last.average_kcal,
     daily: month.days.map((d) => d.kcal),
     lastMonthDaily: last.days.map((d) => d.kcal),
+    caffeineMg: day.caffeine?.total_mg ?? 0,
+    caffeineLimitMg: day.caffeine?.daily_limit_mg ?? 400,
     updatedAt: new Date().toISOString(),
   };
 }
@@ -122,7 +128,11 @@ export async function refreshWidget(db: SupabaseClient): Promise<boolean> {
 export async function loadWidget(): Promise<string | null> {
   const c = kv();
   if (!c) throw new Error("Widget feed is not configured");
-  const res = await fetch(c.url, { headers: c.headers, signal: AbortSignal.timeout(5000), cache: "no-store" });
+  const res = await fetch(c.url, {
+    headers: c.headers,
+    signal: AbortSignal.timeout(5000),
+    cache: "no-store",
+  });
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`Cloudflare KV read failed (${res.status})`);
   return await res.text();

@@ -1,3 +1,4 @@
+import { refreshWidget } from "@/lib/data";
 import { supabase } from "@/lib/supabase";
 
 // Caffeine estimates. Amounts vary with beans, leaves, grind and brewing time, so
@@ -57,12 +58,14 @@ export async function addCaffeine(drink: string, mg: number, takenAt?: Date): Pr
     .select("id,drink,mg,taken_at")
     .single();
   if (error) throw error;
+  refreshWidget(); // the home screen widget shows today's caffeine
   return data as CaffeineEntry;
 }
 
 export async function deleteCaffeine(id: string) {
   const { error } = await supabase.from("caffeine_logs").delete().eq("id", id);
   if (error) throw error;
+  refreshWidget();
 }
 
 // The most recent drink, to offer it again in one tap.
