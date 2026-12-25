@@ -361,7 +361,7 @@ export default function VividDay({
         <p className="mt-1 flex items-baseline gap-2">
           <span
             className="vivid-num text-[64px] leading-none"
-            style={{ color: badOver ? "var(--danger)" : "var(--vivid-orange)" }}
+            style={{ color: badOver ? "var(--danger)" : "var(--vivid-orange-text)" }}
           >
             {loading ? "…" : <CountUp value={Math.round(day.kcal)} />}
           </span>
@@ -624,6 +624,7 @@ export default function VividDay({
             label="Insights"
             icon="sparkle"
             tone="orange"
+            wide={!(isToday && fasting?.fasting_enabled)}
             value={
               weekStats.trend === null
                 ? "–"
@@ -874,6 +875,7 @@ function Tile({
   detail,
   pct,
   tone,
+  wide,
   onOpen,
   quick,
 }: {
@@ -883,6 +885,8 @@ function Tile({
   detail: string;
   pct?: number;
   tone?: "lime" | "green" | "orange" | "danger";
+  // Spans both columns, so an odd tile doesn't sit alone.
+  wide?: boolean;
   onOpen: () => void;
   // A one-tap action on the tile itself, like adding a glass of water.
   quick?: { label: string; onClick: () => void };
@@ -899,7 +903,7 @@ function Tile({
             : "bg-[var(--surface)]";
   const onColour = tone !== undefined;
   return (
-    <div className={`relative rounded-[28px] ${fill}`}>
+    <div className={`relative rounded-[28px] ${fill} ${wide ? "col-span-2" : ""}`}>
       <button
         type="button"
         onClick={onOpen}

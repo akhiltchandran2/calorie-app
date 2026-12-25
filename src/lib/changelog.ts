@@ -14,6 +14,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       "This week shows as bars: past days striped, the day you're looking at solid orange. Tap a bar to open that day.",
       "Meals are cards with the photo, time, calories, share of your goal and a stacked macro bar. Drinks are small pills in the same timeline.",
       "Trackers are rounded tiles, with caffeine in lime, activity in green and insights in orange. Text on every colour stays dark or white for easy reading, in light and dark.",
+      "Across the app, highlighted numbers like a meal's calories turn orange in Vivid.",
     ],
   },
   {
