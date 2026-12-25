@@ -6,6 +6,14 @@ export type ChangelogEntry = { date: string; title: string; items: string[] };
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-25",
+    title: "Fasting in Glow",
+    items: [
+      "Glow's Fasting tile shows the time left to fast or to eat, with a bar, and appears only when the fasting window is on in Me.",
+      "The fasting ring shows its centre properly again.",
+    ],
+  },
+  {
+    date: "2026-12-25",
     title: "Buttons show when they're not ready",
     items: [
       "Buttons you can't press yet, like Save before you type a weight, now look faded in every style instead of looking ready.",

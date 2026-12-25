@@ -4,6 +4,7 @@ import { Fragment, useEffect, useMemo, useState } from "react";
 import type { DayTotals, Goals, Meal } from "@/lib/data";
 import { getWater } from "@/lib/data";
 import { CAFFEINE_LIMIT_MG, getCaffeine, type CaffeineEntry } from "@/lib/caffeine";
+import { fastingState, getFastingSettings, type FastingSettings } from "@/lib/fasting";
 import { totals } from "@/lib/nutrition";
 import type { MealScore } from "@/lib/score";
 import type { MealType } from "@/components/ui/types";
@@ -107,6 +108,17 @@ export default function GlowDay({
   const [caffeine, setCaffeine] = useState<{ day: string; list: CaffeineEntry[] }>({ day: "", list: [] });
   const [water, setWater] = useState<{ day: string; ml: number; goal: number } | null>(null);
   const [reloadTiles, setReloadTiles] = useState(0);
+  // The fasting window, if it's switched on in Me: the tile shows where it stands.
+  const [fasting, setFasting] = useState<FastingSettings | null>(null);
+  useEffect(() => {
+    let live = true;
+    getFastingSettings()
+      .then((value) => live && setFasting(value))
+      .catch(() => live && setFasting(null));
+    return () => {
+      live = false;
+    };
+  }, [reloadTiles]);
   useEffect(() => {
     let live = true;
     const end = new Date(selected);
@@ -121,7 +133,7 @@ export default function GlowDay({
       live = false;
     };
   }, [dayKey, selected, reloadTiles]);
-  const drinks = caffeine.day === dayKey ? caffeine.list : [];
+  const drinks = useMemo(() => (caffeine.day === dayKey ? caffeine.list : []), [caffeine, dayKey]);
   const caffeineMg = drinks.reduce((n, d) => n + d.mg, 0);
 
   // The timeline: meals and drinks in time order.
@@ -422,14 +434,8 @@ export default function GlowDay({
             detail={burnedKcal > 0 ? "kcal burned" : "Apple Health"}
             onOpen={() => setTracker("activity")}
           />
-          {isToday && (
-            <Tile
-              label="Fasting"
-              icon="timer"
-              value="Fast"
-              detail="Timer"
-              onOpen={() => setTracker("fasting")}
-            />
+          {isToday && fasting?.fasting_enabled && (
+            <FastingTile settings={fasting} onOpen={() => setTracker("fasting")} />
           )}
           <Tile
             label="Vitamins"
@@ -699,5 +705,23 @@ function Tile({
         </span>
       )}
     </button>
+  );
+}
+
+// Where the fasting window stands right now: time left to fast, or until eating ends.
+function FastingTile({ settings, onOpen }: { settings: FastingSettings; onOpen: () => void }) {
+  const now = new Date();
+  const state = fastingState(now, settings.eating_start, settings.eating_end);
+  const minutes = Math.max(0, Math.ceil((state.endsAt.getTime() - now.getTime()) / 60_000));
+  const left = `${Math.floor(minutes / 60)} h ${minutes % 60} m`;
+  return (
+    <Tile
+      label="Fasting"
+      icon="timer"
+      value={left}
+      detail={state.phase === "eating" ? "left to eat" : "left to fast"}
+      pct={state.progress}
+      onOpen={onOpen}
+    />
   );
 }
