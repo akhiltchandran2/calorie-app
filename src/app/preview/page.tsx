@@ -24,7 +24,7 @@ const at = (h: number, m = 0) => {
   d.setHours(h, m, 0, 0);
   return d.toISOString();
 };
-const DEMO: Meal[] = [
+const demo = (): Meal[] => [
   {
     id: "b",
     eaten_at: at(8, 20),
@@ -63,7 +63,7 @@ const DEMO: Meal[] = [
 const GOALS: Goals = { goal_kcal: 2200, goal_protein_g: 130, goal_carbs_g: 250, goal_fat_g: 70 };
 
 export default function Preview() {
-  const [params, setParams] = useState<URLSearchParams | null>(null);
+  const [init, setInit] = useState<{ params: URLSearchParams; today: Date } | null>(null);
   useEffect(() => {
     const p = new URLSearchParams(location.search);
     const root = document.documentElement;
@@ -73,17 +73,17 @@ export default function Preview() {
     if (skin === "glow") root.dataset.skin = "glow";
     else delete root.dataset.skin;
     document.getElementById("splash")?.remove();
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- read the query once on load
-    setParams(p);
-  }, []);
-  const meals = useMemo(() => (params?.get("empty") ? [] : DEMO), [params]);
-  const scores = useMemo(() => scoreDayMeals(meals, GOALS, "gain"), [meals]);
-  const today = useMemo(() => {
     const d = new Date();
     d.setHours(0, 0, 0, 0);
-    return d;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- read the query and the date once on load
+    setInit({ params: p, today: d });
   }, []);
+  const params = init?.params ?? null;
+  const today = init?.today ?? null;
+  const meals = useMemo(() => (!params || params.get("empty") ? [] : demo()), [params]);
+  const scores = useMemo(() => scoreDayMeals(meals, GOALS, "gain"), [meals]);
   const week = useMemo(() => {
+    if (!today) return [];
     const monday = new Date(today);
     monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
     return Array.from({ length: 7 }, (_, i) => {
@@ -93,7 +93,7 @@ export default function Preview() {
       return { date: key, kcal: d <= today ? 1400 + ((i * 337) % 900) : 0 };
     });
   }, [today]);
-  if (!params) return null;
+  if (!params || !today) return null;
   return (
     <main className="mx-auto w-[390px] max-w-full px-4 pb-16 pt-5">
       <GlowDay
