@@ -1,15 +1,29 @@
 import type { Meal } from "@/lib/data";
 
-const references = [
+export const MICRO_REFERENCES = [
   { key: "iron_mg", label: "Iron", unit: "mg", reference: 17 },
   { key: "calcium_mg", label: "Calcium", unit: "mg", reference: 1000 },
   { key: "folate_ug", label: "Folate", unit: "µg", reference: 300 },
   { key: "b12_ug", label: "Vitamin B12", unit: "µg", reference: 2.2 },
 ] as const;
 
+// The nutrient furthest from its daily reference among those with data, for a tile.
+export function lowestMicro(meals: Meal[]): { label: string; pct: number } | null {
+  const items = meals.flatMap((meal) => meal.meal_items);
+  let lowest: { label: string; pct: number } | null = null;
+  for (const { key, label, reference } of MICRO_REFERENCES) {
+    const known = items.filter((item) => item[key] != null);
+    if (!known.length) continue;
+    const total = known.reduce((sum, item) => sum + Number(item[key]), 0);
+    const pct = Math.round((total / reference) * 100);
+    if (!lowest || pct < lowest.pct) lowest = { label, pct };
+  }
+  return lowest;
+}
+
 export default function MicrosCard({ meals }: { meals: Meal[] }) {
   const items = meals.flatMap((meal) => meal.meal_items);
-  const known = items.filter((item) => references.some(({ key }) => item[key] != null));
+  const known = items.filter((item) => MICRO_REFERENCES.some(({ key }) => item[key] != null));
   if (!known.length) return null;
 
   return (
@@ -17,7 +31,7 @@ export default function MicrosCard({ meals }: { meals: Meal[] }) {
       <h2 className="font-semibold">Micronutrients</h2>
       <p className="mt-1 text-sm text-muted">Daily reference for an adult man · ICMR-NIN 2020</p>
       <div className="mt-3 grid grid-cols-2 gap-2">
-        {references.map(({ key, label, unit, reference }) => {
+        {MICRO_REFERENCES.map(({ key, label, unit, reference }) => {
           const total = items.reduce((sum, item) => sum + (item[key] == null ? 0 : Number(item[key])), 0);
           const count = items.filter((item) => item[key] != null).length;
           if (!count) return null;
