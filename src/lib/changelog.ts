@@ -6,6 +6,13 @@ export type ChangelogEntry = { date: string; title: string; items: string[] };
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-25",
+    title: "Softer lines",
+    items: [
+      "The line above the coach's text box, around its food suggestions and in the review screen is now a faint hairline instead of a hard white or black rule.",
+    ],
+  },
+  {
+    date: "2026-12-25",
     title: "Sheets name themselves",
     items: [
       "When one sheet opens over another, like Add a drink over Caffeine, VoiceOver now reads the right title.",
