@@ -227,6 +227,11 @@
   color: var(--accent-fg);
   box-shadow: 0 8px 24px -10px color-mix(in oklab, var(--accent) 75%, transparent);
 }
+/* A button you can't press yet looks it, in every style. */
+:is(.btn-primary, .btn-secondary, .btn-outline, .btn-dashed, .chip):disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
 [data-skin="glow"] .btn-primary:disabled {
   box-shadow: none;
 }

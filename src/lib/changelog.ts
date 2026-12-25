@@ -6,6 +6,13 @@ export type ChangelogEntry = { date: string; title: string; items: string[] };
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-25",
+    title: "Buttons show when they're not ready",
+    items: [
+      "Buttons you can't press yet, like Save before you type a weight, now look faded in every style instead of looking ready.",
+    ],
+  },
+  {
+    date: "2026-12-25",
     title: "Clearer meal score when you log",
     items: [
       "On the review screen, the meal score now uses two lines: the score and the calories left after this meal, then the reason. Nothing is cut off.",
