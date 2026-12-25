@@ -380,7 +380,9 @@
 }
 [data-skin="raw"] .field,
 [data-skin="raw"]
-  :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea, select) {
+  :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea, select):not(
+    [class*="bg-transparent"]
+  ) {
   border: 2px solid var(--foreground);
   border-radius: 0;
   background: var(--surface);
@@ -443,6 +445,25 @@
   background: var(--accent);
   color: #0a0a0a;
   border: 2px solid var(--foreground);
+}
+/* Round buttons, tabs and pills go square too; small dots, rings and avatars stay round. */
+[data-skin="raw"] :is(button, a, [role="tab"], [role="tablist"], [role="radiogroup"]).rounded-full,
+[data-skin="raw"] .tabbar-float :is(button, a, span) {
+  border-radius: 0 !important;
+}
+[data-skin="raw"] [role="tablist"][class*="rounded-"] {
+  border: 2px solid var(--foreground);
+}
+/* Scores: a square stamp with a rule, not a soft pill. */
+[data-skin="raw"] .rating-chip {
+  border-radius: 0 !important;
+  border: 1.5px solid currentColor;
+  background: transparent !important;
+}
+/* Sheets get a hard top edge. */
+[data-skin="raw"] [role="dialog"] {
+  border-top: 2px solid var(--foreground);
+  --tw-ring-shadow: 0 0 #0000;
 }
 /* Raw layout pieces (RawDay.tsx). */
 .raw-box {

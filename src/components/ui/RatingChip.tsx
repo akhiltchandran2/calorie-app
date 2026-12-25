@@ -13,7 +13,7 @@ export default function RatingChip({ rating, full = false }: { rating: Rating; f
   const tint = TINT[rating.tone];
   return (
     <span
-      className="inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold tabular-nums"
+      className="rating-chip inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold tabular-nums"
       style={{ color: tint, background: `color-mix(in oklab, ${tint} 14%, transparent)` }}
       aria-label={`Rated ${rating.score} out of 10, ${rating.label}`}
       title={rating.reasons.join(" · ") || rating.label}
