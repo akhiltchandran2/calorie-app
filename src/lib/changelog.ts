@@ -6,6 +6,15 @@ export type ChangelogEntry = { date: string; title: string; items: string[] };
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-25",
+    title: "Glow details",
+    items: [
+      "Glow's calorie panel shows what you've eaten next to your target.",
+      "Long meal names in the timeline wrap to two lines instead of being cut off.",
+      "The Water and Caffeine sheets no longer repeat their title.",
+    ],
+  },
+  {
+    date: "2026-12-25",
     title: "Softer lines",
     items: [
       "The line above the coach's text box, around its food suggestions and in the review screen is now a faint hairline instead of a hard white or black rule.",

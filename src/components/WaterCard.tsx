@@ -18,7 +18,8 @@ const needsSetup = (e: unknown) =>
   ["42P01", "42703", "PGRST205", "PGRST204"].includes(String((e as { code?: string }).code));
 
 // Water drunk on one local day (YYYY-MM-DD): tap to add a glass.
-export default function WaterCard({ day }: { day: string }) {
+// hideLabel: inside a sheet that is already titled Water.
+export default function WaterCard({ day, hideLabel = false }: { day: string; hideLabel?: boolean }) {
   const [ml, setMl] = useState(0);
   const [goal, setGoal] = useState(DEFAULT_WATER_GOAL);
   const [loaded, setLoaded] = useState(false);
@@ -80,8 +81,7 @@ export default function WaterCard({ day }: { day: string }) {
 
   const pct = Math.min(1, shown / goal);
   const status = ml >= goal ? "DONE" : ml >= goal / 2 ? "ON TRACK" : "LOW";
-  const pill =
-    "rounded-full bg-black/10 px-2.5 py-0.5 text-xs font-semibold tracking-wide dark:bg-white/15";
+  const pill = "rounded-full bg-black/10 px-2.5 py-0.5 text-xs font-semibold tracking-wide dark:bg-white/15";
   const soft =
     "inline-flex min-h-11 items-center justify-center rounded-full bg-black/10 px-4 text-sm font-semibold transition-transform active:scale-95 disabled:opacity-40 dark:bg-white/15";
 
@@ -98,8 +98,8 @@ export default function WaterCard({ day }: { day: string }) {
   // Same shape as the hero's macro tiles: label and status, big light number, bar.
   return (
     <section className="card mtile-1 w-full rounded-3xl p-4" aria-label="Water" aria-busy={!loaded}>
-      <div className="flex items-start justify-between">
-        <p className="text-sm">Water.</p>
+      <div className={`flex items-start ${hideLabel ? "justify-end" : "justify-between"}`}>
+        {!hideLabel && <p className="text-sm">Water.</p>}
         <span className={pill}>{status}</span>
       </div>
       <p className="mt-3 text-4xl font-light tracking-[-0.04em] tabular-nums" aria-live="polite">

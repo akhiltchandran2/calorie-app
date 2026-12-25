@@ -242,8 +242,11 @@ export default function GlowDay({
 
       {/* Fuel line. */}
       <section className="glow-panel p-5" aria-label="Calories">
-        <p className="text-sm text-muted">
-          {goalLabel} {goals.goal_kcal.toLocaleString()} kcal
+        <p className="flex justify-between gap-3 text-sm text-muted tabular-nums">
+          <span>
+            {goalLabel} {goals.goal_kcal.toLocaleString()} kcal
+          </span>
+          <span>{Math.round(day.kcal).toLocaleString()} eaten</span>
         </p>
         <p className={`mt-1 flex items-baseline gap-2 ${over && overIsBad ? "text-danger" : ""}`}>
           <span className="glow-number text-6xl font-black tracking-tight tabular-nums">
@@ -503,8 +506,10 @@ export default function GlowDay({
         }
       >
         <div className="max-h-[75vh] overflow-y-auto pb-2">
-          {tracker === "water" && <WaterCard day={dayKey} />}
-          {tracker === "caffeine" && <CaffeineCard day={dayKey} start={selected} isToday={isToday} />}
+          {tracker === "water" && <WaterCard day={dayKey} hideLabel />}
+          {tracker === "caffeine" && (
+            <CaffeineCard day={dayKey} start={selected} isToday={isToday} hideLabel />
+          )}
           {tracker === "activity" && <ActivityCard day={dayKey} start={selected} />}
           {tracker === "fasting" && <FastingCard />}
           {tracker === "micros" && (
@@ -577,7 +582,7 @@ function MealNode({ meal, score, onOpen }: { meal: Meal; score?: MealScore | nul
             </span>
             {clock(new Date(meal.eaten_at))}
           </span>
-          <span className="block truncate font-bold">{name}</span>
+          <span className="line-clamp-2 font-bold leading-snug">{name}</span>
           <span className="text-xs text-muted tabular-nums">
             P {Math.round(t.protein_g)} · C {Math.round(t.carbs_g)} · F {Math.round(t.fat_g)} g
           </span>
