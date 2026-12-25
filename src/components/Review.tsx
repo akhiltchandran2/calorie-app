@@ -358,20 +358,23 @@ export default function Review({
       type="button"
       onClick={() => setCoachOpen(true)}
       aria-label={`Meal score ${mealScore.score} out of 10. Ask the coach about this meal`}
-      className="mt-2 flex w-full items-center gap-2 border-t border-border pt-2 text-left text-xs text-muted"
+      className="mt-2 w-full border-t border-border pt-2 text-left text-xs text-muted"
     >
-      <RatingChip rating={mealScore} full />
-      <span className="min-w-0 flex-1 truncate">
+      {/* Two lines, so nothing is cut off on a phone: the score and what's left, then why. */}
+      <span className="flex items-center gap-2">
+        <RatingChip rating={mealScore} full />
+        <span className="min-w-0 flex-1 tabular-nums">
+          {mealScore.remainingAfter >= 0
+            ? `${mealScore.remainingAfter.toLocaleString()} kcal left after this`
+            : `${(-mealScore.remainingAfter).toLocaleString()} kcal over after this`}
+        </span>
+        <span className="shrink-0 font-semibold text-brand">Ask coach</span>
+      </span>
+      <span className="mt-1 block">
         {planChosen
           ? (mealScore.reasons[0] ?? `For ${PLAN_FOR[plan]}`)
-          : "Scored for maintaining. Pick your plan in Me"}
+          : "Scored for maintaining. Pick your plan in Me."}
       </span>
-      <span className="shrink-0 tabular-nums">
-        {mealScore.remainingAfter >= 0
-          ? `${mealScore.remainingAfter.toLocaleString()} kcal left`
-          : `${(-mealScore.remainingAfter).toLocaleString()} kcal over`}
-      </span>
-      <span className="shrink-0 font-semibold text-brand">Ask</span>
     </button>
   );
   const coachLayer =
@@ -458,7 +461,10 @@ export default function Review({
         ))}
       </div>
 
-      <div className="flex items-center gap-2 overflow-x-auto" aria-label="Cooked with">
+      <div
+        className="flex items-center gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        aria-label="Cooked with"
+      >
         <span className="shrink-0 text-sm text-muted">Cooked with</span>
         {[
           ["Oil", 900, 100, 0],
