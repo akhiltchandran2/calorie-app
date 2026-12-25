@@ -6,6 +6,13 @@ export type ChangelogEntry = { date: string; title: string; items: string[] };
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-25",
+    title: "No scrollbars under chip rows",
+    items: [
+      "Rows of chips you swipe sideways, like the meal type on the review screen, no longer show a scrollbar on a computer or iPad with a mouse.",
+    ],
+  },
+  {
+    date: "2026-12-25",
     title: "Classic gets its colours back",
     items: [
       "In Classic, the camera button, the photo analysis steps, the weight chart line and the menu scan now show in orange. Some of them had no colour before.",

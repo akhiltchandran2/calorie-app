@@ -800,6 +800,15 @@ body {
   }
 }
 
+/* Sideways chip rows scroll by swipe, as in a native app, without a desktop-style
+   scrollbar under them. */
+.overflow-x-auto {
+  scrollbar-width: none;
+}
+.overflow-x-auto::-webkit-scrollbar {
+  display: none;
+}
+
 /* Pull-to-refresh spinner (PullToRefresh.tsx). */
 .ptr-spin {
   animation: spin 0.8s linear infinite;
