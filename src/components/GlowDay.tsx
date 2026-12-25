@@ -25,6 +25,7 @@ import CountUp from "@/components/ui/CountUp";
 import ProteinPace from "@/components/ProteinPace";
 import WaterCard from "@/components/WaterCard";
 import CaffeineCard from "@/components/CaffeineCard";
+import { combineDrinks } from "@/lib/caffeineFood";
 import ActivityCard from "@/components/ActivityCard";
 import FastingCard from "@/components/FastingCard";
 import MicrosCard, { lowestMicro } from "@/components/MicrosCard";
@@ -187,7 +188,12 @@ export default function GlowDay({
     return { loggedDays, avg: Math.round(avg), trend };
   }, [insightDays]);
   const drinks = useMemo(() => (caffeine.day === dayKey ? caffeine.list : []), [caffeine, dayKey]);
-  const caffeineMg = drinks.reduce((n, d) => n + d.mg, 0);
+  // Meal drinks (a chai with breakfast) count toward the total; the timeline already
+  // shows them inside their meal, so only card drinks get their own timeline node.
+  const caffeineMg = useMemo(
+    () => combineDrinks(drinks, meals).reduce((n, d) => n + d.mg, 0),
+    [drinks, meals],
+  );
 
   // The timeline: meals and drinks in time order.
   const events = useMemo(() => {
@@ -582,7 +588,7 @@ export default function GlowDay({
         <div className="max-h-[75vh] overflow-y-auto pb-2">
           {tracker === "water" && <WaterCard day={dayKey} hideLabel />}
           {tracker === "caffeine" && (
-            <CaffeineCard day={dayKey} start={selected} isToday={isToday} hideLabel />
+            <CaffeineCard day={dayKey} start={selected} isToday={isToday} hideLabel meals={meals} />
           )}
           {tracker === "activity" && <ActivityCard day={dayKey} start={selected} />}
           {tracker === "fasting" && <FastingCard />}

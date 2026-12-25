@@ -971,6 +971,7 @@ export default function Today({
               day={dayKey(selected)}
               start={selected}
               isToday={selectedIsToday}
+              meals={meals}
             />
             {!loading && !error && <MicrosCard meals={meals} />}
             <ActivityCard key={`activity-${dayKey(selected)}`} day={dayKey(selected)} start={selected} />

@@ -6,6 +6,17 @@ export type ChangelogEntry = { date: string; title: string; items: string[] };
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-25",
+    title: "Tea and coffee in meals count as caffeine",
+    items: [
+      "Tea, coffee, cola and energy drinks you log as part of a meal now count toward the day's caffeine, on the Caffeine card, the Glow tile, the coach's warning and what Claude reads. Meals you already logged count too.",
+      "The amount follows the portion and the same estimates as the drink presets. A 150 ml chai is about 35 mg.",
+      "Decaf and herbal teas don't count, and neither do foods like tea cake or coffee powder.",
+      "If you also add the same kind of drink on the Caffeine card within 90 minutes of the meal, it's counted once.",
+      "On the Caffeine card, these drinks say which meal they came from. Edit or delete the meal to change them.",
+    ],
+  },
+  {
+    date: "2026-12-25",
     title: "Protein line fits an empty morning",
     items: [
       "Before your first meal, the protein line no longer says you're on pace. It just shows how much to aim for at each meal.",

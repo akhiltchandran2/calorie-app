@@ -3,6 +3,7 @@ import { supabase } from "@/lib/supabase";
 import { rateFood, rateMeal, scoreDayMeals, type Rating } from "@/lib/rating";
 import { getPlan } from "@/lib/goalPlan";
 import { CAFFEINE_LIMIT_MG, getCaffeine } from "@/lib/caffeine";
+import { combineDrinks } from "@/lib/caffeineFood";
 
 export type CoachFood = {
   name: string;
@@ -38,7 +39,7 @@ export async function buildCoachContext(today: Date) {
     getSavedMeals(),
     supabase
       .from("meal_items")
-      .select("name,kcal,protein_g,meals!inner(eaten_at)")
+      .select("name,grams,kcal,protein_g,meals!inner(eaten_at,meal_type)")
       .gte("meals.eaten_at", start14.toISOString())
       .lt("meals.eaten_at", tomorrow.toISOString()),
     // Today's Apple Health activity, if synced: a gym day changes what to eat.
@@ -112,9 +113,25 @@ export async function buildCoachContext(today: Date) {
       };
     });
 
-  const caffeineToday = caffeine.filter((c) => new Date(c.taken_at) >= startToday);
+  // Drinks added on the Caffeine card plus tea, coffee and the like inside logged meals.
+  const weekItems = (
+    (foodResult.data ?? []) as unknown as {
+      name: string;
+      grams: number;
+      meals: { eaten_at: string; meal_type: string } | { eaten_at: string; meal_type: string }[];
+    }[]
+  )
+    .map((row) => ({ ...row, meal: Array.isArray(row.meals) ? row.meals[0] : row.meals }))
+    .filter((row) => row.meal && new Date(row.meal.eaten_at) >= start7)
+    .map((row) => ({
+      eaten_at: row.meal!.eaten_at,
+      meal_type: row.meal!.meal_type,
+      meal_items: [{ name: row.name, grams: Number(row.grams) }],
+    }));
+  const allCaffeine = combineDrinks(caffeine, weekItems);
+  const caffeineToday = allCaffeine.filter((c) => new Date(c.taken_at) >= startToday);
   const caffeineByDay = new Map<string, number>();
-  for (const c of caffeine) {
+  for (const c of allCaffeine) {
     const key = new Date(c.taken_at).toLocaleDateString("en-CA");
     caffeineByDay.set(key, (caffeineByDay.get(key) ?? 0) + c.mg);
   }
@@ -129,7 +146,7 @@ export async function buildCoachContext(today: Date) {
       limit_mg: CAFFEINE_LIMIT_MG,
       today_mg: caffeineToday.reduce((n, c) => n + c.mg, 0),
       today: caffeineToday.slice(-8).map((c) => ({
-        drink: c.drink.slice(0, 60),
+        drink: `${c.drink}${c.fromMeal ? ` (with ${c.fromMeal.type})` : ""}`.slice(0, 60),
         mg: c.mg,
         time: new Date(c.taken_at).toTimeString().slice(0, 5),
       })),

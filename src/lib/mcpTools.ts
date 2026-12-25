@@ -2,6 +2,7 @@
 // user through a Supabase client bound to their session, so Row Level
 // Security limits it to their own data.
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { combineDrinks } from "@/lib/caffeineFood";
 // Type-only: data.ts builds the browser Supabase client.
 import type { Goals, Meal } from "@/lib/data";
 import { totals } from "@/lib/nutrition";
@@ -265,7 +266,14 @@ async function daySummary(db: SupabaseClient, day: string, goals: Goals, zone: s
     .gte("taken_at", zoned(day, 0, zone).toISOString())
     .lt("taken_at", zoned(addDays(day, 1), 0, zone).toISOString())
     .order("taken_at");
-  const drinks = (caffeine ?? []) as { drink: string; mg: number; taken_at: string }[];
+  // Card drinks plus tea, coffee and the like inside that day's meals, each cup once.
+  const drinks = combineDrinks(
+    ((caffeine ?? []) as { drink: string; mg: number; taken_at: string }[]).map((d, i) => ({
+      id: `log-${i}`,
+      ...d,
+    })),
+    meals,
+  );
   return {
     date: day,
     time_zone: zone,
@@ -306,7 +314,13 @@ async function daySummary(db: SupabaseClient, day: string, goals: Goals, zone: s
       total_mg: drinks.reduce((n, d) => n + d.mg, 0),
       daily_limit_mg: 400,
       limit_source: "US FDA: up to 400 mg a day for most healthy adults",
-      drinks: drinks.map((d) => ({ drink: d.drink, mg: d.mg, time: localTime(new Date(d.taken_at), zone) })),
+      drinks: drinks.map((d) => ({
+        drink: d.drink,
+        mg: d.mg,
+        time: localTime(new Date(d.taken_at), zone),
+        source: d.fromMeal ? `logged with ${d.fromMeal.type}` : "caffeine tracker",
+      })),
+      note: "Caffeine is estimated: drinks added on the caffeine tracker, plus tea, coffee, cola and energy drinks logged inside meals.",
     },
   };
 }
