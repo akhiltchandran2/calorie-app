@@ -585,7 +585,15 @@ export default function GlowDay({
               }}
             />
           )}
-          {tracker === "insights" && <Insights days={insightDays} goals={goals} />}
+          {tracker === "insights" &&
+            (insightDays.slice(-7).filter((d) => d.meals > 0).length >= 2 ? (
+              <Insights days={insightDays} goals={goals} />
+            ) : (
+              // Insights needs a couple of logged days; say so rather than open an empty sheet.
+              <p className="py-6 text-center text-sm text-muted">
+                Trends show here once you&apos;ve logged meals on at least 2 days this week.
+              </p>
+            ))}
         </div>
       </Sheet>
     </div>
