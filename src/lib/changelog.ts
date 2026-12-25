@@ -6,6 +6,14 @@ export type ChangelogEntry = { date: string; title: string; items: string[] };
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-25",
+    title: "Clearer meal score when you log",
+    items: [
+      "On the review screen, the meal score now uses two lines: the score and the calories left after this meal, then the reason. Nothing is cut off.",
+      "The Cooked with row scrolls without showing a scrollbar.",
+    ],
+  },
+  {
+    date: "2026-12-25",
     title: "Glow details",
     items: [
       "Glow's calorie panel shows what you've eaten next to your target.",
