@@ -302,6 +302,8 @@
   --carbs: #2e4636;
   --fat: #a9d11f;
   --vivid-orange: #ff6b2c;
+  /* Orange for text on white: a shade deeper so it reads. */
+  --vivid-orange-text: #d9480f;
   --vivid-green: #2e4636;
   --vivid-lime: #c8f53c;
   --vivid-soft: #8a857c;
@@ -327,7 +329,10 @@
   --accent: #f3f1ec;
   --accent-fg: #111110;
   --danger: #ff6a4d;
+  --protein: #ff6b2c;
   --carbs: #6f9a7d;
+  --fat: #a9d11f;
+  --vivid-orange-text: #ff7a45;
   --vivid-green: #2f4b39;
   --vivid-soft: #77736b;
   --vivid-track: #2d2d2a;
@@ -340,6 +345,10 @@
   border: none;
   box-shadow: none;
   border-radius: 28px;
+}
+/* Accent text across the app (a meal's kcal, links) is orange in Vivid. */
+[data-skin="vivid"] .text-brand {
+  color: var(--vivid-orange-text);
 }
 .vivid-card {
   background: var(--surface);
