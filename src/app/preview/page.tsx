@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import GlowDay from "@/components/GlowDay";
 import TabBar from "@/components/ui/TabBar";
+import Coach from "@/components/Coach";
 import type { Goals, Meal, MealItem } from "@/lib/data";
 import { scoreDayMeals } from "@/lib/score";
 
@@ -64,6 +65,7 @@ const demo = (): Meal[] => [
 const GOALS: Goals = { goal_kcal: 2200, goal_protein_g: 130, goal_carbs_g: 250, goal_fat_g: 70 };
 
 export default function Preview() {
+  const [coach, setCoach] = useState(false);
   const [init, setInit] = useState<{ params: URLSearchParams; today: Date } | null>(null);
   useEffect(() => {
     const p = new URLSearchParams(location.search);
@@ -120,12 +122,13 @@ export default function Preview() {
         onSnap={() => {}}
         onType={() => {}}
         onAddMeal={() => {}}
-        onAskCoach={() => {}}
+        onAskCoach={() => setCoach(true)}
         onPlanMeals={() => {}}
         onLogged={() => {}}
         plannedKey={0}
       />
       <TabBar tab="today" onTab={() => {}} onCamera={() => {}} />
+      {coach && <Coach open onClose={() => setCoach(false)} />}
     </main>
   );
 }
