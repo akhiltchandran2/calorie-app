@@ -15,6 +15,8 @@ export const CHANGELOG: ChangelogEntry[] = [
       "Meals are cards with the photo, time, calories, share of your goal and a stacked macro bar. Drinks are small pills in the same timeline.",
       "Trackers are rounded tiles, with caffeine in lime, activity in green and insights in orange. Text on every colour stays dark or white for easy reading, in light and dark.",
       "Across the app, highlighted numbers like a meal's calories turn orange in Vivid.",
+      "This week's bars now keep true heights, so a 1.4 thousand day looks clearly shorter than a 2.1 thousand one. The average beside it says it covers the last 7 days.",
+      "Meal score badges in Vivid use a deeper orange so the number reads clearly on its pale background.",
     ],
   },
   {

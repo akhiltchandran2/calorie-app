@@ -298,7 +298,8 @@
   --accent: #151515;
   --accent-fg: #ffffff;
   --danger: #d4380f;
-  --protein: #ff6b2c;
+  /* Deeper than the orange fills, so score badges and labels in it read on pale tints. */
+  --protein: #b23a0a;
   --carbs: #2e4636;
   --fat: #a9d11f;
   --vivid-orange: #ff6b2c;
@@ -329,7 +330,7 @@
   --accent: #f3f1ec;
   --accent-fg: #111110;
   --danger: #ff6a4d;
-  --protein: #ff6b2c;
+  --protein: #ff8a5c;
   --carbs: #6f9a7d;
   --fat: #a9d11f;
   --vivid-orange-text: #ff7a45;

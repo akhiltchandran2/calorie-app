@@ -462,7 +462,7 @@ export default function VividDay({
             onClick={() => setTracker("week")}
             className="text-sm font-semibold text-muted"
           >
-            {weekStats.loggedDays ? `${weekStats.avg.toLocaleString()} avg` : "Details"}
+            {weekStats.loggedDays ? `${weekStats.avg.toLocaleString()} avg, last 7 days` : "Details"}
           </button>
         </div>
         <div className="mt-4 grid h-36 grid-cols-7 items-end gap-2">
@@ -480,23 +480,26 @@ export default function VividDay({
                 aria-label={`${date.toLocaleDateString(undefined, { weekday: "long" })}, ${Math.round(w.kcal)} kcal`}
                 className="flex h-full flex-col items-center justify-end gap-1 disabled:opacity-40"
               >
-                <span className={`text-[11px] tabular-nums ${on ? "font-semibold" : "text-muted"}`}>
+                <span className={`shrink-0 text-[11px] tabular-nums ${on ? "font-semibold" : "text-muted"}`}>
                   {w.kcal > 0 ? (w.kcal / 1000).toFixed(1) : ""}
                 </span>
-                <span
-                  className={`w-full rounded-xl ${on || w.kcal <= 0 ? "" : "vivid-stripe"}`}
-                  style={{
-                    height: `${h * 100}%`,
-                    background: on
-                      ? overDay
-                        ? "var(--danger)"
-                        : "var(--vivid-orange)"
-                      : w.kcal <= 0
-                        ? "var(--vivid-track)"
-                        : undefined,
-                  }}
-                />
-                <span className={`text-xs ${on ? "font-semibold" : "text-muted"}`}>
+                {/* The bar gets the room left after its labels, so heights stay true to scale. */}
+                <span className="flex min-h-0 w-full flex-1 items-end">
+                  <span
+                    className={`w-full rounded-xl ${on || w.kcal <= 0 ? "" : "vivid-stripe"}`}
+                    style={{
+                      height: `${h * 100}%`,
+                      background: on
+                        ? overDay
+                          ? "var(--danger)"
+                          : "var(--vivid-orange)"
+                        : w.kcal <= 0
+                          ? "var(--vivid-track)"
+                          : undefined,
+                    }}
+                  />
+                </span>
+                <span className={`shrink-0 text-xs ${on ? "font-semibold" : "text-muted"}`}>
                   {date.toLocaleDateString(undefined, { weekday: "narrow" })}
                 </span>
               </button>
