@@ -6,6 +6,18 @@ export type ChangelogEntry = { date: string; title: string; items: string[] };
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-25",
+    title: "New style: Vivid",
+    items: [
+      "A new bright style, Vivid, in Me > Appearance > Style. A warm grey page, borderless rounded cards, and a few cards filled completely in orange, deep green or lime. Minimal, Glow, Raw and Classic stay as they are.",
+      "Vivid has its own Today layout: a two-tone heading with the day and how much is left, day pills, and a calories card with a big light number, a segmented bar, your macros, and Snap and Type right under it.",
+      "A deep green ring shows what's left and what you burned, and an orange card shows protein with a striped bar for what's still to go.",
+      "This week shows as bars: past days striped, the day you're looking at solid orange. Tap a bar to open that day.",
+      "Meals are cards with the photo, time, calories, share of your goal and a stacked macro bar. Drinks are small pills in the same timeline.",
+      "Trackers are rounded tiles, with caffeine in lime, activity in green and insights in orange. Text on every colour stays dark or white for easy reading, in light and dark.",
+    ],
+  },
+  {
+    date: "2026-12-25",
     title: "Raw, with softer lines",
     items: [
       "Raw keeps its layout, heavy type, square blocks and lime, but the thick black borders are gone. Blocks, cells, table rows and the day strip now use thin, quiet lines.",

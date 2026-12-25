@@ -15,7 +15,7 @@ export const THEME_INIT_SCRIPT = `(function(){
 var m=matchMedia("${DARK_QUERY}"),d=document.documentElement;
 function get(k,f){try{return localStorage.getItem(k)||f}catch(e){return f}}
 function apply(){var p=get("${THEME_KEY}","system");d.dataset.theme=p==="dark"||(p!=="light"&&m.matches)?"dark":"light"}
-var st=get("${STYLE_KEY}","minimal");d.dataset.style=st==="classic"?"classic":"minimal";if(st==="glow"||st==="raw")d.dataset.skin=st;
+var st=get("${STYLE_KEY}","minimal");d.dataset.style=st==="classic"?"classic":"minimal";if(st==="glow"||st==="raw"||st==="vivid")d.dataset.skin=st;
 d.dataset.accent=get("${ACCENT_KEY}","green");
 try{d.dataset.motion=JSON.parse(localStorage.getItem("prefs")||"{}").motion===false?"off":"on"}catch(e){d.dataset.motion="on"}
 apply();

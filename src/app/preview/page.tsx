@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import GlowDay from "@/components/GlowDay";
 import RawDay from "@/components/RawDay";
+import VividDay from "@/components/VividDay";
 import TabBar from "@/components/ui/TabBar";
 import Coach, { seedCoachConversation } from "@/components/Coach";
 import Review from "@/components/Review";
@@ -82,7 +83,7 @@ export default function Preview() {
     root.dataset.theme = p.get("theme") === "light" ? "light" : "dark";
     const skin = p.get("skin") ?? "glow";
     root.dataset.style = skin === "classic" ? "classic" : "minimal";
-    if (skin === "glow" || skin === "raw") root.dataset.skin = skin;
+    if (skin === "glow" || skin === "raw" || skin === "vivid") root.dataset.skin = skin;
     else delete root.dataset.skin;
     document.getElementById("splash")?.remove();
     const d = new Date();
@@ -160,7 +161,7 @@ export default function Preview() {
         />
       </div>
     );
-  const Day = params.get("skin") === "raw" ? RawDay : GlowDay;
+  const Day = params.get("skin") === "raw" ? RawDay : params.get("skin") === "vivid" ? VividDay : GlowDay;
   // ?over=1 shows a day past its budget.
   const goals = params.get("over") ? { ...GOALS, goal_kcal: 1300 } : GOALS;
   return (
