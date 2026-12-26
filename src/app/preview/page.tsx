@@ -8,7 +8,7 @@ import type { DayExtras } from "@/components/dayExtras";
 import TabBar from "@/components/ui/TabBar";
 import Coach, { seedCoachConversation } from "@/components/Coach";
 import Review from "@/components/Review";
-import Me from "@/components/screens/Me";
+import Me, { type MeSection } from "@/components/screens/Me";
 import History from "@/components/History";
 import { toDraft } from "@/lib/nutrition";
 import type { Goals, Meal, MealItem } from "@/lib/data";
@@ -136,7 +136,7 @@ export default function Preview() {
   if (params.get("screen") === "me")
     return (
       <div className="mx-auto w-[390px] max-w-full">
-        <Me />
+        <Me initialSection={(params.get("section") as MeSection | null) ?? undefined} />
       </div>
     );
   if (params.get("screen") === "review")

@@ -17,7 +17,7 @@ const reply = (message: string, status = 200, extra: object = {}) =>
 
 export async function POST(req: Request) {
   const key = /^Bearer\s+(\S{20,200})$/i.exec(req.headers.get("authorization") ?? "")?.[1];
-  if (!key) return reply("The Shortcut is missing your sync key. Copy one from Me, Apple Health.", 401);
+  if (!key) return reply("The Shortcut is missing your sync key. Copy one from Me > Connections > Apple Health.", 401);
 
   let body: { text?: unknown; meal_type?: unknown };
   try {
@@ -43,7 +43,7 @@ async function logFor(key: string, text: string, mealType: unknown) {
     .select("user_id")
     .eq("key_hash", await sha256Hex(key))
     .maybeSingle();
-  if (!owner) return reply("That sync key isn't valid any more. Copy a new one from Me, Apple Health.", 401);
+  if (!owner) return reply("That sync key isn't valid any more. Copy a new one from Me > Connections > Apple Health.", 401);
   const { data: user } = await db.auth.admin.getUserById(owner.user_id);
   if (!user.user?.email) return reply("Couldn't find your account.", 401);
 

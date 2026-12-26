@@ -597,6 +597,12 @@
   outline: 2px solid var(--foreground);
   outline-offset: 2px;
 }
+/* Me's category icons sit in square ruled cells. */
+[data-skin="raw"] .me-chip {
+  border-radius: 0;
+  border: 1px solid var(--raw-line);
+  background: transparent;
+}
 /* Buttons press flat instead of shrinking. */
 [data-skin="raw"] button:active {
   transform: none;

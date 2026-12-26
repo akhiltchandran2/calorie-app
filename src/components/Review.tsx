@@ -373,7 +373,7 @@ export default function Review({
       <span className="mt-1 block">
         {planChosen
           ? (mealScore.reasons[0] ?? `For ${PLAN_FOR[plan]}`)
-          : "Scored for maintaining. Pick your plan in Me."}
+          : "Scored for maintaining. Pick your plan in Me > Your plan."}
       </span>
     </button>
   );
