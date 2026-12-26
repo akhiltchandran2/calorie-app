@@ -25,6 +25,7 @@ import Skeleton from "@/components/ui/Skeleton";
 import MealPhoto from "@/components/ui/MealPhoto";
 import { rateMeal } from "@/lib/rating";
 import type { DayExtras } from "@/components/dayExtras";
+import { sleepShort } from "@/lib/sleep";
 import ProteinPace from "@/components/ProteinPace";
 import WaterCard from "@/components/WaterCard";
 import CaffeineCard from "@/components/CaffeineCard";
@@ -776,7 +777,7 @@ export default function VividDay({
                 icon="flame"
                 tone="green"
                 value={burnedKcal > 0 ? `${Math.round(burnedKcal)}` : "–"}
-                detail={burnedKcal > 0 ? "kcal burned" : "From Apple Health"}
+                detail={activityDetail(burnedKcal, extras?.sleepMin ?? null)}
                 onOpen={() => setTracker("activity")}
               />
               {isToday && fasting?.fasting_enabled ? (
@@ -1152,4 +1153,11 @@ function FastingTile({ settings, onOpen }: { settings: FastingSettings; onOpen: 
       onOpen={onOpen}
     />
   );
+}
+
+// The Activity tile's small line: what was burned, and last night's sleep when Health sent it.
+function activityDetail(burned: number, sleepMin: number | null) {
+  const slept = sleepMin ? `slept ${sleepShort(sleepMin)}` : "";
+  if (burned > 0) return slept ? `kcal burned · ${slept}` : "kcal burned";
+  return sleepMin ? `Slept ${sleepShort(sleepMin)}` : "From Apple Health";
 }

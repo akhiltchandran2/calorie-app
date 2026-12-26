@@ -1,7 +1,7 @@
 import type { Meal } from "@/lib/data";
 import type { MealType } from "@/components/ui/types";
 
-// Things the Minimal Today screen has that the Glow, Raw and Vivid layouts also show,
+// Things the Minimal Today screen has that the Raw and Vivid layouts also show,
 // in their own look. Today.tsx builds this once and hands it to whichever layout is on.
 export type DayExtras = {
   // Apple Health is linked: show a button that runs the sync shortcut.
@@ -20,6 +20,8 @@ export type DayExtras = {
   sharing: boolean;
   // Try loading the day again after an error.
   onRetry: () => void;
+  // Minutes asleep the night before the chosen day, from Apple Health, or null.
+  sleepMin: number | null;
   // Goes up when a meal is logged, so the layout can play its small success animation.
   celebrate: number;
 };

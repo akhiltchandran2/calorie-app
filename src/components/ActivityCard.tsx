@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { getActivity, type ActivityDay, type Workout } from "@/lib/data";
 import Icon from "@/components/ui/Icon";
 import CountUp from "@/components/ui/CountUp";
+import { sleepText } from "@/lib/sleep";
 
 // "9:02 PM" today, "yesterday 9:02 PM", else "12 Nov".
 function syncedText(iso: string) {
@@ -21,10 +22,23 @@ export const SYNC_SHORTCUT = `shortcuts://run-shortcut?name=${encodeURIComponent
 
 // Apple Health activity for one day, synced by the iOS Shortcut. Hidden until
 // there is something to show (or if Health sync is not set up).
-export default function ActivityCard({ day, start }: { day: string; start: Date }) {
-  const [data, setData] = useState<{ activity: ActivityDay | null; workouts: Workout[] } | null>(null);
+export default function ActivityCard({
+  day,
+  start,
+  demo,
+}: {
+  day: string;
+  start: Date;
+  // The preview page's sample data, so the card can be checked without a Health sync.
+  demo?: { activity: ActivityDay | null; workouts: Workout[] };
+}) {
+  const [data, setData] = useState<{ activity: ActivityDay | null; workouts: Workout[] } | null>(
+    demo ?? null,
+  );
+  const isDemo = !!demo;
 
   useEffect(() => {
+    if (isDemo) return;
     let live = true;
     const end = new Date(start);
     end.setDate(end.getDate() + 1);
@@ -40,7 +54,7 @@ export default function ActivityCard({ day, start }: { day: string; start: Date 
       live = false;
       document.removeEventListener("visibilitychange", onShow);
     };
-  }, [day, start]);
+  }, [day, start, isDemo]);
 
   const a = data?.activity;
   const workouts = data?.workouts ?? [];
@@ -52,7 +66,8 @@ export default function ActivityCard({ day, start }: { day: string; start: Date 
         { label: "Steps", value: a.steps, unit: "today" },
       ].filter((t): t is { label: string; value: number; unit: string } => t.value !== null)
     : [];
-  if (!data || (tiles.length === 0 && workouts.length === 0)) return null;
+  const sleep = a?.sleep_min ?? null;
+  if (!data || (tiles.length === 0 && workouts.length === 0 && sleep === null)) return null;
 
   const tile = (
     cls: string,
@@ -96,6 +111,19 @@ export default function ActivityCard({ day, start }: { day: string; start: Date 
       {tiles.length > 0 && (
         <div className={`grid gap-2.5 ${["", "grid-cols-1", "grid-cols-2", "grid-cols-3"][tiles.length]}`}>
           {tiles.map((t, i) => tile(i === 0 ? "mtile-2" : "mtile-3", t.label, t.value, t.unit, i * 80))}
+        </div>
+      )}
+      {sleep !== null && (
+        // The night before this day, from Apple Health's Sleep Analysis.
+        <div className="card flex min-h-16 items-center gap-3 p-3" aria-label={`Slept ${sleepText(sleep)} the night before`}>
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-surface-2">
+            <Icon name="moon" size={22} className="text-muted" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-bold">Sleep</span>
+            <span className="block text-xs text-muted">The night before</span>
+          </span>
+          <span className="shrink-0 text-lg font-black tabular-nums">{sleepText(sleep)}</span>
         </div>
       )}
       {workouts.map((w) => (

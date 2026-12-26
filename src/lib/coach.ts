@@ -156,6 +156,7 @@ export async function buildCoachContext(today: Date) {
       ? {
           active_kcal: activity.activity?.active_kcal ?? null,
           steps: activity.activity?.steps ?? null,
+          sleep_min: activity.activity?.sleep_min ?? null,
           workouts: activity.workouts.slice(0, 4).map((w) => ({
             name: String(w.name ?? "Workout").slice(0, 40),
             minutes: Math.round(Number(w.duration_min || 0)),

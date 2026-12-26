@@ -53,7 +53,6 @@ import MealPhoto from "@/components/ui/MealPhoto";
 import { useStickyColumn } from "@/lib/useStickyColumn";
 import WeekChart from "@/components/WeekChart";
 import ProteinPace from "@/components/ProteinPace";
-import GlowDay from "@/components/GlowDay";
 import RawDay from "@/components/RawDay";
 import VividDay from "@/components/VividDay";
 import type { DayExtras } from "@/components/dayExtras";
@@ -302,6 +301,7 @@ export default function Today({
   const [animatedKcal, setAnimatedKcal] = useState(0);
   // Active energy from Apple Health for the selected day; null when not synced.
   const [burned, setBurned] = useState<{ day: string; kcal: number } | null>(null);
+  const [sleep, setSleep] = useState<{ day: string; min: number } | null>(null);
   const [sharing, setSharing] = useState(false);
   const stripRef = useRef<HTMLElement>(null);
   const settleRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -433,11 +433,16 @@ export default function Today({
     const end = new Date(selected);
     end.setDate(end.getDate() + 1);
     getActivity(key, selected, end)
-      .then(
-        ({ activity }) =>
-          live && setBurned(activity?.active_kcal ? { day: key, kcal: activity.active_kcal } : null),
-      )
-      .catch(() => live && setBurned(null)); // Health sync not set up: no net line
+      .then(({ activity }) => {
+        if (!live) return;
+        setBurned(activity?.active_kcal ? { day: key, kcal: activity.active_kcal } : null);
+        setSleep(activity?.sleep_min ? { day: key, min: activity.sleep_min } : null);
+      })
+      .catch(() => {
+        if (!live) return;
+        setBurned(null); // Health sync not set up: no net line
+        setSleep(null);
+      });
     return () => {
       live = false;
     };
@@ -677,6 +682,7 @@ export default function Today({
     sharing,
     onRetry: () => void load(),
     celebrate,
+    sleepMin: sleep?.day === dayKey(selected) ? sleep.min : null,
   };
   return (
     // Phone: one column. iPad and wider: header and date strip across the
@@ -717,39 +723,6 @@ export default function Today({
         />
       ) : style === "vivid" ? (
         <VividDay
-          selected={selected}
-          onSelect={(date) => setSelected(startOfDay(date))}
-          week={week}
-          meals={meals}
-          goals={goals}
-          mealScores={mealScores}
-          loading={loading}
-          error={error}
-          overIsBad={overIsBad}
-          goalLabel={plan === "gain" ? "Target" : "Budget"}
-          burnedKcal={burnedKcal}
-          streak={streak}
-          suggestedType={suggestedType}
-          insightDays={insightDays}
-          avatar={avatar}
-          email={email}
-          onOpenMe={onOpenMe}
-          onOpenHistory={() => setHistoryOpen(true)}
-          onOpenMeal={(meal) => setDetail(meal)}
-          onSnap={onSnap}
-          onType={onType}
-          onAddMeal={onAddMeal}
-          onAskCoach={() => openCoach()}
-          onPlanMeals={() => setPlannerOpen(true)}
-          onLogged={(kcal) => {
-            snack(`Logged! ${Math.round(kcal)} kcal`);
-            void load({ quiet: true });
-          }}
-          plannedKey={plannedKey}
-          extras={extras}
-        />
-      ) : style === "glow" ? (
-        <GlowDay
           selected={selected}
           onSelect={(date) => setSelected(startOfDay(date))}
           week={week}
