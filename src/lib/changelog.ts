@@ -12,6 +12,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       "Each row shows where it stands at a glance, such as your calories and plan, your reminder times, your fasting window, your style and mode, whether Apple Health is linked and whether your share link is on.",
       "Tap a row to open its category on that setting, and tap Me at the top to go back. Search settings at the top finds any setting by name, like haptics, dark mode or sync key.",
       "Nothing moved out of the app and nothing was reset: every setting keeps its saved value. Export and What's new still work straight from the list.",
+      "Your profile is now one slim row: photo, email on one line, and a small pencil on the photo. Tap it to change or remove your photo.",
     ],
   },
   {
