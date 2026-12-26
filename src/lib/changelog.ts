@@ -16,6 +16,8 @@ export const CHANGELOG: ChangelogEntry[] = [
       "More nutrients opens fibre, sugar and sodium under your macros. The green ring now shows burned and net calories when you've burned some.",
       "If a day fails to load, Vivid shows a clear message with Retry instead of an empty day, and while it loads you see soft placeholders.",
       "Glow and Raw also get the Apple Health sync button and the 'same as yesterday' chips.",
+      "In Glow and Raw the streak is now a small flame and number beside the date, so the header fits with the new button. Tap it for the full streak.",
+      "If a day fails to load in Vivid, only the message and Retry show, so nothing reads as zero.",
     ],
   },
   {

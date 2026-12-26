@@ -238,9 +238,21 @@ export default function RawDay({
         </button>
         <div className="min-w-0 flex-1 px-3 py-2">
           <h1 className="truncate text-2xl font-black leading-none tracking-tight">{weekday}</h1>
-          <p className="raw-mono mt-1 truncate text-xs">
-            {dateLabel}
-            {streak > 0 ? ` · ${streak}-day streak` : ""}
+          <p className="raw-mono mt-1 flex items-center gap-1 text-xs">
+            <span className="truncate">{dateLabel}</span>
+            {streak > 0 && (
+              // Compact so the header fits beside its buttons; tap for the full streak.
+              <button
+                type="button"
+                onClick={extras?.onStreak}
+                aria-label={extras?.streakText ?? `${streak} day streak`}
+                className="inline-flex shrink-0 items-center gap-0.5 tabular-nums"
+              >
+                <span aria-hidden>·</span>
+                <Icon name="flame" size={12} filled className="ml-0.5" />
+                {streak}
+              </button>
+            )}
           </p>
         </div>
         {extras?.healthLinked && (
@@ -484,7 +496,10 @@ export default function RawDay({
           </button>
         </div>
         {extras && extras.repeatable.length > 0 && (
-          <div className="flex flex-wrap gap-2 border-b border-[var(--raw-line)] p-3" aria-label="Same as yesterday">
+          <div
+            className="flex flex-wrap gap-2 border-b border-[var(--raw-line)] p-3"
+            aria-label="Same as yesterday"
+          >
             {extras.repeatable.map(({ type, group, kcal }) => (
               <button
                 key={type}

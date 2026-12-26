@@ -249,7 +249,14 @@ export default function VividDay({
     onSelect(date);
   };
   const dayRating = useMemo(
-    () => (meals.length ? rateMeal(meals.flatMap((m) => m.meal_items), goals, "day") : null),
+    () =>
+      meals.length
+        ? rateMeal(
+            meals.flatMap((m) => m.meal_items),
+            goals,
+            "day",
+          )
+        : null,
     [meals, goals],
   );
 
@@ -418,402 +425,421 @@ export default function VividDay({
       ) : null}
 
       {/* Everything below the day pills fades up in turn when a day opens. */}
-      <div key={dayKey} className="appear flex flex-col gap-4">
-      {/* Calories. */}
-      <section className={`vivid-card p-5 ${popped ? "ring-pop" : ""}`} aria-label="Calories">
-        <div className="flex items-baseline justify-between gap-2">
-          <h2 className="text-lg font-semibold">Calories</h2>
-          <span className="text-sm text-muted">
-            {goalLabel} {goals.goal_kcal.toLocaleString()}
-          </span>
-        </div>
-        <p className="mt-1 flex items-baseline gap-2">
-          <span
-            className="vivid-num text-[64px] leading-none"
-            style={{ color: badOver ? "var(--danger)" : "var(--vivid-orange-text)" }}
-          >
-            {loading ? <Skeleton className="inline-block h-14 w-40 rounded-2xl align-middle" /> : <CountUp value={Math.round(day.kcal)} />}
-          </span>
-          <span className="text-base text-muted tabular-nums">/{goals.goal_kcal.toLocaleString()} kcal</span>
-        </p>
-        <div
-          className="mt-4 flex h-11 items-stretch gap-[3px]"
-          role="img"
-          aria-label={
-            over
-              ? `${Math.round(day.kcal)} of ${goals.goal_kcal} kcal eaten, ${Math.round(-left)} over`
-              : `${Math.round(day.kcal)} of ${goals.goal_kcal} kcal eaten`
-          }
-        >
-          {Array.from({ length: ticks }, (_, i) => {
-            const isOver = over && i >= ticks - overTicks;
-            return (
-              <span
-                key={i}
-                className="flex-1 rounded-full"
-                style={{
-                  background: isOver
-                    ? "var(--danger)"
-                    : i < shownFilled
-                      ? "var(--vivid-orange)"
-                      : "var(--vivid-track)",
-                }}
-              />
-            );
-          })}
-        </div>
-        <dl className="mt-4 grid grid-cols-3 gap-2">
-          {[
-            { label: "Protein", value: day.protein_g, delay: 90 },
-            { label: "Carbs", value: day.carbs_g, delay: 160 },
-            { label: "Fat", value: day.fat_g, delay: 230 },
-          ].map((m) => (
-            <div key={m.label}>
-              <dd className="text-xl font-semibold tabular-nums">
-                <CountUp value={Math.round(m.value)} delay={m.delay} /> g
-              </dd>
-              <dt className="text-sm text-muted">{m.label}</dt>
+      {error && !loading ? null : (
+        <div key={dayKey} className="appear flex flex-col gap-4">
+          {/* Calories. */}
+          <section className={`vivid-card p-5 ${popped ? "ring-pop" : ""}`} aria-label="Calories">
+            <div className="flex items-baseline justify-between gap-2">
+              <h2 className="text-lg font-semibold">Calories</h2>
+              <span className="text-sm text-muted">
+                {goalLabel} {goals.goal_kcal.toLocaleString()}
+              </span>
             </div>
-          ))}
-        </dl>
-        <button
-          type="button"
-          aria-expanded={moreNutrients}
-          onClick={() => {
-            play("toggle");
-            setMoreNutrients((v) => !v);
-          }}
-          className="mt-3 flex min-h-9 w-full items-center gap-2 text-sm font-semibold text-muted"
-        >
-          <span className="flex-1 text-left">More nutrients</span>
-          <Icon
-            name="chevron-down"
-            size={18}
-            className={`transition-transform ${moreNutrients ? "rotate-180" : ""}`}
-          />
-        </button>
-        {moreNutrients && (
-          <dl className="fade-up grid grid-cols-3 gap-2 pt-1 text-sm tabular-nums">
-            {[
-              { label: "Fibre", value: `${Math.round(day.fiber_g)} g` },
-              { label: "Sugar", value: `${Math.round(day.sugar_g)} g` },
-              { label: "Sodium", value: `${Math.round(day.sodium_mg).toLocaleString()} mg` },
-            ].map((n) => (
-              <div key={n.label}>
-                <dd className="font-semibold">{n.value}</dd>
-                <dt className="text-muted">{n.label}</dt>
-              </div>
-            ))}
-          </dl>
-        )}
-        {/* The two ways to log, under the number they change. */}
-        <div className="mt-5 grid grid-cols-[1fr_auto] gap-2">
-          <button
-            type="button"
-            onClick={() => onSnap(isToday ? suggestedType : undefined)}
-            className="flex h-14 items-center justify-between gap-2 rounded-full bg-[var(--foreground)] pl-5 pr-1.5 text-base font-semibold text-[var(--background)]"
-          >
-            <span className="truncate">{snapLabel}</span>
-            <span className="grid size-11 shrink-0 place-items-center rounded-full bg-[var(--vivid-lime)] text-[#151515]">
-              <Icon name="camera" size={22} />
-            </span>
-          </button>
-          <button
-            type="button"
-            onClick={() => onType(isToday ? suggestedType : undefined)}
-            className="inline-flex h-14 items-center gap-2 rounded-full bg-[var(--surface-2)] px-5 text-base font-semibold"
-          >
-            <Icon name="pencil" size={20} />
-            Type
-          </button>
-        </div>
-      </section>
-
-      {/* Two filled cards: what's left, and protein. */}
-      <div className="grid grid-cols-2 gap-3">
-        <LeftRing left={left} goal={goals.goal_kcal} burned={burnedKcal} eaten={day.kcal} loading={loading} />
-        <section className="vivid-orange flex flex-col rounded-[28px] p-4" aria-label="Protein">
-          <h2 className="text-base font-semibold">Protein</h2>
-          <p className="mt-auto pt-6">
-            <span className="vivid-num text-5xl leading-none">
-              <CountUp value={Math.round(day.protein_g)} delay={90} />
-            </span>
-            <span className="text-sm font-semibold"> /{goals.goal_protein_g} g</span>
-          </p>
-          <div className="mt-3 flex h-3 overflow-hidden rounded-full bg-black/10" aria-hidden>
-            <span
-              className="h-full rounded-full bg-[#151515] transition-[width] duration-700 motion-reduce:transition-none"
-              style={{ width: `${Math.min(1, day.protein_g / Math.max(1, goals.goal_protein_g)) * 100}%` }}
-            />
-            <span className="vivid-stripe-ink h-full flex-1" />
-          </div>
-          <p className="mt-2 text-sm font-semibold">
-            {day.protein_g >= goals.goal_protein_g
-              ? "Goal met"
-              : `${Math.round(goals.goal_protein_g - day.protein_g)} g to go`}
-          </p>
-        </section>
-      </div>
-      {isToday && <ProteinPace eaten={day.protein_g} goal={goals.goal_protein_g} />}
-
-      {/* The week as bars: past days striped, the chosen day solid. */}
-      <section className="vivid-card p-5" aria-label="This week">
-        <div className="flex items-baseline justify-between">
-          <h2 className="text-lg font-semibold">This week</h2>
-          <button
-            type="button"
-            onClick={() => setTracker("week")}
-            className="text-sm font-semibold text-muted"
-          >
-            {weekStats.loggedDays ? `${weekStats.avg.toLocaleString()} avg, last 7 days` : "Details"}
-          </button>
-        </div>
-        <div className="mt-4 grid h-36 grid-cols-7 items-end gap-2">
-          {week.map((w) => {
-            const date = new Date(`${w.date}T12:00`);
-            const on = w.date === dayKey;
-            const h = Math.max(0.06, w.kcal / weekMax);
-            const overDay = w.kcal > goals.goal_kcal;
-            return (
-              <button
-                key={w.date}
-                type="button"
-                onClick={() => pick(date)}
-                disabled={date > new Date() && w.date !== keyOf(new Date())}
-                aria-label={`${date.toLocaleDateString(undefined, { weekday: "long" })}, ${Math.round(w.kcal)} kcal`}
-                className="flex h-full flex-col items-center justify-end gap-1 disabled:opacity-40"
+            <p className="mt-1 flex items-baseline gap-2">
+              <span
+                className="vivid-num text-[64px] leading-none"
+                style={{ color: badOver ? "var(--danger)" : "var(--vivid-orange-text)" }}
               >
-                <span className={`shrink-0 text-[11px] tabular-nums ${on ? "font-semibold" : "text-muted"}`}>
-                  {w.kcal > 0 ? (w.kcal / 1000).toFixed(1) : ""}
-                </span>
-                {/* The bar gets the room left after its labels, so heights stay true to scale. */}
-                <span className="flex min-h-0 w-full flex-1 items-end">
+                {loading ? (
+                  <Skeleton className="inline-block h-14 w-40 rounded-2xl align-middle" />
+                ) : (
+                  <CountUp value={Math.round(day.kcal)} />
+                )}
+              </span>
+              <span className="text-base text-muted tabular-nums">
+                /{goals.goal_kcal.toLocaleString()} kcal
+              </span>
+            </p>
+            <div
+              className="mt-4 flex h-11 items-stretch gap-[3px]"
+              role="img"
+              aria-label={
+                over
+                  ? `${Math.round(day.kcal)} of ${goals.goal_kcal} kcal eaten, ${Math.round(-left)} over`
+                  : `${Math.round(day.kcal)} of ${goals.goal_kcal} kcal eaten`
+              }
+            >
+              {Array.from({ length: ticks }, (_, i) => {
+                const isOver = over && i >= ticks - overTicks;
+                return (
                   <span
-                    className={`vivid-grow w-full rounded-xl ${on || w.kcal <= 0 ? "" : "vivid-stripe"}`}
+                    key={i}
+                    className="flex-1 rounded-full"
                     style={{
-                      height: `${h * 100}%`,
-                      background: on
-                        ? overDay
-                          ? "var(--danger)"
-                          : "var(--vivid-orange)"
-                        : w.kcal <= 0
-                          ? "var(--vivid-track)"
-                          : undefined,
+                      background: isOver
+                        ? "var(--danger)"
+                        : i < shownFilled
+                          ? "var(--vivid-orange)"
+                          : "var(--vivid-track)",
                     }}
                   />
-                </span>
-                <span className={`shrink-0 text-xs ${on ? "font-semibold" : "text-muted"}`}>
-                  {date.toLocaleDateString(undefined, { weekday: "narrow" })}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-        <p className="mt-2 text-xs text-muted">Thousand kcal a day. Tap a day to open it.</p>
-      </section>
-
-      {/* Meals as cards. */}
-      <section aria-label="Your day" className="flex flex-col gap-3">
-        <div className="flex items-center gap-2 px-1">
-          <h2 className="text-2xl font-semibold tracking-tight">Meals</h2>
-          {!loading && dayRating && (
-            <span className="text-sm">
-              <span className="sr-only">Day score</span>
-              <RatingChip rating={dayRating} full />
-            </span>
-          )}
-          <span className="flex-1" />
-          {!loading && meals.length > 0 && extras && (
+                );
+              })}
+            </div>
+            <dl className="mt-4 grid grid-cols-3 gap-2">
+              {[
+                { label: "Protein", value: day.protein_g, delay: 90 },
+                { label: "Carbs", value: day.carbs_g, delay: 160 },
+                { label: "Fat", value: day.fat_g, delay: 230 },
+              ].map((m) => (
+                <div key={m.label}>
+                  <dd className="text-xl font-semibold tabular-nums">
+                    <CountUp value={Math.round(m.value)} delay={m.delay} /> g
+                  </dd>
+                  <dt className="text-sm text-muted">{m.label}</dt>
+                </div>
+              ))}
+            </dl>
             <button
               type="button"
-              onClick={extras.onShare}
-              disabled={extras.sharing}
-              aria-label="Share day"
-              className="grid size-11 place-items-center rounded-full bg-[var(--surface)] disabled:opacity-50"
+              aria-expanded={moreNutrients}
+              onClick={() => {
+                play("toggle");
+                setMoreNutrients((v) => !v);
+              }}
+              className="mt-3 flex min-h-9 w-full items-center gap-2 text-sm font-semibold text-muted"
             >
-              <Icon name="share" size={19} />
+              <span className="flex-1 text-left">More nutrients</span>
+              <Icon
+                name="chevron-down"
+                size={18}
+                className={`transition-transform ${moreNutrients ? "rotate-180" : ""}`}
+              />
             </button>
-          )}
-          <button
-            type="button"
-            onClick={onAddMeal}
-            aria-label="Add a meal"
-            className="grid size-11 place-items-center rounded-full bg-[var(--surface)]"
-          >
-            <Icon name="plus" size={20} />
-          </button>
-        </div>
-        {extras && extras.repeatable.length > 0 && (
-          <div className="flex flex-wrap gap-2" aria-label="Same as yesterday">
-            {extras.repeatable.map(({ type, group, kcal }) => (
-              <button
-                key={type}
-                type="button"
-                disabled={extras.repeating !== null}
-                onClick={() => extras.onRepeat(type, group)}
-                className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[var(--surface)] pl-1.5 pr-4 text-sm font-semibold disabled:opacity-50"
-              >
-                <span className="grid size-8 place-items-center rounded-full bg-[var(--vivid-lime)] text-[#151515]">
-                  <Icon name="refresh" size={15} />
-                </span>
-                {extras.repeating === type ? "Logging…" : `Same ${type} as yesterday`}
-                <span className="tabular-nums text-muted">{Math.round(kcal)}</span>
-              </button>
-            ))}
-          </div>
-        )}
-        {loading ? (
-          <div className="flex flex-col gap-3" aria-busy>
-            <Skeleton className="h-36 w-full rounded-[28px]" />
-            <Skeleton className="h-36 w-full rounded-[28px]" />
-          </div>
-        ) : events.length === 0 ? (
-          <p className="vivid-card px-5 py-6 text-base">
-            Nothing logged on this day.
-            {isToday && <span className="text-muted"> Snap or type your first meal above.</span>}
-          </p>
-        ) : (
-          <ol className="flex flex-col gap-3">
-            {events.map((e, i) => (
-              <li key={e.kind === "meal" ? e.meal.id : e.drink.id} className="flex flex-col gap-3">
-                {i === nowIndex && <NowPill />}
-                {e.kind === "meal" ? (
-                  <MealCard
-                    meal={e.meal}
-                    score={mealScores.get(e.meal)}
-                    goalKcal={goals.goal_kcal}
-                    onOpen={() => onOpenMeal(e.meal)}
-                  />
-                ) : (
-                  <DrinkPill drink={e.drink} onOpen={() => setTracker("caffeine")} />
-                )}
-              </li>
-            ))}
-            {isToday && nowIndex === -1 && (
-              <li>
-                <NowPill />
-              </li>
+            {moreNutrients && (
+              <dl className="fade-up grid grid-cols-3 gap-2 pt-1 text-sm tabular-nums">
+                {[
+                  { label: "Fibre", value: `${Math.round(day.fiber_g)} g` },
+                  { label: "Sugar", value: `${Math.round(day.sugar_g)} g` },
+                  { label: "Sodium", value: `${Math.round(day.sodium_mg).toLocaleString()} mg` },
+                ].map((n) => (
+                  <div key={n.label}>
+                    <dd className="font-semibold">{n.value}</dd>
+                    <dt className="text-muted">{n.label}</dt>
+                  </div>
+                ))}
+              </dl>
             )}
-          </ol>
-        )}
-      </section>
+            {/* The two ways to log, under the number they change. */}
+            <div className="mt-5 grid grid-cols-[1fr_auto] gap-2">
+              <button
+                type="button"
+                onClick={() => onSnap(isToday ? suggestedType : undefined)}
+                className="flex h-14 items-center justify-between gap-2 rounded-full bg-[var(--foreground)] pl-5 pr-1.5 text-base font-semibold text-[var(--background)]"
+              >
+                <span className="truncate">{snapLabel}</span>
+                <span className="grid size-11 shrink-0 place-items-center rounded-full bg-[var(--vivid-lime)] text-[#151515]">
+                  <Icon name="camera" size={22} />
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onType(isToday ? suggestedType : undefined)}
+                className="inline-flex h-14 items-center gap-2 rounded-full bg-[var(--surface-2)] px-5 text-base font-semibold"
+              >
+                <Icon name="pencil" size={20} />
+                Type
+              </button>
+            </div>
+          </section>
 
-      {/* Trackers: rounded tiles, a few filled in colour. */}
-      <section aria-label="Trackers">
-        <h2 className="mb-3 px-1 text-2xl font-semibold tracking-tight">Trackers</h2>
-        <div className="grid grid-cols-2 gap-3">
-          <Tile
-            label="Water"
-            icon="water"
-            value={
-              water && water.day === dayKey
-                ? `${(water.ml / 1000).toLocaleString(undefined, { maximumFractionDigits: 1 })} L`
-                : "–"
-            }
-            detail={
-              water && water.day === dayKey
-                ? `of ${(water.goal / 1000).toLocaleString(undefined, { maximumFractionDigits: 1 })} L`
-                : "Add a glass"
-            }
-            pct={water && water.day === dayKey ? water.ml / Math.max(1, water.goal) : 0}
-            onOpen={() => setTracker("water")}
-            quick={
-              isToday ? { label: "Add a 250 ml glass of water", onClick: () => void quickWater() } : undefined
-            }
-          />
-          <Tile
-            label="Caffeine"
-            icon="flash"
-            tone={caffeineMg > CAFFEINE_LIMIT_MG ? "danger" : "lime"}
-            value={`${caffeineMg} mg`}
-            detail={caffeineMg > CAFFEINE_LIMIT_MG ? "Over the limit" : `of ${CAFFEINE_LIMIT_MG} mg`}
-            pct={caffeineMg / CAFFEINE_LIMIT_MG}
-            onOpen={() => setTracker("caffeine")}
-            quick={
-              isToday && lastDrink
-                ? {
-                    label: `Add ${lastDrink.drink} again, ${lastDrink.mg} mg`,
-                    onClick: () => void quickDrink(),
-                  }
-                : undefined
-            }
-          />
-          <Tile
-            label="Activity"
-            icon="flame"
-            tone="green"
-            value={burnedKcal > 0 ? `${Math.round(burnedKcal)}` : "–"}
-            detail={burnedKcal > 0 ? "kcal burned" : "From Apple Health"}
-            onOpen={() => setTracker("activity")}
-          />
-          {isToday && fasting?.fasting_enabled ? (
-            <FastingTile settings={fasting} onOpen={() => setTracker("fasting")} />
-          ) : (
-            <Tile
-              label="Vitamins"
-              icon="shield"
-              value={micro ? `${micro.pct}%` : "–"}
-              detail={micro ? `${micro.label}, lowest so far` : "Iron, calcium and more"}
-              onOpen={() => setTracker("micros")}
+          {/* Two filled cards: what's left, and protein. */}
+          <div className="grid grid-cols-2 gap-3">
+            <LeftRing
+              left={left}
+              goal={goals.goal_kcal}
+              burned={burnedKcal}
+              eaten={day.kcal}
+              loading={loading}
+            />
+            <section className="vivid-orange flex flex-col rounded-[28px] p-4" aria-label="Protein">
+              <h2 className="text-base font-semibold">Protein</h2>
+              <p className="mt-auto pt-6">
+                <span className="vivid-num text-5xl leading-none">
+                  <CountUp value={Math.round(day.protein_g)} delay={90} />
+                </span>
+                <span className="text-sm font-semibold"> /{goals.goal_protein_g} g</span>
+              </p>
+              <div className="mt-3 flex h-3 overflow-hidden rounded-full bg-black/10" aria-hidden>
+                <span
+                  className="h-full rounded-full bg-[#151515] transition-[width] duration-700 motion-reduce:transition-none"
+                  style={{
+                    width: `${Math.min(1, day.protein_g / Math.max(1, goals.goal_protein_g)) * 100}%`,
+                  }}
+                />
+                <span className="vivid-stripe-ink h-full flex-1" />
+              </div>
+              <p className="mt-2 text-sm font-semibold">
+                {day.protein_g >= goals.goal_protein_g
+                  ? "Goal met"
+                  : `${Math.round(goals.goal_protein_g - day.protein_g)} g to go`}
+              </p>
+            </section>
+          </div>
+          {isToday && <ProteinPace eaten={day.protein_g} goal={goals.goal_protein_g} />}
+
+          {/* The week as bars: past days striped, the chosen day solid. */}
+          <section className="vivid-card p-5" aria-label="This week">
+            <div className="flex items-baseline justify-between">
+              <h2 className="text-lg font-semibold">This week</h2>
+              <button
+                type="button"
+                onClick={() => setTracker("week")}
+                className="text-sm font-semibold text-muted"
+              >
+                {weekStats.loggedDays ? `${weekStats.avg.toLocaleString()} avg, last 7 days` : "Details"}
+              </button>
+            </div>
+            <div className="mt-4 grid h-36 grid-cols-7 items-end gap-2">
+              {week.map((w) => {
+                const date = new Date(`${w.date}T12:00`);
+                const on = w.date === dayKey;
+                const h = Math.max(0.06, w.kcal / weekMax);
+                const overDay = w.kcal > goals.goal_kcal;
+                return (
+                  <button
+                    key={w.date}
+                    type="button"
+                    onClick={() => pick(date)}
+                    disabled={date > new Date() && w.date !== keyOf(new Date())}
+                    aria-label={`${date.toLocaleDateString(undefined, { weekday: "long" })}, ${Math.round(w.kcal)} kcal`}
+                    className="flex h-full flex-col items-center justify-end gap-1 disabled:opacity-40"
+                  >
+                    <span
+                      className={`shrink-0 text-[11px] tabular-nums ${on ? "font-semibold" : "text-muted"}`}
+                    >
+                      {w.kcal > 0 ? (w.kcal / 1000).toFixed(1) : ""}
+                    </span>
+                    {/* The bar gets the room left after its labels, so heights stay true to scale. */}
+                    <span className="flex min-h-0 w-full flex-1 items-end">
+                      <span
+                        className={`vivid-grow w-full rounded-xl ${on || w.kcal <= 0 ? "" : "vivid-stripe"}`}
+                        style={{
+                          height: `${h * 100}%`,
+                          background: on
+                            ? overDay
+                              ? "var(--danger)"
+                              : "var(--vivid-orange)"
+                            : w.kcal <= 0
+                              ? "var(--vivid-track)"
+                              : undefined,
+                        }}
+                      />
+                    </span>
+                    <span className={`shrink-0 text-xs ${on ? "font-semibold" : "text-muted"}`}>
+                      {date.toLocaleDateString(undefined, { weekday: "narrow" })}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            <p className="mt-2 text-xs text-muted">Thousand kcal a day. Tap a day to open it.</p>
+          </section>
+
+          {/* Meals as cards. */}
+          <section aria-label="Your day" className="flex flex-col gap-3">
+            <div className="flex items-center gap-2 px-1">
+              <h2 className="text-2xl font-semibold tracking-tight">Meals</h2>
+              {!loading && dayRating && (
+                <span className="text-sm">
+                  <span className="sr-only">Day score</span>
+                  <RatingChip rating={dayRating} full />
+                </span>
+              )}
+              <span className="flex-1" />
+              {!loading && meals.length > 0 && extras && (
+                <button
+                  type="button"
+                  onClick={extras.onShare}
+                  disabled={extras.sharing}
+                  aria-label="Share day"
+                  className="grid size-11 place-items-center rounded-full bg-[var(--surface)] disabled:opacity-50"
+                >
+                  <Icon name="share" size={19} />
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onAddMeal}
+                aria-label="Add a meal"
+                className="grid size-11 place-items-center rounded-full bg-[var(--surface)]"
+              >
+                <Icon name="plus" size={20} />
+              </button>
+            </div>
+            {extras && extras.repeatable.length > 0 && (
+              <div className="flex flex-wrap gap-2" aria-label="Same as yesterday">
+                {extras.repeatable.map(({ type, group, kcal }) => (
+                  <button
+                    key={type}
+                    type="button"
+                    disabled={extras.repeating !== null}
+                    onClick={() => extras.onRepeat(type, group)}
+                    className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[var(--surface)] pl-1.5 pr-4 text-sm font-semibold disabled:opacity-50"
+                  >
+                    <span className="grid size-8 place-items-center rounded-full bg-[var(--vivid-lime)] text-[#151515]">
+                      <Icon name="refresh" size={15} />
+                    </span>
+                    {extras.repeating === type ? "Logging…" : `Same ${type} as yesterday`}
+                    <span className="tabular-nums text-muted">{Math.round(kcal)}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+            {loading ? (
+              <div className="flex flex-col gap-3" aria-busy>
+                <Skeleton className="h-36 w-full rounded-[28px]" />
+                <Skeleton className="h-36 w-full rounded-[28px]" />
+              </div>
+            ) : events.length === 0 ? (
+              <p className="vivid-card px-5 py-6 text-base">
+                Nothing logged on this day.
+                {isToday && <span className="text-muted"> Snap or type your first meal above.</span>}
+              </p>
+            ) : (
+              <ol className="flex flex-col gap-3">
+                {events.map((e, i) => (
+                  <li key={e.kind === "meal" ? e.meal.id : e.drink.id} className="flex flex-col gap-3">
+                    {i === nowIndex && <NowPill />}
+                    {e.kind === "meal" ? (
+                      <MealCard
+                        meal={e.meal}
+                        score={mealScores.get(e.meal)}
+                        goalKcal={goals.goal_kcal}
+                        onOpen={() => onOpenMeal(e.meal)}
+                      />
+                    ) : (
+                      <DrinkPill drink={e.drink} onOpen={() => setTracker("caffeine")} />
+                    )}
+                  </li>
+                ))}
+                {isToday && nowIndex === -1 && (
+                  <li>
+                    <NowPill />
+                  </li>
+                )}
+              </ol>
+            )}
+          </section>
+
+          {/* Trackers: rounded tiles, a few filled in colour. */}
+          <section aria-label="Trackers">
+            <h2 className="mb-3 px-1 text-2xl font-semibold tracking-tight">Trackers</h2>
+            <div className="grid grid-cols-2 gap-3">
+              <Tile
+                label="Water"
+                icon="water"
+                value={
+                  water && water.day === dayKey
+                    ? `${(water.ml / 1000).toLocaleString(undefined, { maximumFractionDigits: 1 })} L`
+                    : "–"
+                }
+                detail={
+                  water && water.day === dayKey
+                    ? `of ${(water.goal / 1000).toLocaleString(undefined, { maximumFractionDigits: 1 })} L`
+                    : "Add a glass"
+                }
+                pct={water && water.day === dayKey ? water.ml / Math.max(1, water.goal) : 0}
+                onOpen={() => setTracker("water")}
+                quick={
+                  isToday
+                    ? { label: "Add a 250 ml glass of water", onClick: () => void quickWater() }
+                    : undefined
+                }
+              />
+              <Tile
+                label="Caffeine"
+                icon="flash"
+                tone={caffeineMg > CAFFEINE_LIMIT_MG ? "danger" : "lime"}
+                value={`${caffeineMg} mg`}
+                detail={caffeineMg > CAFFEINE_LIMIT_MG ? "Over the limit" : `of ${CAFFEINE_LIMIT_MG} mg`}
+                pct={caffeineMg / CAFFEINE_LIMIT_MG}
+                onOpen={() => setTracker("caffeine")}
+                quick={
+                  isToday && lastDrink
+                    ? {
+                        label: `Add ${lastDrink.drink} again, ${lastDrink.mg} mg`,
+                        onClick: () => void quickDrink(),
+                      }
+                    : undefined
+                }
+              />
+              <Tile
+                label="Activity"
+                icon="flame"
+                tone="green"
+                value={burnedKcal > 0 ? `${Math.round(burnedKcal)}` : "–"}
+                detail={burnedKcal > 0 ? "kcal burned" : "From Apple Health"}
+                onOpen={() => setTracker("activity")}
+              />
+              {isToday && fasting?.fasting_enabled ? (
+                <FastingTile settings={fasting} onOpen={() => setTracker("fasting")} />
+              ) : (
+                <Tile
+                  label="Vitamins"
+                  icon="shield"
+                  value={micro ? `${micro.pct}%` : "–"}
+                  detail={micro ? `${micro.label}, lowest so far` : "Iron, calcium and more"}
+                  onOpen={() => setTracker("micros")}
+                />
+              )}
+              {isToday && fasting?.fasting_enabled && (
+                <Tile
+                  label="Vitamins"
+                  icon="shield"
+                  value={micro ? `${micro.pct}%` : "–"}
+                  detail={micro ? `${micro.label}, lowest so far` : "Iron, calcium and more"}
+                  onOpen={() => setTracker("micros")}
+                />
+              )}
+              <Tile
+                label="Insights"
+                icon="sparkle"
+                tone="orange"
+                wide={!(isToday && fasting?.fasting_enabled)}
+                value={
+                  weekStats.trend === null
+                    ? "–"
+                    : `${weekStats.trend > 0 ? "+" : weekStats.trend < 0 ? "−" : ""}${Math.abs(weekStats.trend)}%`
+                }
+                detail={weekStats.trend === null ? "After 2 logged days" : "kcal vs last week"}
+                onOpen={() => setTracker("insights")}
+              />
+            </div>
+          </section>
+
+          {isToday && !loading && (
+            <FitsToday
+              kcalLeft={left}
+              proteinLeft={goals.goal_protein_g - day.protein_g}
+              mealType={suggestedType}
+              onLogged={onLogged}
             />
           )}
-          {isToday && fasting?.fasting_enabled && (
-            <Tile
-              label="Vitamins"
-              icon="shield"
-              value={micro ? `${micro.pct}%` : "–"}
-              detail={micro ? `${micro.label}, lowest so far` : "Iron, calcium and more"}
-              onOpen={() => setTracker("micros")}
-            />
-          )}
-          <Tile
-            label="Insights"
-            icon="sparkle"
-            tone="orange"
-            wide={!(isToday && fasting?.fasting_enabled)}
-            value={
-              weekStats.trend === null
-                ? "–"
-                : `${weekStats.trend > 0 ? "+" : weekStats.trend < 0 ? "−" : ""}${Math.abs(weekStats.trend)}%`
-            }
-            detail={weekStats.trend === null ? "After 2 logged days" : "kcal vs last week"}
-            onOpen={() => setTracker("insights")}
-          />
+          <PlannedMeals key={`planned-${dayKey}-${plannedKey}`} day={dayKey} onLogged={onLogged} />
+
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={onAskCoach}
+              className="flex h-14 items-center justify-between gap-2 rounded-full bg-[var(--foreground)] pl-5 pr-1.5 font-semibold text-[var(--background)]"
+            >
+              Ask coach
+              <span className="grid size-11 place-items-center rounded-full bg-[var(--vivid-lime)] text-[#151515]">
+                <Icon name="sparkle" size={20} />
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={onPlanMeals}
+              className="inline-flex h-14 items-center justify-center gap-2 rounded-full bg-[var(--surface)] font-semibold"
+            >
+              <Icon name="calendar" size={20} />
+              Plan meals
+            </button>
+          </div>
         </div>
-      </section>
-
-      {isToday && !loading && (
-        <FitsToday
-          kcalLeft={left}
-          proteinLeft={goals.goal_protein_g - day.protein_g}
-          mealType={suggestedType}
-          onLogged={onLogged}
-        />
       )}
-      <PlannedMeals key={`planned-${dayKey}-${plannedKey}`} day={dayKey} onLogged={onLogged} />
-
-      <div className="grid grid-cols-2 gap-2">
-        <button
-          type="button"
-          onClick={onAskCoach}
-          className="flex h-14 items-center justify-between gap-2 rounded-full bg-[var(--foreground)] pl-5 pr-1.5 font-semibold text-[var(--background)]"
-        >
-          Ask coach
-          <span className="grid size-11 place-items-center rounded-full bg-[var(--vivid-lime)] text-[#151515]">
-            <Icon name="sparkle" size={20} />
-          </span>
-        </button>
-        <button
-          type="button"
-          onClick={onPlanMeals}
-          className="inline-flex h-14 items-center justify-center gap-2 rounded-full bg-[var(--surface)] font-semibold"
-        >
-          <Icon name="calendar" size={20} />
-          Plan meals
-        </button>
-      </div>
-
-      </div>
 
       <Sheet
         open={tracker !== null}

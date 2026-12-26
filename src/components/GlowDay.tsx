@@ -239,14 +239,31 @@ export default function GlowDay({
           <h1 className="truncate text-2xl font-black leading-tight tracking-tight">
             {isToday ? "Today" : selected.toLocaleDateString(undefined, { weekday: "long" })}
           </h1>
-          <p className="text-sm text-muted">
+          <p className="flex items-center gap-1 text-sm text-muted">
             {selected.toLocaleDateString(undefined, { day: "numeric", month: "long" })}
-            {streak > 0 ? ` · ${streak}-day streak` : ""}
+            {streak > 0 && (
+              // Compact so the header fits beside its buttons; tap for the full streak.
+              <button
+                type="button"
+                onClick={extras?.onStreak}
+                aria-label={extras?.streakText ?? `${streak} day streak`}
+                className="inline-flex shrink-0 items-center gap-0.5 tabular-nums"
+              >
+                <span aria-hidden>·</span>
+                <Icon name="flame" size={14} filled className="ml-0.5" />
+                {streak}
+              </button>
+            )}
           </p>
         </div>
         {extras?.healthLinked && (
           // Runs the Apple Health shortcut; Activity reloads when the app comes back.
-          <a href={extras.syncHref} aria-label="Sync Apple Health now" className="icon-btn" onClick={() => haptic()}>
+          <a
+            href={extras.syncHref}
+            aria-label="Sync Apple Health now"
+            className="icon-btn"
+            onClick={() => haptic()}
+          >
             <Icon name="refresh" />
           </a>
         )}
