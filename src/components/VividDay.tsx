@@ -193,6 +193,13 @@ export default function VividDay({
     const trend = loggedDays >= 2 && before ? Math.round(((avg - before) / before) * 100) : null;
     return { loggedDays, avg: Math.round(avg), trend };
   }, [insightDays]);
+  // The week's average matches its bars: logged days of the week shown, up to today,
+  // the same way Minimal's week chart counts it.
+  const weekAvg = useMemo(() => {
+    const todayKey = keyOf(new Date());
+    const logged = week.filter((d) => d.kcal > 0 && d.date <= todayKey);
+    return logged.length ? Math.round(logged.reduce((n, d) => n + d.kcal, 0) / logged.length) : null;
+  }, [week]);
   const drinks = useMemo(() => (caffeine.day === dayKey ? caffeine.list : []), [caffeine, dayKey]);
   // Meal drinks (a chai with breakfast) count toward the total; the timeline already
   // shows them inside their meal, so only card drinks get their own timeline node.
@@ -587,7 +594,7 @@ export default function VividDay({
                 onClick={() => setTracker("week")}
                 className="text-sm font-semibold text-muted"
               >
-                {weekStats.loggedDays ? `${weekStats.avg.toLocaleString()} avg, last 7 days` : "Details"}
+                {weekAvg !== null ? `Avg ${weekAvg.toLocaleString()} kcal` : "Details"}
               </button>
             </div>
             <div className="mt-4 grid h-36 grid-cols-7 items-end gap-2">
