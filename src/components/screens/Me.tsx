@@ -983,7 +983,7 @@ export default function Me({
               setPhotoMenu(false);
               fileInput.current?.click();
             }}
-            className="btn-secondary min-h-12 w-full gap-2"
+            className="btn-secondary flex min-h-12 w-full items-center justify-center gap-2"
           >
             <Icon name="camera" size={18} />
             {avatarUrl ? "Change photo" : "Add a photo"}
@@ -995,7 +995,7 @@ export default function Me({
                 setPhotoMenu(false);
                 void deleteAvatar();
               }}
-              className="btn-secondary min-h-12 w-full gap-2 text-danger"
+              className="btn-secondary flex min-h-12 w-full items-center justify-center gap-2 text-danger"
             >
               <Icon name="trash" size={18} />
               Remove photo
