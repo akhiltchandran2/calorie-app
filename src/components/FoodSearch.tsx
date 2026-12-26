@@ -63,7 +63,8 @@ export default function FoodSearch({
   const [autoState, setAutoState] = useState<"idle" | "checking" | "failed">("idle");
 
   const query = value.trim();
-  const showAi = query.length >= 2;
+  // With the automatic check the AI row goes: the list only offers saved and known foods.
+  const showAi = query.length >= 2 && !autoCheck;
   const rowCount = results.length + (showAi ? 1 : 0);
 
   useEffect(() => {
@@ -150,6 +151,7 @@ export default function FoodSearch({
     const name = query.toLowerCase();
     if (skipAutoCheck || name.length < 3 || name === lastChecked.current) return;
     const timer = window.setTimeout(() => {
+      if (name === lastChecked.current) return; // a pick in the meantime wins
       // One of your own foods with exactly this name: use it, no AI call needed.
       const own = results.find((r) => r.source === "history" && r.name.trim().toLowerCase() === name);
       if (own) {
@@ -172,6 +174,13 @@ export default function FoodSearch({
   }
 
   function onKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
+    // Return with nothing highlighted checks the name now instead of waiting.
+    if (e.key === "Enter" && autoCheck && active < 0 && query.length >= 2 && !estimating) {
+      e.preventDefault();
+      setOpen(false);
+      void estimate(true);
+      return;
+    }
     if (e.key === "Enter" && onAi && active < 0 && showAi && !estimating) {
       e.preventDefault();
       void estimate();
@@ -192,7 +201,7 @@ export default function FoodSearch({
     }
   }
 
-  const expanded = open && showAi;
+  const expanded = open && (autoCheck ? results.length > 0 : showAi);
   return (
     <div className="relative min-w-0 flex-1">
       <input
@@ -248,7 +257,10 @@ export default function FoodSearch({
           aria-label="Food suggestions"
           // Keep focus in the input so tapping a row doesn't blur and close the list first.
           onMouseDown={(e) => e.preventDefault()}
-          className="absolute left-0 top-full z-30 mt-2 w-[min(22rem,calc(100vw-4rem))] max-h-72 overflow-y-auto rounded-2xl bg-surface p-1 shadow-xl ring-1 ring-black/5 dark:ring-white/10"
+          className={`absolute left-0 top-full z-30 mt-2 max-h-72 overflow-y-auto rounded-2xl bg-surface p-1 shadow-xl ring-1 ring-black/5 dark:ring-white/10 ${
+            // In an item card: from the name to the card's inner edge, never past it.
+            autoCheck ? "-right-16" : "w-[min(22rem,calc(100vw-4rem))]"
+          }`}
         >
           {results.map((food, i) => (
             <li
@@ -278,19 +290,21 @@ export default function FoodSearch({
               Searching…
             </li>
           )}
-          <li
-            id={`${listId}-${results.length}`}
-            role="option"
-            aria-selected={active === results.length}
-            aria-disabled={estimating}
-            onClick={() => !estimating && void estimate()}
-            className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-xl px-3 py-2 text-brand ${active === results.length ? "bg-surface-2" : ""}`}
-          >
-            <Icon name="target" size={18} className="shrink-0" />
-            <span className="min-w-0 flex-1 truncate text-sm font-semibold">
-              {estimating ? "Estimating…" : aiLabel(query)}
-            </span>
-          </li>
+          {showAi && (
+            <li
+              id={`${listId}-${results.length}`}
+              role="option"
+              aria-selected={active === results.length}
+              aria-disabled={estimating}
+              onClick={() => !estimating && void estimate()}
+              className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-xl px-3 py-2 text-brand ${active === results.length ? "bg-surface-2" : ""}`}
+            >
+              <Icon name="target" size={18} className="shrink-0" />
+              <span className="min-w-0 flex-1 truncate text-sm font-semibold">
+                {estimating ? "Estimating…" : aiLabel(query)}
+              </span>
+            </li>
+          )}
         </ul>
       )}
     </div>
