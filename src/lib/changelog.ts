@@ -18,6 +18,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       "Glow and Raw also get the Apple Health sync button and the 'same as yesterday' chips.",
       "In Glow and Raw the streak is now a small flame and number beside the date, so the header fits with the new button. Tap it for the full streak.",
       "If a day fails to load in Vivid, only the message and Retry show, so nothing reads as zero.",
+      "The week's average now comes from the days its bars show, up to today, as in Minimal. Before, Vivid, Glow and Raw averaged the last 7 days, which could differ from the bars when the week started on a Monday or you looked at an older week.",
     ],
   },
   {
