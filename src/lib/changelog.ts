@@ -6,6 +6,17 @@ export type ChangelogEntry = { date: string; title: string; items: string[] };
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-26",
+    title: "Sleep from Apple Health",
+    items: [
+      "Snap & Track can now keep last night's sleep from Apple Health. It shows as a Sleep row on the Activity card, and as 'slept 7h 20m' on the Activity tile in Vivid and Raw.",
+      "Sleep is kept on the day you woke up. Sleep from your Watch and iPhone that overlaps is counted once, and time in bed or awake isn't counted.",
+      "Running the sync again for the same night replaces the value instead of adding to it.",
+      "The coach can use your sleep when it matters, such as for energy, cravings, caffeine or training days, and makes no medical claims.",
+      "It needs the new version of the Sync to Snap & Track shortcut, which also reads Sleep. Your old shortcut keeps syncing steps and calories as before.",
+    ],
+  },
+  {
+    date: "2026-12-26",
     title: "Edits check themselves",
     items: [
       "Rename a food while editing a meal and the meal's title follows it. Change Warm rice water to Butter milk and the title becomes Butter milk. Two foods read as Rice and sambar, more as Rice, sambar and 2 more.",
