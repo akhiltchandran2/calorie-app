@@ -136,7 +136,13 @@ export default function Preview() {
   if (params.get("screen") === "me")
     return (
       <div className="mx-auto w-[390px] max-w-full">
-        <Me initialSection={(params.get("section") as MeSection | null) ?? undefined} />
+        <Me
+          initialSection={(params.get("section") as MeSection | null) ?? undefined}
+          demo={{
+            email: "priya.ramachandran.workouts@example.com",
+            avatarUrl: params.get("nophoto") ? null : DEMO_PHOTO,
+          }}
+        />
       </div>
     );
   if (params.get("screen") === "review")
@@ -259,3 +265,8 @@ function previewExtras(meals: Meal[], failed: boolean): DayExtras {
     celebrate: 0,
   };
 }
+
+// A made-up profile photo for the preview: a soft gradient with a simple face shape.
+const DEMO_PHOTO = `data:image/svg+xml;utf8,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6c28b"/><stop offset="1" stop-color="#e07a5f"/></linearGradient></defs><rect width="96" height="96" fill="url(#g)"/><circle cx="48" cy="38" r="16" fill="#5b3a29"/><path d="M18 96c4-20 16-30 30-30s26 10 30 30z" fill="#3d5a80"/></svg>',
+)}`;

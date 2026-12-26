@@ -109,7 +109,14 @@ type MeStatus = {
   shared?: boolean;
 };
 
-export default function Me({ initialSection }: { initialSection?: Section } = {}) {
+export default function Me({
+  initialSection,
+  demo,
+}: {
+  initialSection?: Section;
+  // The preview page's made-up account, so long emails and photos can be checked.
+  demo?: { email: string; avatarUrl: string | null };
+} = {}) {
   const sounds = usePref("sounds");
   const soundInSilent = usePref("soundInSilent");
   const haptics = usePref("haptics");
@@ -118,7 +125,7 @@ export default function Me({ initialSection }: { initialSection?: Section } = {}
   const [theme, setTheme] = useTheme();
   const [style, setStyle] = useStyle();
   const [accent, setAccent] = useAccent();
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(demo?.email ?? "");
   const [goals, setGoals] = useState<Goals>(DEFAULT_GOALS);
   const [draft, setDraft] = useState<Goals>(DEFAULT_GOALS);
   const [loading, setLoading] = useState(true);
@@ -128,8 +135,9 @@ export default function Me({ initialSection }: { initialSection?: Section } = {}
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const [error, setError] = useState("");
   useSnackError(error);
-  const [avatarUrl, setAvatarUrl] = useState<string | null | undefined>(undefined); // undefined: loading
+  const [avatarUrl, setAvatarUrl] = useState<string | null | undefined>(demo ? demo.avatarUrl : undefined); // undefined: loading
   const [avatarBusy, setAvatarBusy] = useState(false);
+  const [photoMenu, setPhotoMenu] = useState(false);
   const [avatarError, setAvatarError] = useState("");
   useSnackError(avatarError);
   const [modelOpen, setModelOpen] = useState(false);
@@ -164,7 +172,7 @@ export default function Me({ initialSection }: { initialSection?: Section } = {}
     void Promise.all([supabase.auth.getUser(), getGoals()])
       .then(([auth, g]) => {
         if (active) {
-          setEmail(auth.data.user?.email ?? "");
+          if (!demo) setEmail(auth.data.user?.email ?? "");
           setGoals(g);
           setDraft(g);
         }
@@ -179,14 +187,16 @@ export default function Me({ initialSection }: { initialSection?: Section } = {}
       active = false;
     };
   }, []);
+  const isDemo = !!demo;
   useEffect(() => {
+    if (isDemo) return;
     void getAvatarUrl()
       .then(setAvatarUrl)
       .catch(() => {
         setAvatarUrl(null);
         setAvatarError("Couldn't load your photo.");
       });
-  }, []);
+  }, [isDemo]);
 
   const macroCalories = goals.goal_protein_g * 4 + goals.goal_carbs_g * 4 + goals.goal_fat_g * 9;
   const draftMacroCalories = draft.goal_protein_g * 4 + draft.goal_carbs_g * 4 + draft.goal_fat_g * 9;
@@ -829,52 +839,51 @@ export default function Me({ initialSection }: { initialSection?: Section } = {}
             <h1 className="text-[34px] font-black leading-tight tracking-tight">Me</h1>
           </header>
 
-          <section aria-label="Profile" className="card flex min-h-[92px] flex-wrap items-center gap-4 p-4">
+          {/* One slim row. The photo's actions live in a small sheet so long emails don't wrap the card. */}
+          <section aria-label="Profile" className="card overflow-hidden">
             <input
               ref={fileInput}
               type="file"
               accept="image/*"
               className="sr-only"
+              tabIndex={-1}
               onChange={(e) => changeAvatar(e.target.files?.[0])}
             />
             <button
               type="button"
-              onClick={() => fileInput.current?.click()}
+              onClick={() => {
+                feedback("tap");
+                setPhotoMenu(true);
+              }}
               disabled={avatarBusy}
-              aria-label="Change photo"
-              className="relative flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-full bg-brand/15 text-xl font-black text-brand"
+              aria-label={`${email || "Your account"}. ${avatarUrl ? "Change or remove photo" : "Add a photo"}`}
+              className="flex min-h-[72px] w-full items-center gap-3 px-4 py-3 text-left"
             >
-              <Avatar url={avatarUrl} initial={avatar} />
-              {avatarBusy && (
-                <span
-                  aria-label="Uploading photo"
-                  className="absolute inset-0 flex items-center justify-center bg-black/40 text-white"
-                >
-                  <span className="size-6 animate-spin rounded-full border-2 border-current border-r-transparent" />
+              <span className="relative size-12 shrink-0">
+                <span className="flex size-full items-center justify-center overflow-hidden rounded-full bg-brand/15 text-lg font-black text-brand">
+                  <Avatar url={avatarUrl} initial={avatar} />
                 </span>
-              )}
+                {avatarBusy ? (
+                  <span className="absolute inset-0 flex items-center justify-center rounded-full bg-black/40 text-white">
+                    <span className="size-5 animate-spin rounded-full border-2 border-current border-r-transparent" />
+                  </span>
+                ) : (
+                  <span
+                    aria-hidden
+                    className="absolute -bottom-0.5 -right-0.5 grid size-5 place-items-center rounded-full bg-[var(--foreground)] text-[var(--background)] ring-2 ring-[var(--surface)]"
+                  >
+                    <Icon name={avatarUrl ? "pencil" : "camera"} size={11} />
+                  </span>
+                )}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-semibold">{email || "Your account"}</span>
+                <span className="mt-0.5 block truncate text-sm text-muted">
+                  {avatarUrl ? "Change or remove photo" : "Add a photo"}
+                </span>
+              </span>
+              <Icon name="chevron" size={18} className="shrink-0 text-muted" />
             </button>
-            <div className="min-w-0">
-              <p className="truncate font-bold">{email || "Your account"}</p>
-              <button
-                type="button"
-                onClick={() => fileInput.current?.click()}
-                disabled={avatarBusy}
-                className="mt-0.5 min-h-11 text-left text-sm text-muted"
-              >
-                Change photo
-              </button>
-            </div>
-            {avatarUrl && (
-              <button
-                type="button"
-                onClick={() => void deleteAvatar()}
-                disabled={avatarBusy}
-                className="ml-auto min-h-11 px-1 text-sm text-muted"
-              >
-                Remove photo
-              </button>
-            )}
           </section>
 
           <label className="relative block">
@@ -964,6 +973,34 @@ export default function Me({ initialSection }: { initialSection?: Section } = {}
               </ul>
             </section>
           ))}
+        </div>
+      </Sheet>
+      <Sheet open={photoMenu} onClose={() => setPhotoMenu(false)} title="Profile photo">
+        <div className="flex flex-col gap-2 pb-2">
+          <button
+            type="button"
+            onClick={() => {
+              setPhotoMenu(false);
+              fileInput.current?.click();
+            }}
+            className="btn-secondary min-h-12 w-full gap-2"
+          >
+            <Icon name="camera" size={18} />
+            {avatarUrl ? "Change photo" : "Add a photo"}
+          </button>
+          {avatarUrl && (
+            <button
+              type="button"
+              onClick={() => {
+                setPhotoMenu(false);
+                void deleteAvatar();
+              }}
+              className="btn-secondary min-h-12 w-full gap-2 text-danger"
+            >
+              <Icon name="trash" size={18} />
+              Remove photo
+            </button>
+          )}
         </div>
       </Sheet>
       <Sheet open={editorOpen} onClose={() => setEditorOpen(false)} title="Edit daily goals">
