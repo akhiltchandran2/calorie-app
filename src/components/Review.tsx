@@ -661,7 +661,7 @@ export default function Review({
           value={shownTitle}
           onChange={(e) => editTitle(e.target.value)}
           placeholder="Add food"
-          className="w-56 bg-transparent text-center text-lg font-bold outline-none"
+          className="min-w-0 flex-1 truncate bg-transparent px-2 text-center text-lg font-bold outline-none"
         />
         {onDiscard ? (
           <button onClick={discard} className="btn-ghost" aria-label="Discard photo without logging">
@@ -1061,8 +1061,17 @@ export function titleFromNames(names: string[]) {
   const cap = (n: string) => n.charAt(0).toUpperCase() + n.slice(1);
   const rest = list.slice(1).map((n) => (/^[A-Z]{2,}/.test(n) ? n : n.charAt(0).toLowerCase() + n.slice(1)));
   if (list.length === 1) return cap(list[0]);
-  if (list.length === 2) return `${cap(list[0])} and ${rest[0]}`;
-  return `${cap(list[0])}, ${rest[0]} and ${list.length - 2} more`;
+  const full =
+    list.length === 2 ? `${cap(list[0])} and ${rest[0]}` : `${cap(list[0])}, ${rest[0]} and ${list.length - 2} more`;
+  if (full.length <= TITLE_FIT) return full;
+  // Too long for the header: keep "and N more" whole and shorten the first name.
+  const more = ` and ${list.length - 1} more`;
+  const first = cap(list[0]);
+  const room = TITLE_FIT - more.length;
+  return (first.length <= room ? first : `${first.slice(0, room - 1).trimEnd()}…`) + more;
 }
+
+// About what the title field shows on a phone in one line.
+const TITLE_FIT = 28;
 
 const sameTitle = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
