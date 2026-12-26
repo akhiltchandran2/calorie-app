@@ -230,22 +230,21 @@ export default function FoodSearch({
         className={className}
       />
       {autoCheck && autoState !== "idle" && (
-        // Sits over the end of the field, so the row never jumps.
-        <span className="absolute inset-y-0 right-0 flex items-center bg-surface pl-2" aria-live="polite">
+        // A small mark over the end of the field, so the row never moves and the name stays readable.
+        <span className="absolute inset-y-0 right-0 flex items-center bg-surface pl-1" aria-live="polite">
           {autoState === "checking" ? (
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted">
-              <span className="size-3.5 animate-spin rounded-full border-2 border-current border-r-transparent" />
-              Checking
+            <span role="status" aria-label="Checking with AI" className="grid size-8 place-items-center text-muted">
+              <span className="size-4 animate-spin rounded-full border-2 border-current border-r-transparent" />
             </span>
           ) : (
             <button
               type="button"
+              aria-label="Check failed. Check again"
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => void estimate(true)}
-              className="inline-flex min-h-8 items-center gap-1 rounded-full px-2 text-xs font-semibold text-danger"
+              className="grid size-8 place-items-center rounded-full text-danger"
             >
-              <Icon name="refresh" size={13} />
-              Retry check
+              <Icon name="refresh" size={18} />
             </button>
           )}
         </span>
