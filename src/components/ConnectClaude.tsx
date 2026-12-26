@@ -118,7 +118,7 @@ export default function ConnectClaude() {
           ) : (
             <label className="flex flex-col gap-2">
               <span className="text-sm">
-                Open Snap &amp; Track, go to <strong>Me → Claude</strong>, tap <strong>Get approval code</strong>,
+                Open Snap &amp; Track, go to <strong>Me → Connections → Claude</strong>, tap <strong>Get approval code</strong>,
                 and paste it here.
               </span>
               <textarea

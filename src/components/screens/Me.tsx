@@ -7,6 +7,9 @@ import {
   DEFAULT_GOALS,
   getGoals,
   getAvatarUrl,
+  getReminderSettings,
+  hasHealthKey,
+  type ReminderSettings,
   removeAvatar,
   updateGoals,
   uploadAvatar,
@@ -15,10 +18,12 @@ import {
 import AvatarCropper from "@/components/AvatarCropper";
 import { AI_MODELS } from "@/lib/models";
 import { usePref, setPref, getPref } from "@/lib/prefs";
-import { haptic, play } from "@/lib/feedback";
+import { feedback, haptic, play } from "@/lib/feedback";
+import { getFastingSettings, type FastingSettings as FastingSettingsData } from "@/lib/fasting";
+import { getShareLink } from "@/lib/share";
 import { supabase } from "@/lib/supabase";
 import { ACCENTS, useAccent, useStyle, useTheme, type StylePref, type ThemePref } from "@/lib/theme";
-import Icon from "@/components/ui/Icon";
+import Icon, { type IconName } from "@/components/ui/Icon";
 import Sheet from "@/components/ui/Sheet";
 import Skeleton from "@/components/ui/Skeleton";
 import WeightCard from "@/components/WeightCard";
@@ -33,7 +38,6 @@ import { exportCsv } from "@/lib/export";
 import { snack, useSnackError } from "@/lib/snackbar";
 import { getAvailableModels } from "@/lib/api";
 import Avatar from "@/components/ui/Avatar";
-import { useStickyColumn } from "@/lib/useStickyColumn";
 
 const FIELDS: { key: keyof Goals; label: string; min: number; max: number }[] = [
   { key: "goal_kcal", label: "Daily calories", min: 500, max: 10000 },
@@ -83,13 +87,34 @@ const THEME_OPTIONS: { value: ThemePref; label: string }[] = [
   { value: "dark", label: "Dark" },
 ];
 
-export default function Me() {
+export type MeSection = Section;
+type Section = "plan" | "day" | "look" | "ai" | "connect";
+type MeRow = {
+  id: string;
+  icon: IconName;
+  title: string;
+  detail: string;
+  // Shown in amber: something here still needs setting up.
+  attention?: boolean;
+  section?: Section;
+  anchor?: string;
+  action?: () => void;
+  busy?: boolean;
+  keywords?: string;
+};
+type MeStatus = {
+  health?: boolean;
+  reminders?: ReminderSettings;
+  fasting?: FastingSettingsData | null;
+  shared?: boolean;
+};
+
+export default function Me({ initialSection }: { initialSection?: Section } = {}) {
   const sounds = usePref("sounds");
   const soundInSilent = usePref("soundInSilent");
   const haptics = usePref("haptics");
   const motion = usePref("motion");
   const aiModel = usePref("aiModel");
-  const stickyColumn = useStickyColumn<HTMLDivElement>();
   const [theme, setTheme] = useTheme();
   const [style, setStyle] = useStyle();
   const [accent, setAccent] = useAccent();
@@ -250,351 +275,692 @@ export default function Me() {
     if (key === "haptics" && value) haptic(15);
   };
 
-  return (
-    // Phone: one column. iPad and wider: profile, goals, weight and reminders
-    // on the left; settings on the right.
-    <main className="appear mx-auto flex w-full max-w-lg flex-1 flex-col gap-5 px-4 pb-[calc(7.5rem+env(safe-area-inset-bottom))] pt-8 md:grid md:max-w-5xl md:grid-cols-2 md:content-start md:items-start md:gap-x-8 md:px-8">
-      <header className="flex items-center justify-between md:col-span-2">
-        <h1 className="text-[34px] font-black leading-tight tracking-tight">Me</h1>
-        <button type="button" onClick={openEditor} aria-label="Edit goals" className="icon-btn">
-          <Icon name="settings" size={21} />
-        </button>
-      </header>
+  const [page, setPage] = useState<{ id: Section; anchor: string | null } | null>(
+    initialSection ? { id: initialSection, anchor: null } : null,
+  );
+  const section = page?.id ?? null;
+  const [query, setQuery] = useState("");
+  const [status, setStatus] = useState<MeStatus>({});
+  const openSection = (id: Section, anchor?: string) => {
+    setQuery("");
+    setPage({ id, anchor: anchor ?? null });
+  };
+  // Opening a page lands on the setting that was tapped; going back starts at the top.
+  useEffect(() => {
+    const id = page?.anchor;
+    const frame = requestAnimationFrame(() => {
+      const el = id ? document.getElementById(id) : null;
+      if (el) el.scrollIntoView({ block: "start" });
+      else window.scrollTo({ top: 0 });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [page]);
+  // Live details for the hub's rows, read again each time you come back to it.
+  useEffect(() => {
+    if (section) return;
+    let live = true;
+    void Promise.allSettled([
+      hasHealthKey(),
+      getReminderSettings(),
+      getFastingSettings(),
+      getShareLink(),
+    ]).then(([health, reminders, fasting, share]) => {
+      if (!live) return;
+      setStatus({
+        health: health.status === "fulfilled" ? health.value : undefined,
+        reminders: reminders.status === "fulfilled" ? reminders.value : undefined,
+        fasting: fasting.status === "fulfilled" ? fasting.value : undefined,
+        shared: share.status === "fulfilled" ? share.value.exists : undefined,
+      });
+    });
+    return () => {
+      live = false;
+    };
+  }, [section]);
+  // Me is a hub of categories, after Command Center's Settings. Each row shows a live
+  // detail and opens its category's page at that setting.
+  const sectionTitle: Record<Section, string> = {
+    plan: "Your plan",
+    day: "Your day",
+    look: "Look and feel",
+    ai: "AI",
+    connect: "Connections",
+  };
+  const clockLabel = (time: string) => {
+    const [h, m] = time.split(":").map(Number);
+    return new Date(2000, 0, 1, h, m).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  };
+  const reminderDetail = !status.reminders
+    ? "Meal reminders and an evening recap"
+    : status.reminders.reminders_enabled
+      ? status.reminders.reminder_times.length
+        ? status.reminders.reminder_times.map(clockLabel).join(", ")
+        : "On"
+      : "Off";
+  const fastingDetail =
+    status.fasting === undefined
+      ? "Your eating window"
+      : status.fasting?.fasting_enabled
+        ? `Eat ${clockLabel(status.fasting.eating_start)} to ${clockLabel(status.fasting.eating_end)}`
+        : "Off";
+  const onOff = (label: string, on: boolean) => `${label} ${on ? "on" : "off"}`;
+  const groups: { title: string; rows: MeRow[] }[] = [
+    {
+      title: "Your plan",
+      rows: [
+        {
+          id: "goals",
+          icon: "target",
+          title: "Goals and plan",
+          detail: loading
+            ? "Daily calories and macros"
+            : planChosen
+              ? `${goals.goal_kcal.toLocaleString()} kcal · ${PLAN_LABEL[plan]}`
+              : "Pick your plan",
+          attention: !loading && !planChosen,
+          section: "plan",
+          anchor: "me-goals",
+          keywords: "calories macros protein carbs fat cut bulk maintain edit daily",
+        },
+        {
+          id: "smart",
+          icon: "sparkle",
+          title: "Smart target",
+          detail: "Suggests a goal from your weight trend",
+          section: "plan",
+          anchor: "me-smart",
+          keywords: "tdee adjust maintenance",
+        },
+        {
+          id: "weight",
+          icon: "scales",
+          title: "Weight",
+          detail: "Log it and see your trend",
+          section: "plan",
+          anchor: "me-weight",
+          keywords: "kg body scale",
+        },
+      ],
+    },
+    {
+      title: "Your day",
+      rows: [
+        {
+          id: "reminders",
+          icon: "bell",
+          title: "Meal reminders",
+          detail: reminderDetail,
+          section: "day",
+          anchor: "me-reminders",
+          keywords: "notifications push recap evening",
+        },
+        {
+          id: "fasting",
+          icon: "timer",
+          title: "Fasting window",
+          detail: fastingDetail,
+          section: "day",
+          anchor: "me-fasting",
+          keywords: "intermittent 16:8 eating window",
+        },
+      ],
+    },
+    {
+      title: "Look and feel",
+      rows: [
+        {
+          id: "appearance",
+          icon: "palette",
+          title: "Appearance",
+          detail: `${STYLE_OPTIONS.find((o) => o.value === style)?.label ?? "Style"} · ${
+            THEME_OPTIONS.find((o) => o.value === theme)?.label ?? "Mode"
+          }`,
+          section: "look",
+          anchor: "me-appearance",
+          keywords: "style theme dark light mode accent colour color minimal glow raw vivid classic",
+        },
+        {
+          id: "feel",
+          icon: "speaker",
+          title: "Sounds, haptics and motion",
+          detail: [onOff("Sounds", sounds), onOff("Haptics", haptics), onOff("Animations", motion)].join(
+            " · ",
+          ),
+          section: "look",
+          anchor: "me-feel",
+          keywords: "vibration silent animation reduce motion sound",
+        },
+      ],
+    },
+    {
+      title: "AI",
+      rows: [
+        {
+          id: "model",
+          icon: "brain",
+          title: "AI model",
+          detail: AI_MODELS.find((m) => m.id === aiModel)?.label ?? "Auto",
+          section: "ai",
+          anchor: "me-model",
+          keywords: "gemini photo analysis estimates",
+        },
+        {
+          id: "privacy",
+          icon: "shield",
+          title: "Privacy",
+          detail: "How your photos are analysed",
+          section: "ai",
+          anchor: "me-privacy",
+          keywords: "google data free tier",
+        },
+      ],
+    },
+    {
+      title: "Connections",
+      rows: [
+        {
+          id: "health",
+          icon: "heartbeat",
+          title: "Apple Health",
+          detail:
+            status.health === undefined
+              ? "Active calories, steps and exercise"
+              : status.health
+                ? "Linked"
+                : "Not linked yet",
+          section: "connect",
+          anchor: "me-health",
+          keywords: "sync shortcut key steps active energy workouts",
+        },
+        {
+          id: "claude",
+          icon: "plugs",
+          title: "Claude",
+          detail: "Let Claude see and log your meals",
+          section: "connect",
+          anchor: "me-claude",
+          keywords: "mcp connector duet approval code",
+        },
+        {
+          id: "cc",
+          icon: "link",
+          title: "Command Center",
+          detail: "Calories left and protein in your day",
+          section: "connect",
+          anchor: "me-cc",
+          keywords: "token",
+        },
+        {
+          id: "share",
+          icon: "share",
+          title: "Share with someone",
+          detail:
+            status.shared === undefined
+              ? "A read-only link to your day"
+              : status.shared
+                ? "Link is on"
+                : "Off",
+          section: "connect",
+          anchor: "me-share",
+          keywords: "link coach trainer friend",
+        },
+        {
+          id: "shortcuts",
+          icon: "camera",
+          title: "Shortcuts",
+          detail: "Snap a meal, or log one with Siri",
+          section: "connect",
+          anchor: "me-shortcuts",
+          keywords: "siri home screen lock screen",
+        },
+      ],
+    },
+    {
+      title: "Your data",
+      rows: [
+        {
+          id: "export",
+          icon: "download",
+          title: "Export my data (CSV)",
+          detail: exporting ? "Preparing your export…" : "Download all logged food items",
+          action: () => void exportData(),
+          busy: exporting,
+          keywords: "csv download backup",
+        },
+        {
+          id: "whatsnew",
+          icon: "recent",
+          title: "What's new",
+          detail: CHANGELOG[0].title,
+          action: () => setWhatsNewOpen(true),
+          keywords: "changelog updates release notes",
+        },
+      ],
+    },
+  ];
+  const q = query.trim().toLowerCase();
+  const matches = q
+    ? groups
+        .flatMap((g) => g.rows)
+        .filter((r) => `${r.title} ${r.detail} ${r.keywords ?? ""}`.toLowerCase().includes(q))
+    : [];
+  const pick = (row: MeRow) => {
+    feedback("tap");
+    if (row.action) row.action();
+    else if (row.section) openSection(row.section, row.anchor);
+  };
 
-      <div ref={stickyColumn} className="appear flex sticky-column min-w-0 flex-col gap-5">
-        <section aria-label="Profile" className="card flex min-h-[92px] flex-wrap items-center gap-4 p-4">
-          <input
-            ref={fileInput}
-            type="file"
-            accept="image/*"
-            className="sr-only"
-            onChange={(e) => changeAvatar(e.target.files?.[0])}
-          />
-          <button
-            type="button"
-            onClick={() => fileInput.current?.click()}
-            disabled={avatarBusy}
-            aria-label="Change photo"
-            className="relative flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-full bg-brand/15 text-xl font-black text-brand"
-          >
-            <Avatar url={avatarUrl} initial={avatar} />
-            {avatarBusy && (
-              <span
-                aria-label="Uploading photo"
-                className="absolute inset-0 flex items-center justify-center bg-black/40 text-white"
-              >
-                <span className="size-6 animate-spin rounded-full border-2 border-current border-r-transparent" />
-              </span>
-            )}
-          </button>
-          <div className="min-w-0">
-            <p className="truncate font-bold">{email || "Your account"}</p>
+  return (
+    <main className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-5 px-4 pb-[calc(7.5rem+env(safe-area-inset-bottom))] pt-8 md:max-w-2xl md:px-8">
+      {section ? (
+        <div key={section} className="appear flex min-w-0 flex-col gap-5">
+          <header className="flex flex-col items-start gap-1">
+            <button
+              type="button"
+              onClick={() => {
+                feedback("tap");
+                setPage(null);
+              }}
+              className="-ml-2 inline-flex min-h-11 items-center gap-1 px-2 text-sm font-semibold text-muted"
+            >
+              <Icon name="chevron-left" size={18} />
+              Me
+            </button>
+            <h1 className="text-[34px] font-black leading-tight tracking-tight">{sectionTitle[section]}</h1>
+          </header>
+
+          {section === "plan" && (
+            <>
+              <div id="me-goals" className="scroll-mt-4">
+                <section aria-label="Daily goal summary" className="card space-y-4 p-5">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <p className="text-sm font-semibold text-muted">Daily calorie goal</p>
+                      {loading ? (
+                        <Skeleton className="mt-2 h-10 w-36" />
+                      ) : (
+                        <>
+                          <p className="mt-1 text-4xl font-black tracking-tight tabular-nums">
+                            {goals.goal_kcal.toLocaleString()}{" "}
+                            <span className="text-base font-bold text-muted">kcal</span>
+                          </p>
+                          <p className="mt-1 text-sm text-muted">
+                            {planChosen ? `Plan: ${PLAN_LABEL[plan]}` : "Pick your plan in Edit goals"}
+                          </p>
+                        </>
+                      )}
+                    </div>
+                    {!loading && (
+                      <button
+                        onClick={openEditor}
+                        className="btn-outline min-h-11 shrink-0 gap-2 px-3 text-sm"
+                      >
+                        <Icon name="pencil" size={18} /> Edit goals
+                      </button>
+                    )}
+                  </div>
+                  {!loading && (
+                    <div
+                      className="flex h-2.5 overflow-hidden rounded-full bg-surface-2"
+                      role="img"
+                      aria-label={`Macro calorie split: ${MACROS.map((macro) => {
+                        const grams = goals[macro.key];
+                        const percent = macroCalories
+                          ? Math.round((grams * macro.kcalPerGram * 100) / macroCalories)
+                          : 0;
+                        return `${macro.label} ${percent}%`;
+                      }).join(", ")}`}
+                    >
+                      {MACROS.map((macro) => {
+                        const grams = goals[macro.key];
+                        const percent = macroCalories ? (grams * macro.kcalPerGram * 100) / macroCalories : 0;
+                        return (
+                          <span
+                            key={macro.key}
+                            style={{ width: `${percent}%`, backgroundColor: macro.color }}
+                          />
+                        );
+                      })}
+                    </div>
+                  )}
+                  <div className="grid grid-cols-3 gap-2">
+                    {MACROS.map((macro) => {
+                      const grams = goals[macro.key];
+                      const percent = macroCalories
+                        ? Math.round((grams * macro.kcalPerGram * 100) / macroCalories)
+                        : 0;
+                      return (
+                        <div key={macro.key} className="min-w-0 rounded-2xl bg-surface-2 px-2 py-3">
+                          <p className="flex items-center justify-center gap-1.5 text-xs font-bold">
+                            <span
+                              aria-hidden="true"
+                              className="size-2 shrink-0 rounded-full"
+                              style={{ backgroundColor: macro.color }}
+                            />
+                            {macro.label}
+                          </p>
+                          {loading ? (
+                            <Skeleton className="mx-auto mt-2 h-6 w-14" />
+                          ) : (
+                            <>
+                              <p className="mt-2 text-center text-xl font-extrabold tabular-nums">
+                                {grams} g
+                              </p>
+                              <p className="text-center text-xs font-semibold text-muted tabular-nums">
+                                {percent}% kcal
+                              </p>
+                            </>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </section>
+              </div>
+              <div id="me-smart" className="scroll-mt-4">
+                <SmartTarget goals={goals} onGoals={setGoals} />
+              </div>
+              <div id="me-weight" className="scroll-mt-4">
+                <WeightCard />
+              </div>
+            </>
+          )}
+
+          {section === "day" && (
+            <>
+              <div id="me-reminders" className="scroll-mt-4">
+                <Reminders />
+              </div>
+              <div id="me-fasting" className="scroll-mt-4">
+                <FastingSettings />
+              </div>
+            </>
+          )}
+
+          {section === "look" && (
+            <>
+              <div id="me-appearance" className="scroll-mt-4">
+                <SettingsGroup title="Appearance">
+                  <div className="space-y-4 px-4 py-4">
+                    <Segmented label="Style" value={style} options={STYLE_OPTIONS} onChange={setStyle} />
+                    {style !== "classic" && style !== "raw" && style !== "vivid" && (
+                      <div>
+                        <p className="mb-1.5 px-1 text-sm font-semibold">Accent</p>
+                        <div role="radiogroup" aria-label="Accent color" className="flex gap-3 px-1">
+                          {ACCENTS.map((name) => (
+                            <button
+                              key={name}
+                              type="button"
+                              role="radio"
+                              aria-checked={accent === name}
+                              aria-label={name.charAt(0).toUpperCase() + name.slice(1)}
+                              onClick={() => setAccent(name)}
+                              className={`flex h-11 w-11 items-center justify-center rounded-full ring-offset-2 ring-offset-surface transition ${
+                                accent === name ? "ring-2 ring-foreground" : ""
+                              }`}
+                              style={{ background: ACCENT_SWATCH[name] }}
+                            >
+                              {accent === name && <Icon name="check" size={18} className="text-white" />}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                    <Segmented label="Mode" value={theme} options={THEME_OPTIONS} onChange={setTheme} />
+                    <p className="px-1 text-xs text-muted">
+                      System follows your phone&apos;s light or dark setting.
+                    </p>
+                  </div>
+                </SettingsGroup>
+              </div>
+              <div id="me-feel" className="scroll-mt-4">
+                <SettingsGroup title="Sounds, haptics and motion">
+                  <SettingSwitch
+                    title="Sounds"
+                    value={sounds}
+                    onChange={(value) => togglePref("sounds", value)}
+                  />
+                  {sounds && (
+                    <SettingSwitch
+                      title="Play in silent mode"
+                      value={soundInSilent}
+                      detail="iPhone: plays even with the silent switch on, briefly lowering music"
+                      onChange={(value) => togglePref("soundInSilent", value)}
+                    />
+                  )}
+                  <SettingSwitch
+                    title="Haptics"
+                    value={haptics}
+                    detail="iPhone: needs iOS 18 or later"
+                    onChange={(value) => togglePref("haptics", value)}
+                  />
+                  <SettingSwitch
+                    title="Animations"
+                    value={motion}
+                    detail="Counts and appear effects"
+                    onChange={(value) => togglePref("motion", value)}
+                  />
+                </SettingsGroup>
+              </div>
+            </>
+          )}
+
+          {section === "ai" && (
+            <>
+              <div id="me-model" className="scroll-mt-4">
+                <SettingsGroup title="AI model">
+                  <button
+                    type="button"
+                    onClick={() => setModelOpen(true)}
+                    className="flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left"
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-semibold">AI model</span>
+                      <span className="mt-0.5 block text-sm text-muted">
+                        {AI_MODELS.find((m) => m.id === aiModel)?.label}
+                      </span>
+                    </span>
+                    <Icon name="chevron" size={18} />
+                  </button>
+                  <p className="px-4 pb-4 text-sm text-muted">
+                    Used for photo analysis, describing meals, estimates and tips. Falls back to Auto if the
+                    chosen model is busy.
+                  </p>
+                </SettingsGroup>
+              </div>
+              <div id="me-privacy" className="scroll-mt-4">
+                <SettingsGroup title="Privacy">
+                  <div className="flex items-start gap-3 px-4 py-4">
+                    <span className="mt-0.5 text-muted">
+                      <Icon name="shield" size={20} />
+                    </span>
+                    <div>
+                      <p className="font-semibold">Privacy</p>
+                      <p className="mt-1 text-sm leading-relaxed text-muted">
+                        Photos are analyzed by Google Gemini on the free tier. Free-tier data may be used by
+                        Google to improve its products.
+                      </p>
+                    </div>
+                  </div>
+                </SettingsGroup>
+              </div>
+            </>
+          )}
+
+          {section === "connect" && (
+            <>
+              <div id="me-health" className="scroll-mt-4">
+                <AppleHealth />
+              </div>
+              <div id="me-claude" className="scroll-mt-4">
+                <ClaudeConnector />
+              </div>
+              <div id="me-cc" className="scroll-mt-4">
+                <CommandCenter />
+              </div>
+              <div id="me-share" className="scroll-mt-4">
+                <ShareLink />
+              </div>
+              <div id="me-shortcuts" className="scroll-mt-4">
+                <SettingsGroup title="Shortcuts">
+                  <SettingsRow
+                    icon="camera"
+                    title="Snap a Meal Shortcut"
+                    detail="Opens the camera from your Home Screen or Lock Screen. Opens in Safari, so sign in there once."
+                    onClick={() => window.location.assign("/snap-a-meal.shortcut")}
+                  />
+                  <SettingsRow
+                    icon="mic"
+                    title="Log a Meal with Siri"
+                    detail="Say “Hey Siri, Log a Meal” and tell it what you ate. Paste your Apple Health sync key when Shortcuts asks."
+                    onClick={() => window.location.assign("/log-a-meal.shortcut")}
+                  />
+                </SettingsGroup>
+              </div>
+            </>
+          )}
+        </div>
+      ) : (
+        <div className="appear flex min-w-0 flex-col gap-5">
+          <header className="flex items-center justify-between">
+            <h1 className="text-[34px] font-black leading-tight tracking-tight">Me</h1>
+          </header>
+
+          <section aria-label="Profile" className="card flex min-h-[92px] flex-wrap items-center gap-4 p-4">
+            <input
+              ref={fileInput}
+              type="file"
+              accept="image/*"
+              className="sr-only"
+              onChange={(e) => changeAvatar(e.target.files?.[0])}
+            />
             <button
               type="button"
               onClick={() => fileInput.current?.click()}
               disabled={avatarBusy}
-              className="mt-0.5 min-h-11 text-left text-sm text-muted"
+              aria-label="Change photo"
+              className="relative flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-full bg-brand/15 text-xl font-black text-brand"
             >
-              Change photo
-            </button>
-          </div>
-          {avatarUrl && (
-            <button
-              type="button"
-              onClick={() => void deleteAvatar()}
-              disabled={avatarBusy}
-              className="ml-auto min-h-11 px-1 text-sm text-muted"
-            >
-              Remove photo
-            </button>
-          )}
-        </section>
-
-        <section aria-label="Daily goal summary" className="card space-y-4 p-5">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <p className="text-sm font-semibold text-muted">Daily calorie goal</p>
-              {loading ? (
-                <Skeleton className="mt-2 h-10 w-36" />
-              ) : (
-                <>
-                  <p className="mt-1 text-4xl font-black tracking-tight tabular-nums">
-                    {goals.goal_kcal.toLocaleString()}{" "}
-                    <span className="text-base font-bold text-muted">kcal</span>
-                  </p>
-                  <p className="mt-1 text-sm text-muted">
-                    {planChosen ? `Plan: ${PLAN_LABEL[plan]}` : "Pick your plan in Edit goals"}
-                  </p>
-                </>
+              <Avatar url={avatarUrl} initial={avatar} />
+              {avatarBusy && (
+                <span
+                  aria-label="Uploading photo"
+                  className="absolute inset-0 flex items-center justify-center bg-black/40 text-white"
+                >
+                  <span className="size-6 animate-spin rounded-full border-2 border-current border-r-transparent" />
+                </span>
               )}
+            </button>
+            <div className="min-w-0">
+              <p className="truncate font-bold">{email || "Your account"}</p>
+              <button
+                type="button"
+                onClick={() => fileInput.current?.click()}
+                disabled={avatarBusy}
+                className="mt-0.5 min-h-11 text-left text-sm text-muted"
+              >
+                Change photo
+              </button>
             </div>
-            {!loading && (
-              <button onClick={openEditor} className="btn-outline min-h-11 shrink-0 gap-2 px-3 text-sm">
-                <Icon name="pencil" size={18} /> Edit goals
+            {avatarUrl && (
+              <button
+                type="button"
+                onClick={() => void deleteAvatar()}
+                disabled={avatarBusy}
+                className="ml-auto min-h-11 px-1 text-sm text-muted"
+              >
+                Remove photo
               </button>
             )}
-          </div>
-          {!loading && (
-            <div
-              className="flex h-2.5 overflow-hidden rounded-full bg-surface-2"
-              role="img"
-              aria-label={`Macro calorie split: ${MACROS.map((macro) => {
-                const grams = goals[macro.key];
-                const percent = macroCalories
-                  ? Math.round((grams * macro.kcalPerGram * 100) / macroCalories)
-                  : 0;
-                return `${macro.label} ${percent}%`;
-              }).join(", ")}`}
-            >
-              {MACROS.map((macro) => {
-                const grams = goals[macro.key];
-                const percent = macroCalories ? (grams * macro.kcalPerGram * 100) / macroCalories : 0;
-                return (
-                  <span key={macro.key} style={{ width: `${percent}%`, backgroundColor: macro.color }} />
-                );
-              })}
-            </div>
-          )}
-          <div className="grid grid-cols-3 gap-2">
-            {MACROS.map((macro) => {
-              const grams = goals[macro.key];
-              const percent = macroCalories
-                ? Math.round((grams * macro.kcalPerGram * 100) / macroCalories)
-                : 0;
-              return (
-                <div key={macro.key} className="min-w-0 rounded-2xl bg-surface-2 px-2 py-3">
-                  <p className="flex items-center justify-center gap-1.5 text-xs font-bold">
-                    <span
-                      aria-hidden="true"
-                      className="size-2 shrink-0 rounded-full"
-                      style={{ backgroundColor: macro.color }}
-                    />
-                    {macro.label}
-                  </p>
-                  {loading ? (
-                    <Skeleton className="mx-auto mt-2 h-6 w-14" />
-                  ) : (
-                    <>
-                      <p className="mt-2 text-center text-xl font-extrabold tabular-nums">{grams} g</p>
-                      <p className="text-center text-xs font-semibold text-muted tabular-nums">
-                        {percent}% kcal
-                      </p>
-                    </>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </section>
+          </section>
 
-        <WeightCard />
-        <SmartTarget goals={goals} onGoals={setGoals} />
-        <Reminders />
-        <FastingSettings />
-        <AppleHealth />
-        <ClaudeConnector />
-        <CommandCenter />
-        <ShareLink />
-      </div>
-      <div className="appear flex min-w-0 flex-col gap-5">
-        <SettingsGroup title="Goals">
-          <SettingsRow
-            icon="target"
-            title="Edit goals"
-            detail="Daily calories and macros"
-            onClick={openEditor}
-          />
-        </SettingsGroup>
-
-        <SettingsGroup title="Appearance">
-          <div className="space-y-4 px-4 py-4">
-            <Segmented label="Style" value={style} options={STYLE_OPTIONS} onChange={setStyle} />
-            {style !== "classic" && style !== "raw" && style !== "vivid" && (
-              <div>
-                <p className="mb-1.5 px-1 text-sm font-semibold">Accent</p>
-                <div role="radiogroup" aria-label="Accent color" className="flex gap-3 px-1">
-                  {ACCENTS.map((name) => (
-                    <button
-                      key={name}
-                      type="button"
-                      role="radio"
-                      aria-checked={accent === name}
-                      aria-label={name.charAt(0).toUpperCase() + name.slice(1)}
-                      onClick={() => setAccent(name)}
-                      className={`flex h-11 w-11 items-center justify-center rounded-full ring-offset-2 ring-offset-surface transition ${
-                        accent === name ? "ring-2 ring-foreground" : ""
-                      }`}
-                      style={{ background: ACCENT_SWATCH[name] }}
-                    >
-                      {accent === name && <Icon name="check" size={18} className="text-white" />}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-            <Segmented label="Mode" value={theme} options={THEME_OPTIONS} onChange={setTheme} />
-            <p className="px-1 text-xs text-muted">System follows your phone&apos;s light or dark setting.</p>
-          </div>
-        </SettingsGroup>
-
-        <SettingsGroup title="Settings">
-          <SettingSwitch title="Sounds" value={sounds} onChange={(value) => togglePref("sounds", value)} />
-          {sounds && (
-            <SettingSwitch
-              title="Play in silent mode"
-              value={soundInSilent}
-              detail="iPhone: plays even with the silent switch on, briefly lowering music"
-              onChange={(value) => togglePref("soundInSilent", value)}
+          <label className="relative block">
+            <span className="sr-only">Search settings</span>
+            <Icon
+              name="search"
+              size={18}
+              className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-muted"
             />
-          )}
-          <SettingSwitch
-            title="Haptics"
-            value={haptics}
-            detail="iPhone: needs iOS 18 or later"
-            onChange={(value) => togglePref("haptics", value)}
-          />
-          <SettingSwitch
-            title="Animations"
-            value={motion}
-            detail="Counts and appear effects"
-            onChange={(value) => togglePref("motion", value)}
-          />
-          <button
-            type="button"
-            onClick={() => setModelOpen(true)}
-            className="flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left"
-          >
-            <span className="min-w-0 flex-1">
-              <span className="block font-semibold">AI model</span>
-              <span className="mt-0.5 block text-sm text-muted">
-                {AI_MODELS.find((m) => m.id === aiModel)?.label}
-              </span>
-            </span>
-            <Icon name="chevron" size={18} />
-          </button>
-          <p className="px-4 pb-4 text-sm text-muted">
-            Used for photo analysis, describing meals, estimates and tips. Falls back to Auto if the chosen
-            model is busy.
-          </p>
-        </SettingsGroup>
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search settings"
+              className="input min-h-12 w-full pl-11"
+            />
+          </label>
 
-        <SettingsGroup title="Shortcuts">
-          <SettingsRow
-            icon="camera"
-            title="Snap a Meal Shortcut"
-            detail="Opens the camera from your Home Screen or Lock Screen. Opens in Safari, so sign in there once."
-            onClick={() => window.location.assign("/snap-a-meal.shortcut")}
-          />
-          <SettingsRow
-            icon="mic"
-            title="Log a Meal with Siri"
-            detail="Say “Hey Siri, Log a Meal” and tell it what you ate. Paste your Apple Health sync key when Shortcuts asks."
-            onClick={() => window.location.assign("/log-a-meal.shortcut")}
-          />
-        </SettingsGroup>
-        <SettingsGroup title="About">
-          <button
-            type="button"
-            onClick={() => void exportData()}
-            disabled={exporting}
-            className="flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left disabled:opacity-60"
-          >
-            <span className="text-muted">
-              <Icon name="bars" size={20} />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block font-semibold">Export my data (CSV)</span>
-              <span className="mt-0.5 block text-sm text-muted">
-                {exporting ? "Preparing your export…" : "Download all logged food items"}
-              </span>
-            </span>
-            {exporting ? (
-              <span className="text-sm text-muted">Working…</span>
+          {q ? (
+            matches.length ? (
+              <SettingsGroup title="Results">
+                {matches.map((row) => (
+                  <MeRowButton key={row.id} row={row} onPick={() => pick(row)} />
+                ))}
+              </SettingsGroup>
             ) : (
-              <Icon name="chevron" size={18} />
-            )}
-          </button>
-          <div className="flex items-start gap-3 px-4 py-4">
-            <span className="mt-0.5 text-muted">
-              <Icon name="shield" size={20} />
-            </span>
-            <div>
-              <p className="font-semibold">Privacy</p>
-              <p className="mt-1 text-sm leading-relaxed text-muted">
-                Photos are analyzed by Google Gemini on the free tier. Free-tier data may be used by Google to
-                improve its products.
+              <p className="card px-4 py-6 text-center text-sm text-muted">
+                Nothing matches &ldquo;{query.trim()}&rdquo;.
               </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => setWhatsNewOpen(true)}
-            className="flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left"
-          >
-            <span className="text-muted">
-              <Icon name="sparkle" size={20} />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block font-semibold">What&apos;s new</span>
-              <span className="mt-0.5 block text-sm text-muted">
-                {CHANGELOG[0].title}, and everything before it
-              </span>
-            </span>
-            <Icon name="chevron" size={18} />
-          </button>
-          <div className="flex min-h-14 items-center justify-between px-4 py-3 text-sm">
-            <span className="font-semibold">Version</span>
-            <span className="text-muted">{version}</span>
-          </div>
-        </SettingsGroup>
-        <Sheet open={whatsNewOpen} onClose={() => setWhatsNewOpen(false)} title="What's new">
-          <div className="max-h-[70vh] space-y-5 overflow-y-auto pb-2">
-            {CHANGELOG.map((entry, index) => (
-              <section key={`${entry.date}-${index}`} aria-label={entry.title}>
-                <p className="text-xs font-semibold text-muted">
-                  {new Date(`${entry.date}T12:00`).toLocaleDateString(undefined, {
-                    day: "numeric",
-                    month: "short",
-                    year: "numeric",
-                  })}
-                </p>
-                <h3 className="mt-0.5 font-bold">{entry.title}</h3>
-                <ul className="mt-1.5 list-disc space-y-1 pl-5 text-sm text-muted">
-                  {entry.items.map((item) => (
-                    <li key={item}>{item}</li>
-                  ))}
-                </ul>
-              </section>
-            ))}
-          </div>
-        </Sheet>
-
-        <SettingsGroup title="Account">
-          {!confirmSignOut ? (
-            <SettingsRow
-              icon="refresh"
-              title="Sign out"
-              destructive
-              onClick={() => setConfirmSignOut(true)}
-            />
+            )
           ) : (
-            <div className="space-y-3 p-4">
-              <p className="font-semibold">Sign out of your account?</p>
-              <div className="flex gap-2">
-                <button onClick={() => setConfirmSignOut(false)} className="btn-secondary min-h-11 flex-1">
-                  Cancel
-                </button>
-                <button
-                  onClick={() => void supabase.auth.signOut({ scope: "local" })}
-                  className="btn-primary min-h-11 flex-1 bg-danger"
-                >
-                  Sign out
-                </button>
-              </div>
-            </div>
+            groups.map((group) => (
+              <SettingsGroup key={group.title} title={group.title}>
+                {group.rows.map((row) => (
+                  <MeRowButton key={row.id} row={row} onPick={() => pick(row)} />
+                ))}
+              </SettingsGroup>
+            ))
           )}
-        </SettingsGroup>
-      </div>
+
+          <SettingsGroup title="Account">
+            {!confirmSignOut ? (
+              <SettingsRow
+                icon="refresh"
+                title="Sign out"
+                destructive
+                onClick={() => setConfirmSignOut(true)}
+              />
+            ) : (
+              <div className="space-y-3 p-4">
+                <p className="font-semibold">Sign out of your account?</p>
+                <div className="flex gap-2">
+                  <button onClick={() => setConfirmSignOut(false)} className="btn-secondary min-h-11 flex-1">
+                    Cancel
+                  </button>
+                  <button
+                    onClick={() => void supabase.auth.signOut({ scope: "local" })}
+                    className="btn-primary min-h-11 flex-1 bg-danger"
+                  >
+                    Sign out
+                  </button>
+                </div>
+              </div>
+            )}
+          </SettingsGroup>
+          <p className="text-center text-xs text-muted">Snap &amp; Track · Version {version}</p>
+        </div>
+      )}
+      <Sheet open={whatsNewOpen} onClose={() => setWhatsNewOpen(false)} title="What's new">
+        <div className="max-h-[70vh] space-y-5 overflow-y-auto pb-2">
+          {CHANGELOG.map((entry, index) => (
+            <section key={`${entry.date}-${index}`} aria-label={entry.title}>
+              <p className="text-xs font-semibold text-muted">
+                {new Date(`${entry.date}T12:00`).toLocaleDateString(undefined, {
+                  day: "numeric",
+                  month: "short",
+                  year: "numeric",
+                })}
+              </p>
+              <h3 className="mt-0.5 font-bold">{entry.title}</h3>
+              <ul className="mt-1.5 list-disc space-y-1 pl-5 text-sm text-muted">
+                {entry.items.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
+      </Sheet>
       <Sheet open={editorOpen} onClose={() => setEditorOpen(false)} title="Edit daily goals">
         <form onSubmit={save} className="space-y-5 pb-2">
           <div>
@@ -753,6 +1119,35 @@ export default function Me() {
         />
       )}
     </main>
+  );
+}
+
+// A Me hub row: icon chip, title, a live detail and a chevron, as in Command Center's Settings.
+function MeRowButton({ row, onPick }: { row: MeRow; onPick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onPick}
+      disabled={row.busy}
+      className="flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left disabled:opacity-60"
+    >
+      <span className="me-chip grid size-9 shrink-0 place-items-center rounded-xl bg-surface-2">
+        <Icon name={row.icon} size={19} />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-semibold">{row.title}</span>
+        <span
+          className={`mt-0.5 block truncate text-sm ${row.attention ? "text-amber-700 dark:text-amber-400" : "text-muted"}`}
+        >
+          {row.detail}
+        </span>
+      </span>
+      {row.busy ? (
+        <span className="text-sm text-muted">Working…</span>
+      ) : (
+        <Icon name="chevron" size={18} className="shrink-0 text-muted" />
+      )}
+    </button>
   );
 }
 
