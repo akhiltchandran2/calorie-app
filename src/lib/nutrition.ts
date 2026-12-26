@@ -63,6 +63,8 @@ export type DraftItem = Omit<DetectedItem, "box"> & { box: [number, number, numb
   // Grams per piece for countable foods (bread, eggs...). When set, the
   // portion is edited as a piece count; grams = pieces x pieceGrams.
   pieceGrams: number | null;
+  // Set once a nutrient is typed in by hand: the automatic AI check then leaves the numbers alone.
+  handNumbers?: boolean;
 };
 
 export const MAX_GRAMS = 5000;

@@ -6,6 +6,17 @@ export type ChangelogEntry = { date: string; title: string; items: string[] };
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-26",
+    title: "Edits check themselves",
+    items: [
+      "Rename a food while editing a meal and the meal's title follows it. Change Warm rice water to Butter milk and the title becomes Butter milk. Two foods read as Rice and sambar, more as Rice, sambar and 2 more.",
+      "A title you typed yourself stays as you wrote it. Clear the title to hand it back to the food names.",
+      "Stop typing a food's name for about a second and its calories and macros are checked by themselves, with no need to tap Estimate with AI. A food you've logged before with that exact name is used straight from your history, with no AI call.",
+      "The check keeps your portion size, waits until the name has at least 3 letters, skips a name that hasn't changed, and drops an answer if you've typed again since. A small Checking label sits at the end of the name, and Retry check shows if it fails.",
+      "If you typed a food's numbers by hand in Edit numbers, the automatic check leaves them alone. Tapping Estimate with AI still works whenever you want a fresh estimate.",
+    ],
+  },
+  {
+    date: "2026-12-26",
     title: "Glow is retired",
     items: [
       "Glow is no longer one of the styles. Minimal, Raw, Vivid and Classic stay, so each style that's left can keep every feature and animation.",

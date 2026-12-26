@@ -9,6 +9,11 @@ import { useSnackError } from "@/lib/snackbar";
 
 const authHeader = () => apiHeaders(false);
 
+// A ceiling on automatic checks per visit, so a long edit can't run up AI calls.
+// Past it, the "Estimate with AI" row still works on a tap.
+const AUTO_CHECK_LIMIT = 25;
+let autoChecks = 0;
+
 // Food name field with suggestions: your past foods, then USDA matches, then
 // an "Estimate with AI" row for anything else. Picking one fills the nutrients.
 // With onAi, the last row (and Return with nothing highlighted) hands the whole
@@ -23,6 +28,8 @@ export default function FoodSearch({
   placeholder = "Food name",
   inputRef,
   className = "w-full bg-transparent text-base font-semibold outline-none placeholder:text-muted",
+  autoCheck = false,
+  skipAutoCheck = false,
 }: {
   value: string;
   onChange: (name: string) => void;
@@ -33,6 +40,12 @@ export default function FoodSearch({
   placeholder?: string;
   inputRef?: React.Ref<HTMLInputElement>;
   className?: string;
+  // Check the typed name by itself about a second after typing stops: one of your own
+  // past foods with that exact name first (free), else an AI estimate. Used where a
+  // name edits one item, not where a sentence adds several.
+  autoCheck?: boolean;
+  // Numbers typed by hand win: no automatic check then.
+  skipAutoCheck?: boolean;
 }) {
   const listId = useId();
   const [open, setOpen] = useState(false);
@@ -43,6 +56,11 @@ export default function FoodSearch({
   useSnackError(error);
   const [active, setActive] = useState(-1);
   const typed = useRef(false); // only search after the user types, not on mount
+  // The last name checked, so a pause on the same name (or a case change) doesn't ask again.
+  const lastChecked = useRef(value.trim().toLowerCase());
+  // Each check gets a number; an answer that comes back after newer typing is dropped.
+  const checkSeq = useRef(0);
+  const [autoState, setAutoState] = useState<"idle" | "checking" | "failed">("idle");
 
   const query = value.trim();
   const showAi = query.length >= 2;
@@ -78,14 +96,21 @@ export default function FoodSearch({
   }, [query]);
 
   function pick(food: FoodSuggestion) {
+    checkSeq.current++; // a pick wins over any check still on its way
+    lastChecked.current = food.name.trim().toLowerCase();
+    setAutoState("idle");
     onPick(food);
     setOpen(false);
     setResults([]);
     typed.current = false;
   }
 
-  async function estimate() {
+  async function estimate(auto = false) {
+    const seq = ++checkSeq.current;
+    const asked = query;
+    lastChecked.current = asked.toLowerCase();
     setEstimating(true);
+    if (auto) setAutoState("checking");
     setError("");
     if (onAi) {
       setOpen(false);
@@ -101,13 +126,45 @@ export default function FoodSearch({
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error ?? "Couldn't estimate that food");
-      pick(json.food as FoodSuggestion);
+      if (seq !== checkSeq.current) return; // newer typing since: this answer is stale
+      if (auto) {
+        // Fill the numbers without closing a list the user may still be reading.
+        onPick(json.food as FoodSuggestion);
+        setAutoState("idle");
+      } else pick(json.food as FoodSuggestion);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Couldn't estimate that food");
+      if (seq !== checkSeq.current) return;
+      if (auto) {
+        setAutoState("failed");
+        lastChecked.current = ""; // let a retry, or the next pause, ask again
+      } else setError(e instanceof Error ? e.message : "Couldn't estimate that food");
     } finally {
       setEstimating(false);
     }
   }
+
+  // The automatic check, a second after typing stops on a name of 3 or more letters.
+  useEffect(() => {
+    if (!autoCheck || !typed.current) return;
+    checkSeq.current++; // typing again: any check still out is now stale
+    const name = query.toLowerCase();
+    if (skipAutoCheck || name.length < 3 || name === lastChecked.current) return;
+    const timer = window.setTimeout(() => {
+      // One of your own foods with exactly this name: use it, no AI call needed.
+      const own = results.find((r) => r.source === "history" && r.name.trim().toLowerCase() === name);
+      if (own) {
+        lastChecked.current = name;
+        onPick(own);
+        return;
+      }
+      if (autoChecks >= AUTO_CHECK_LIMIT) return;
+      autoChecks++;
+      void estimate(true);
+    }, 1100);
+    return () => window.clearTimeout(timer);
+    // results is read at fire time on purpose; estimate and onPick are stable enough here.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query, autoCheck, skipAutoCheck]);
 
   function choose(index: number) {
     if (index < results.length) pick(results[index]);
@@ -155,6 +212,7 @@ export default function FoodSearch({
           typed.current = true;
           setOpen(true);
           setError("");
+          if (autoState !== "idle") setAutoState("idle");
           onChange(e.target.value);
         }}
         onFocus={() => typed.current && setOpen(true)}
@@ -162,6 +220,27 @@ export default function FoodSearch({
         onKeyDown={onKeyDown}
         className={className}
       />
+      {autoCheck && autoState !== "idle" && (
+        // Sits over the end of the field, so the row never jumps.
+        <span className="absolute inset-y-0 right-0 flex items-center bg-surface pl-2" aria-live="polite">
+          {autoState === "checking" ? (
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted">
+              <span className="size-3.5 animate-spin rounded-full border-2 border-current border-r-transparent" />
+              Checking
+            </span>
+          ) : (
+            <button
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => void estimate(true)}
+              className="inline-flex min-h-8 items-center gap-1 rounded-full px-2 text-xs font-semibold text-danger"
+            >
+              <Icon name="refresh" size={13} />
+              Retry check
+            </button>
+          )}
+        </span>
+      )}
       {expanded && (
         <ul
           id={listId}

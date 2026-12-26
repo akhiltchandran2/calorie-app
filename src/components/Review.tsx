@@ -116,6 +116,27 @@ export default function Review({
         : (prefill?.items ?? []),
   );
   const [title, setTitle] = useState(editMeal?.title ?? readyAnalysis?.meal_title ?? prefill?.title ?? "");
+  // The title follows the item names: it keeps the photo's or saved title until an item
+  // is renamed, added or removed, then reads from the names ("Rice and sambar"). A title
+  // typed here stays as typed. A saved title on a meal without a photo that doesn't match
+  // its names counts as typed too, since it was most likely written by hand.
+  const [customTitle, setCustomTitle] = useState(() => {
+    if (!editMeal?.title) return false;
+    if (editMeal.photo_path) return false;
+    return !sameTitle(editMeal.title, titleFromNames(editMeal.meal_items.map((i) => i.name)));
+  });
+  const [titleNames, setTitleNames] = useState(() => namesKey(items));
+  const shownTitle = customTitle
+    ? title
+    : namesKey(items) === titleNames
+      ? title
+      : titleFromNames(items.map((i) => i.name)) || title;
+  const editTitle = (value: string) => {
+    setTitle(value);
+    // Clearing the field hands the title back to the item names.
+    setCustomTitle(value.trim() !== "");
+    setTitleNames(value.trim() ? namesKey(items) : "");
+  };
   const [note, setNote] = useState(editMeal?.note ?? "");
   const [mealType, setMealType] = useState<MealType>(
     editMeal?.meal_type ?? initialMealType ?? guessMealType(),
@@ -187,6 +208,9 @@ export default function Review({
       const analysis = await analyzePhoto(photo, withNote);
       if (!analysis.is_food) setError("No food spotted. Add items by hand or retake.");
       setTitle(analysis.meal_title);
+      setTitleNames(
+        namesKey([...items.filter((i) => i.source === "manual"), ...analysis.items.map((i) => ({ name: i.name }))]),
+      );
       // Keep manual items; replace only the previous photo guesses.
       setItems((prev) => [
         ...prev.filter((i) => i.source === "manual"),
@@ -228,7 +252,10 @@ export default function Review({
   // Items from the quick-add box: added collapsed, the last one flashes.
   function addQuick(added: DraftItem[], suggestedTitle?: string) {
     setItems((prev) => [...prev, ...added]);
-    if (suggestedTitle && !title) setTitle(suggestedTitle);
+    if (suggestedTitle && !title && !customTitle) {
+      setTitle(suggestedTitle);
+      setTitleNames(namesKey([...items, ...added]));
+    }
     const last = added.at(-1)?.key;
     if (!last) return;
     setHighlight(last);
@@ -277,7 +304,7 @@ export default function Review({
         meal_type: mealType,
         eaten_at: eatenAt(day, mealType, editMeal),
         photo_path: editMeal?.photo_path,
-        title: title || null,
+        title: shownTitle || null,
         note: note || null,
         items: valid.map((i) => ({
           name: i.name.trim(),
@@ -345,7 +372,7 @@ export default function Review({
   const [coachOpen, setCoachOpen] = useState(false);
   const coachQuestion = mealScore
     ? `I'm about to eat ${
-        title ||
+        shownTitle ||
         items
           .map((i) => i.name)
           .filter(Boolean)
@@ -580,8 +607,8 @@ export default function Review({
           </button>
           <input
             aria-label="Meal title"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
+            value={shownTitle}
+            onChange={(e) => editTitle(e.target.value)}
             placeholder="Your meal"
             className="min-w-0 flex-1 truncate rounded-full bg-black/45 px-4 py-2.5 text-center font-semibold text-white outline-none backdrop-blur-md placeholder:text-white/60"
           />
@@ -631,8 +658,8 @@ export default function Review({
         </button>
         <input
           aria-label="Meal title"
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
+          value={shownTitle}
+          onChange={(e) => editTitle(e.target.value)}
           placeholder="Add food"
           className="w-56 bg-transparent text-center text-lg font-bold outline-none"
         />
@@ -771,6 +798,8 @@ function ItemCard({
               onChange={(name) => onChange((i) => ({ ...i, name }))}
               onPick={(food) => onChange((i) => applyFood(i, food))}
               autoFocus={item.source === "manual" && !item.name}
+              autoCheck
+              skipAutoCheck={!!item.handNumbers}
             />
             {badge}
             <button
@@ -796,7 +825,7 @@ function ItemCard({
 
       {open && blank && !numbersOpen && (
         <p className="flex items-center justify-between gap-2 pl-7 text-sm text-muted">
-          Pick a food from the suggestions
+          Pick a suggestion, or pause and AI checks it
           <button
             type="button"
             onClick={() => setNumbersOpen(true)}
@@ -910,6 +939,7 @@ function ItemCard({
                         onChange((i) => ({
                           ...setNutrient(i, f.key, Math.max(0, Number(e.target.value) || 0)),
                           source: "manual",
+                          handNumbers: true,
                         }))
                       }
                       className="w-16 bg-transparent text-right tabular-nums outline-none"
@@ -1014,3 +1044,25 @@ function PieceStepper({
     </div>
   );
 }
+
+// Item names as one key, to tell when they change ("rice|sambar").
+function namesKey(items: { name: string }[]) {
+  return items
+    .map((i) => i.name.trim().toLowerCase())
+    .filter(Boolean)
+    .join("|");
+}
+
+// A meal title from its item names: "Butter milk", "Rice and sambar",
+// "Rice, sambar and 2 more".
+export function titleFromNames(names: string[]) {
+  const list = names.map((n) => n.trim()).filter(Boolean);
+  if (!list.length) return "";
+  const cap = (n: string) => n.charAt(0).toUpperCase() + n.slice(1);
+  const rest = list.slice(1).map((n) => (/^[A-Z]{2,}/.test(n) ? n : n.charAt(0).toLowerCase() + n.slice(1)));
+  if (list.length === 1) return cap(list[0]);
+  if (list.length === 2) return `${cap(list[0])} and ${rest[0]}`;
+  return `${cap(list[0])}, ${rest[0]} and ${list.length - 2} more`;
+}
+
+const sameTitle = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
