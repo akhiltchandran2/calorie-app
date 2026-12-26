@@ -21,6 +21,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     items: [
       "Rename a food while editing a meal and the meal's title follows it. Change Warm rice water to Butter milk and the title becomes Butter milk. Two foods read as Rice and sambar, more as Rice, sambar and 2 more.",
       "A title you typed yourself stays as you wrote it. Clear the title to hand it back to the food names.",
+      "A long automatic title is shortened to fit the top of the screen, keeping the count whole, like Chocolate syrup… and 2 more. A single long name ends in … when it doesn't fit, and tapping it still shows and edits the whole title.",
       "Stop typing a food's name for about a second and its calories and macros are checked by themselves, with no need to tap Estimate with AI. A food you've logged before with that exact name is used straight from your history, with no AI call.",
       "The check keeps your portion size, waits until the name has at least 3 letters, skips a name that hasn't changed, and drops an answer if you've typed again since. A small spinner sits at the end of the name while it checks, and a red retry arrow shows if it fails.",
       "If you typed a food's numbers by hand in Edit numbers, the automatic check leaves them alone.",
