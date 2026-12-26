@@ -285,12 +285,13 @@ export default function Me({ initialSection }: { initialSection?: Section } = {}
     setQuery("");
     setPage({ id, anchor: anchor ?? null });
   };
-  // Opening a page lands on the setting that was tapped; going back starts at the top.
+  // Opening a page brings the tapped setting into view (keeping the back button when it
+  // already fits); going back starts at the top.
   useEffect(() => {
     const id = page?.anchor;
     const frame = requestAnimationFrame(() => {
       const el = id ? document.getElementById(id) : null;
-      if (el) el.scrollIntoView({ block: "start" });
+      if (el) el.scrollIntoView({ block: "nearest" });
       else window.scrollTo({ top: 0 });
     });
     return () => cancelAnimationFrame(frame);
@@ -331,7 +332,7 @@ export default function Me({ initialSection }: { initialSection?: Section } = {}
     return new Date(2000, 0, 1, h, m).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
   };
   const reminderDetail = !status.reminders
-    ? "Meal reminders and an evening recap"
+    ? "Reminders and evening recap"
     : status.reminders.reminders_enabled
       ? status.reminders.reminder_times.length
         ? status.reminders.reminder_times.map(clockLabel).join(", ")
@@ -343,7 +344,11 @@ export default function Me({ initialSection }: { initialSection?: Section } = {}
       : status.fasting?.fasting_enabled
         ? `Eat ${clockLabel(status.fasting.eating_start)} to ${clockLabel(status.fasting.eating_end)}`
         : "Off";
-  const onOff = (label: string, on: boolean) => `${label} ${on ? "on" : "off"}`;
+  const feelOn = [sounds && "Sounds", haptics && "Haptics", motion && "Animations"].filter(
+    Boolean,
+  ) as string[];
+  const feelDetail =
+    feelOn.length === 3 ? "All on" : feelOn.length === 0 ? "All off" : `${feelOn.join(" and ")} on`;
   const groups: { title: string; rows: MeRow[] }[] = [
     {
       title: "Your plan",
@@ -366,7 +371,7 @@ export default function Me({ initialSection }: { initialSection?: Section } = {}
           id: "smart",
           icon: "sparkle",
           title: "Smart target",
-          detail: "Suggests a goal from your weight trend",
+          detail: "A goal from your weight trend",
           section: "plan",
           anchor: "me-smart",
           keywords: "tdee adjust maintenance",
@@ -423,9 +428,7 @@ export default function Me({ initialSection }: { initialSection?: Section } = {}
           id: "feel",
           icon: "speaker",
           title: "Sounds, haptics and motion",
-          detail: [onOff("Sounds", sounds), onOff("Haptics", haptics), onOff("Animations", motion)].join(
-            " · ",
-          ),
+          detail: feelDetail,
           section: "look",
           anchor: "me-feel",
           keywords: "vibration silent animation reduce motion sound",
@@ -886,7 +889,7 @@ export default function Me({ initialSection }: { initialSection?: Section } = {}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search settings"
-              className="input min-h-12 w-full pl-11"
+              className="input min-h-12 w-full !bg-[var(--surface)] pl-11"
             />
           </label>
 
