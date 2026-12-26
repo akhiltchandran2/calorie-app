@@ -889,7 +889,9 @@ export default function Me({ initialSection }: { initialSection?: Section } = {}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search settings"
-              className="input min-h-12 w-full !bg-[var(--surface)] pl-11"
+              autoComplete="off"
+              enterKeyHint="search"
+              className="card min-h-12 w-full rounded-2xl pl-11 pr-4 text-base outline-none focus:ring-2 focus:ring-brand"
             />
           </label>
 
@@ -918,7 +920,7 @@ export default function Me({ initialSection }: { initialSection?: Section } = {}
           <SettingsGroup title="Account">
             {!confirmSignOut ? (
               <SettingsRow
-                icon="refresh"
+                icon="sign-out"
                 title="Sign out"
                 destructive
                 onClick={() => setConfirmSignOut(true)}
@@ -1202,7 +1204,7 @@ function SettingsRow({
   destructive = false,
   onClick,
 }: {
-  icon: "pencil" | "refresh" | "target" | "camera" | "mic";
+  icon: "pencil" | "refresh" | "target" | "camera" | "mic" | "sign-out";
   title: string;
   detail?: string;
   destructive?: boolean;
