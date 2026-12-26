@@ -24,6 +24,7 @@ const Context = z.object({
     .object({
       active_kcal: z.number().nullable(),
       steps: z.number().nullable(),
+      sleep_min: z.number().nullable().default(null),
       workouts: z.array(z.object({ name: z.string().max(40), minutes: z.number(), kcal: z.number() })).max(4),
     })
     .nullable()
@@ -105,6 +106,7 @@ How to answer:
 - today.plan is what the user is working towards: lose (a cut: stay under the calories, keep protein high), maintain, or gain (a bulk: eat enough, with plenty of protein). Judge foods, meals and suggestions against it.
 - When asked about a meal, use its score from todayMeals. When asked for a swap, suggest one or two similar foods they'd enjoy, with rough kcal and protein, that would score higher for their plan.
 - activity is today's Apple Health data when synced. On a workout day, mention it when it matters: protein after training, and on a bulk, eating enough.
+- activity.sleep_min is how long they slept last night, from Apple Health. Bring it up only when it bears on the question, such as energy, cravings, caffeine or training: a short night can make snacks and extra coffee tempting, so suggest a steadier choice. Keep it practical, and make no medical claims or diagnoses about sleep.
 - When asked to rate the day, use today.dayScore as the overall score out of 10 when it is there, name the best and weakest food by rating, and say what would close the protein gap.
 - Give concrete Indian food suggestions with rough kcal and protein when relevant.
 - now is the user's local time and weekday. When suggesting what to eat, fit the moment: breakfast foods in the morning, a meal that matches what's left at lunch or dinner, and something light and easy to digest late in the evening. Don't call a meal by the wrong name for the time (no "breakfast" at 9 PM).

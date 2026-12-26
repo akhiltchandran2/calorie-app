@@ -12,6 +12,7 @@ import {
 } from "@/lib/caffeine";
 import { feedback, haptic } from "@/lib/feedback";
 import type { DayExtras } from "@/components/dayExtras";
+import { sleepShort } from "@/lib/sleep";
 import { snack } from "@/lib/snackbar";
 import { fastingState, getFastingSettings, type FastingSettings } from "@/lib/fasting";
 import { totals } from "@/lib/nutrition";
@@ -611,7 +612,7 @@ export default function RawDay({
             label="Activity"
             icon="flame"
             value={burnedKcal > 0 ? `${Math.round(burnedKcal)}` : "–"}
-            detail={burnedKcal > 0 ? "kcal burned" : "From Apple Health"}
+            detail={activityDetail(burnedKcal, extras?.sleepMin ?? null)}
             onOpen={() => setTracker("activity")}
           />
           {isToday && fasting?.fasting_enabled ? (
@@ -883,4 +884,11 @@ function FastingCell({ settings, onOpen }: { settings: FastingSettings; onOpen: 
       onOpen={onOpen}
     />
   );
+}
+
+// The Activity tile's small line: what was burned, and last night's sleep when Health sent it.
+function activityDetail(burned: number, sleepMin: number | null) {
+  const slept = sleepMin ? `slept ${sleepShort(sleepMin)}` : "";
+  if (burned > 0) return slept ? `kcal burned · ${slept}` : "kcal burned";
+  return sleepMin ? `Slept ${sleepShort(sleepMin)}` : "From Apple Health";
 }

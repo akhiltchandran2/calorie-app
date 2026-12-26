@@ -729,6 +729,8 @@ export type ActivityDay = {
   active_kcal: number | null;
   steps: number | null;
   exercise_min: number | null;
+  // Minutes asleep the night before this day, from Apple Health.
+  sleep_min: number | null;
   synced_at: string;
 };
 export type Workout = {
@@ -745,12 +747,22 @@ export async function getActivity(
   start: Date,
   end: Date,
 ): Promise<{ activity: ActivityDay | null; workouts: Workout[] }> {
-  const [activity, workouts] = await Promise.all([
-    supabase
+  // Sleep needs the 008_sleep database update; until it's in, read the day without it.
+  const readDay = async () => {
+    const withSleep = await supabase
+      .from("activity_days")
+      .select("active_kcal,steps,exercise_min,sleep_min,synced_at")
+      .eq("day", day)
+      .maybeSingle();
+    if (withSleep.error?.code !== "42703") return withSleep;
+    return supabase
       .from("activity_days")
       .select("active_kcal,steps,exercise_min,synced_at")
       .eq("day", day)
-      .maybeSingle(),
+      .maybeSingle();
+  };
+  const [activity, workouts] = await Promise.all([
+    readDay(),
     supabase
       .from("workouts")
       .select("id,name,started_at,duration_min,kcal,distance_km")
@@ -767,6 +779,7 @@ export async function getActivity(
           active_kcal: n(activity.data.active_kcal),
           steps: n(activity.data.steps),
           exercise_min: n(activity.data.exercise_min),
+          sleep_min: "sleep_min" in activity.data ? n(activity.data.sleep_min) : null,
           synced_at: activity.data.synced_at,
         }
       : null,

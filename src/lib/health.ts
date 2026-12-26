@@ -15,6 +15,8 @@ export type HealthPayload = {
   steps: number | null;
   exercise_min: number | null;
   workouts: WorkoutInput[];
+  // Minutes asleep last night, null when the Shortcut sent no sleep.
+  sleep_min: number | null;
 };
 
 const MAX = { kcal: 20000, steps: 200000, minutes: 1440, km: 1000 };
@@ -102,6 +104,67 @@ function workout(raw: unknown): WorkoutInput | null {
   };
 }
 
+// Sleep from Apple Health's Sleep Analysis. The Shortcut sends each sample as
+// "start|end|value" lines (or a list of {start, end, value}), with dates in ISO 8601 and
+// the phone's own offset. Samples from the Watch and the iPhone often overlap, so the
+// asleep spans are merged before they are added up, and "In Bed" and "Awake" don't count.
+// Only the last sleep counts: spans ending within 20 hours of the latest one, and only
+// when that latest one ended on `day` (the phone's date), so a sync just before bed
+// doesn't file last night under tomorrow. Returns whole minutes, or null.
+type Span = { start: number; end: number; endDay: string | null };
+function sleepSpans(raw: unknown): Span[] {
+  const rows: { start: unknown; end: unknown; value: unknown }[] = [];
+  if (typeof raw === "string") {
+    for (const line of raw.split(/\r?\n/)) {
+      const [start, end, value] = line.split(/\s*[|\t]\s*/);
+      if (start && end) rows.push({ start, end, value });
+    }
+  } else if (Array.isArray(raw)) {
+    for (const r of raw.slice(0, 400)) {
+      if (r && typeof r === "object") {
+        const o = r as Record<string, unknown>;
+        rows.push({
+          start: pick(o, "start", "start_date", "startDate"),
+          end: pick(o, "end", "end_date", "endDate"),
+          value: pick(o, "value", "stage", "type"),
+        });
+      }
+    }
+  }
+  const spans: Span[] = [];
+  for (const r of rows.slice(0, 400)) {
+    if (typeof r.value === "string" && /in\s*bed|awake/i.test(r.value)) continue;
+    const start = Date.parse(isoDate(r.start) ?? "");
+    const end = Date.parse(isoDate(r.end) ?? "");
+    if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start || end - start > 18 * 3600000) continue;
+    const text = typeof r.end === "string" ? r.end.trim() : "";
+    // The phone's own date of the end, when the text carries it (2026-12-26T07:10:00+05:30).
+    const endDay = /^\d{4}-\d{2}-\d{2}T/.test(text) ? text.slice(0, 10) : null;
+    spans.push({ start, end, endDay });
+  }
+  return spans;
+}
+
+export function sleepMinutes(raw: unknown, day: string | null): number | null {
+  const spans = sleepSpans(raw).sort((a, b) => a.start - b.start);
+  if (!spans.length) return null;
+  const latest = spans.reduce((a, b) => (b.end > a.end ? b : a));
+  if (day && latest.endDay && latest.endDay !== day) return null;
+  const recent = spans.filter((s) => s.end > latest.end - 20 * 3600000);
+  let total = 0;
+  let cur: { start: number; end: number } | null = null;
+  for (const s of recent) {
+    if (cur && s.start <= cur.end) cur.end = Math.max(cur.end, s.end);
+    else {
+      if (cur) total += cur.end - cur.start;
+      cur = { start: s.start, end: s.end };
+    }
+  }
+  if (cur) total += cur.end - cur.start;
+  const min = Math.round(total / 60000);
+  return min > 0 ? Math.min(min, 1080) : null;
+}
+
 export function parseHealth(body: unknown): HealthPayload {
   const o = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
   const rawWorkouts = pick(o, "workouts");
@@ -112,6 +175,15 @@ export function parseHealth(body: unknown): HealthPayload {
     active_kcal: num(pick(o, "active_kcal", "active_energy", "activeEnergy"), MAX.kcal),
     steps: steps === null ? null : Math.round(steps),
     exercise_min: num(pick(o, "exercise_min", "exercise"), MAX.minutes),
+    // Merged samples win; a plain total is the fallback for Shortcuts that add it up themselves.
+    sleep_min:
+      sleepMinutes(pick(o, "sleep", "sleep_samples"), day(pick(o, "date", "day"))) ??
+      (() => {
+        const raw = pick(o, "sleep_min") ?? pick(o, "sleep_duration");
+        // "7 hr 5 min" or "7:05:00" as text, else a plain number of minutes.
+        const n = typeof raw === "string" && /[a-z:]/i.test(raw) ? minutes(raw) : num(raw, 1080);
+        return n === null || n === 0 ? null : Math.round(n);
+      })(),
     workouts: list
       .slice(0, 50)
       .map(workout)

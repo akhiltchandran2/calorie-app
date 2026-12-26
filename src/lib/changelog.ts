@@ -6,6 +6,14 @@ export type ChangelogEntry = { date: string; title: string; items: string[] };
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-26",
+    title: "Glow is retired",
+    items: [
+      "Glow is no longer one of the styles. Minimal, Raw, Vivid and Classic stay, so each style that's left can keep every feature and animation.",
+      "If Glow was your style, the app now opens in Minimal. Your accent colour, light or dark mode and every other setting stay as they were.",
+    ],
+  },
+  {
+    date: "2026-12-26",
     title: "Me, sorted into categories",
     items: [
       "Me is now a short list of categories, like a phone's Settings: Your plan, Your day, Look and feel, AI, Connections and Your data, with Sign out at the bottom.",

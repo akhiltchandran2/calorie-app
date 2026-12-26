@@ -68,7 +68,6 @@ const percent = (part: number, whole: number) => (whole > 0 ? Math.round((part /
 
 const STYLE_OPTIONS: { value: StylePref; label: string }[] = [
   { value: "minimal", label: "Minimal" },
-  { value: "glow", label: "Glow" },
   { value: "raw", label: "Raw" },
   { value: "vivid", label: "Vivid" },
   { value: "classic", label: "Classic" },
@@ -432,7 +431,7 @@ export default function Me({
           }`,
           section: "look",
           anchor: "me-appearance",
-          keywords: "style theme dark light mode accent colour color minimal glow raw vivid classic",
+          keywords: "style theme dark light mode accent colour color minimal raw vivid classic",
         },
         {
           id: "feel",

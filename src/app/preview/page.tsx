@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import GlowDay from "@/components/GlowDay";
 import RawDay from "@/components/RawDay";
 import VividDay from "@/components/VividDay";
+import ActivityCard from "@/components/ActivityCard";
 import type { DayExtras } from "@/components/dayExtras";
 import TabBar from "@/components/ui/TabBar";
 import Coach, { seedCoachConversation } from "@/components/Coach";
@@ -15,7 +15,7 @@ import type { Goals, Meal, MealItem } from "@/lib/data";
 import { scoreDayMeals } from "@/lib/score";
 
 // Made-up meals so the screens can be looked at without an account. Query:
-//   ?theme=light|dark  &skin=glow|minimal|classic  &empty=1
+//   ?theme=light|dark  &skin=vivid|raw|minimal|classic  &empty=1
 const item = (name: string, grams: number, kcal: number, p: number, c: number, f: number): MealItem => ({
   id: name,
   name,
@@ -82,9 +82,9 @@ export default function Preview() {
     const p = new URLSearchParams(location.search);
     const root = document.documentElement;
     root.dataset.theme = p.get("theme") === "light" ? "light" : "dark";
-    const skin = p.get("skin") ?? "glow";
+    const skin = p.get("skin") ?? "vivid";
     root.dataset.style = skin === "classic" ? "classic" : "minimal";
-    if (skin === "glow" || skin === "raw" || skin === "vivid") root.dataset.skin = skin;
+    if (skin === "raw" || skin === "vivid") root.dataset.skin = skin;
     else delete root.dataset.skin;
     document.getElementById("splash")?.remove();
     const d = new Date();
@@ -145,6 +145,35 @@ export default function Preview() {
         />
       </div>
     );
+  // ?screen=activity: the Apple Health card with sample steps, a workout and last night's sleep.
+  if (params.get("screen") === "activity")
+    return (
+      <main className="mx-auto w-[390px] max-w-full px-4 pt-6">
+        <ActivityCard
+          day={today.toLocaleDateString("en-CA")}
+          start={today}
+          demo={{
+            activity: {
+              active_kcal: 420,
+              steps: 8640,
+              exercise_min: 46,
+              sleep_min: params.get("nosleep") ? null : 445,
+              synced_at: new Date(today.getTime() + 9 * 3600000).toISOString(),
+            },
+            workouts: [
+              {
+                id: "w1",
+                name: "Strength training",
+                started_at: new Date(today.getTime() + 18.5 * 3600000).toISOString(),
+                duration_min: 62,
+                kcal: 310,
+                distance_km: null,
+              },
+            ],
+          }}
+        />
+      </main>
+    );
   if (params.get("screen") === "review")
     return (
       <div className="mx-auto w-[390px] max-w-full">
@@ -171,7 +200,7 @@ export default function Preview() {
         />
       </div>
     );
-  const Day = params.get("skin") === "raw" ? RawDay : params.get("skin") === "vivid" ? VividDay : GlowDay;
+  const Day = params.get("skin") === "raw" ? RawDay : VividDay;
   // ?over=1 shows a day past its budget.
   const goals = params.get("over") ? { ...GOALS, goal_kcal: 1300 } : GOALS;
   return (
@@ -263,6 +292,7 @@ function previewExtras(meals: Meal[], failed: boolean): DayExtras {
     sharing: false,
     onRetry: () => {},
     celebrate: 0,
+    sleepMin: 445,
   };
 }
 
