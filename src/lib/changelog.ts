@@ -5,6 +5,20 @@ export type ChangelogEntry = { date: string; title: string; items: string[] };
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-26",
+    title: "Vivid catches up with Minimal",
+    items: [
+      "Vivid now has the Apple Health sync button at the top when Health is linked. One tap runs your sync shortcut, the same as in Minimal.",
+      "Small animations in Vivid: the day's content fades up in turn when you open a day, the big number and the calorie bar fill together, the green ring fills as its number counts, the protein, carbs and fat numbers count up, and this week's bars grow from the bottom.",
+      "Logging a meal gives the calories card a small pop. Picking a day gives a light tap. All of these follow Animations in Me, and stay still when Reduce Motion is on in iOS.",
+      "The streak is a chip you can tap for the full story, with frozen days shown as a snowflake.",
+      "Meals has the day's score and a Share day button, and offers 'Same lunch as yesterday' style chips to log again in one tap.",
+      "More nutrients opens fibre, sugar and sodium under your macros. The green ring now shows burned and net calories when you've burned some.",
+      "If a day fails to load, Vivid shows a clear message with Retry instead of an empty day, and while it loads you see soft placeholders.",
+      "Glow and Raw also get the Apple Health sync button and the 'same as yesterday' chips.",
+    ],
+  },
+  {
     date: "2026-12-25",
     title: "New style: Vivid",
     items: [

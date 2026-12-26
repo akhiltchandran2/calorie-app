@@ -56,6 +56,7 @@ import ProteinPace from "@/components/ProteinPace";
 import GlowDay from "@/components/GlowDay";
 import RawDay from "@/components/RawDay";
 import VividDay from "@/components/VividDay";
+import type { DayExtras } from "@/components/dayExtras";
 import { useStyle } from "@/lib/theme";
 import { shareDayCard } from "@/lib/shareCard";
 
@@ -662,6 +663,21 @@ export default function Today({
       setRelogging(false);
     }
   };
+  // What the Minimal screen has that the other layouts show in their own look.
+  const extras: DayExtras = {
+    healthLinked,
+    syncHref: SYNC_SHORTCUT,
+    streakText: streakText(streakInfo),
+    freezesUsed: streakInfo.freezesUsed,
+    onStreak: () => snack(streakText(streakInfo)),
+    repeatable: !loading && !error ? repeatable : [],
+    repeating,
+    onRepeat: (type, group) => void repeatMeals(type, group),
+    onShare: () => void share(),
+    sharing,
+    onRetry: () => void load(),
+    celebrate,
+  };
   return (
     // Phone: one column. iPad and wider: header and date strip across the
     // top, today's numbers on the left, meals and insights on the right.
@@ -697,6 +713,7 @@ export default function Today({
             void load({ quiet: true });
           }}
           plannedKey={plannedKey}
+          extras={extras}
         />
       ) : style === "vivid" ? (
         <VividDay
@@ -729,6 +746,7 @@ export default function Today({
             void load({ quiet: true });
           }}
           plannedKey={plannedKey}
+          extras={extras}
         />
       ) : style === "glow" ? (
         <GlowDay
@@ -761,6 +779,7 @@ export default function Today({
             void load({ quiet: true });
           }}
           plannedKey={plannedKey}
+          extras={extras}
         />
       ) : (
         <>

@@ -20,6 +20,8 @@ import Icon from "@/components/ui/Icon";
 import Sheet from "@/components/ui/Sheet";
 import Avatar from "@/components/ui/Avatar";
 import MealPhoto from "@/components/ui/MealPhoto";
+import { haptic } from "@/lib/feedback";
+import type { DayExtras } from "@/components/dayExtras";
 import RatingChip from "@/components/ui/RatingChip";
 import CountUp from "@/components/ui/CountUp";
 import ProteinPace from "@/components/ProteinPace";
@@ -78,6 +80,7 @@ export default function GlowDay({
   onPlanMeals,
   onLogged,
   plannedKey,
+  extras,
 }: {
   selected: Date;
   onSelect: (date: Date) => void;
@@ -105,6 +108,7 @@ export default function GlowDay({
   onPlanMeals: () => void;
   onLogged: (kcal: number) => void;
   plannedKey: number;
+  extras?: DayExtras;
 }) {
   const dayKey = keyOf(selected);
   const isToday = dayKey === keyOf(new Date());
@@ -240,6 +244,12 @@ export default function GlowDay({
             {streak > 0 ? ` · ${streak}-day streak` : ""}
           </p>
         </div>
+        {extras?.healthLinked && (
+          // Runs the Apple Health shortcut; Activity reloads when the app comes back.
+          <a href={extras.syncHref} aria-label="Sync Apple Health now" className="icon-btn" onClick={() => haptic()}>
+            <Icon name="refresh" />
+          </a>
+        )}
         <button aria-label="Ask coach" onClick={onAskCoach} className="glow-orb-btn" type="button">
           <span aria-hidden className="coach-orb !h-6 !w-6" />
         </button>
@@ -421,6 +431,23 @@ export default function GlowDay({
             Add
           </button>
         </div>
+        {extras && extras.repeatable.length > 0 && (
+          <div className="mb-3 flex flex-wrap gap-2" aria-label="Same as yesterday">
+            {extras.repeatable.map(({ type, group, kcal }) => (
+              <button
+                key={type}
+                type="button"
+                disabled={extras.repeating !== null}
+                onClick={() => extras.onRepeat(type, group)}
+                className="chip inline-flex items-center gap-1.5 normal-case"
+              >
+                <Icon name="refresh" size={16} style={{ color: `var(--meal-${type})` }} />
+                {extras.repeating === type ? "Logging…" : `Same ${type} as yesterday`}
+                <span className="tabular-nums text-muted">{Math.round(kcal)}</span>
+              </button>
+            ))}
+          </div>
+        )}
         {loading ? (
           <div className="glow-panel h-40 animate-pulse" aria-busy />
         ) : (
