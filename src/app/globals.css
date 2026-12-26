@@ -386,6 +386,42 @@
 :root[data-skin="vivid"] .vivid-num {
   font-weight: 300;
 }
+/* The week's bars grow up from the base when the card appears. Off with Animations off
+   and with reduced motion (the global rule cuts the duration to nothing). */
+:root:not([data-motion="off"]) .vivid-grow {
+  transform-origin: bottom;
+  animation: vivid-grow 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+:root:not([data-motion="off"]) button:nth-child(2) > span > .vivid-grow {
+  animation-delay: 40ms;
+}
+:root:not([data-motion="off"]) button:nth-child(3) > span > .vivid-grow {
+  animation-delay: 80ms;
+}
+:root:not([data-motion="off"]) button:nth-child(4) > span > .vivid-grow {
+  animation-delay: 120ms;
+}
+:root:not([data-motion="off"]) button:nth-child(5) > span > .vivid-grow {
+  animation-delay: 160ms;
+}
+:root:not([data-motion="off"]) button:nth-child(6) > span > .vivid-grow {
+  animation-delay: 200ms;
+}
+:root:not([data-motion="off"]) button:nth-child(7) > span > .vivid-grow {
+  animation-delay: 240ms;
+}
+@keyframes vivid-grow {
+  from {
+    transform: scaleY(0);
+  }
+}
+/* Cards and tiles you can tap give a little under the finger. */
+[data-skin="vivid"] :is(.vivid-card, .vivid-tile):is(button, a):active {
+  transform: scale(0.98);
+}
+[data-skin="vivid"] :is(.vivid-card, .vivid-tile) {
+  transition: transform 120ms ease;
+}
 /* Tab bar: a white floating pill; the camera is the one orange button. */
 [data-skin="vivid"] .tabbar-float {
   background: var(--surface);

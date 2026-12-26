@@ -10,7 +10,8 @@ import {
   lastCaffeine,
   type CaffeineEntry,
 } from "@/lib/caffeine";
-import { feedback } from "@/lib/feedback";
+import { feedback, haptic } from "@/lib/feedback";
+import type { DayExtras } from "@/components/dayExtras";
 import { snack } from "@/lib/snackbar";
 import { fastingState, getFastingSettings, type FastingSettings } from "@/lib/fasting";
 import { totals } from "@/lib/nutrition";
@@ -77,6 +78,7 @@ export default function RawDay({
   onPlanMeals,
   onLogged,
   plannedKey,
+  extras,
 }: {
   selected: Date;
   onSelect: (date: Date) => void;
@@ -104,6 +106,7 @@ export default function RawDay({
   onPlanMeals: () => void;
   onLogged: (kcal: number) => void;
   plannedKey: number;
+  extras?: DayExtras;
 }) {
   const dayKey = keyOf(selected);
   const isToday = dayKey === keyOf(new Date());
@@ -240,6 +243,17 @@ export default function RawDay({
             {streak > 0 ? ` · ${streak}-day streak` : ""}
           </p>
         </div>
+        {extras?.healthLinked && (
+          // Runs the Apple Health shortcut; Activity reloads when the app comes back.
+          <a
+            href={extras.syncHref}
+            aria-label="Sync Apple Health now"
+            onClick={() => haptic()}
+            className="raw-cell grid w-12 shrink-0 place-items-center border-l border-[var(--raw-line)]"
+          >
+            <Icon name="refresh" size={22} />
+          </a>
+        )}
         <button
           aria-label="Ask coach"
           onClick={onAskCoach}
@@ -469,6 +483,23 @@ export default function RawDay({
             <Icon name="plus" size={22} />
           </button>
         </div>
+        {extras && extras.repeatable.length > 0 && (
+          <div className="flex flex-wrap gap-2 border-b border-[var(--raw-line)] p-3" aria-label="Same as yesterday">
+            {extras.repeatable.map(({ type, group, kcal }) => (
+              <button
+                key={type}
+                type="button"
+                disabled={extras.repeating !== null}
+                onClick={() => extras.onRepeat(type, group)}
+                className="chip inline-flex items-center gap-1.5 normal-case"
+              >
+                <Icon name="refresh" size={16} />
+                {extras.repeating === type ? "Logging…" : `Same ${type} as yesterday`}
+                <span className="raw-mono tabular-nums text-muted">{Math.round(kcal)}</span>
+              </button>
+            ))}
+          </div>
+        )}
         {loading ? (
           <div className="raw-hatch h-32 opacity-40" aria-busy />
         ) : events.length === 0 ? (

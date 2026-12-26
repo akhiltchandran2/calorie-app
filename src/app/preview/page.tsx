@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import GlowDay from "@/components/GlowDay";
 import RawDay from "@/components/RawDay";
 import VividDay from "@/components/VividDay";
+import type { DayExtras } from "@/components/dayExtras";
 import TabBar from "@/components/ui/TabBar";
 import Coach, { seedCoachConversation } from "@/components/Coach";
 import Review from "@/components/Review";
@@ -176,8 +177,8 @@ export default function Preview() {
         meals={meals}
         goals={goals}
         mealScores={scores}
-        loading={false}
-        error=""
+        loading={params.get("loading") === "1"}
+        error={params.get("error") === "1" ? "Couldn't load" : ""}
         overIsBad={false}
         goalLabel="Target"
         burnedKcal={420}
@@ -232,9 +233,29 @@ export default function Preview() {
         onPlanMeals={() => {}}
         onLogged={() => {}}
         plannedKey={0}
+        extras={previewExtras(meals, params.get("error") === "1")}
       />
       <TabBar tab="today" onTab={() => {}} onCamera={() => {}} />
       {coach && <Coach open onClose={() => setCoach(false)} onLogFood={() => setCoach(false)} />}
     </main>
   );
+}
+
+// Sample Apple Health link, streak and "same as yesterday" chips for the preview.
+function previewExtras(meals: Meal[], failed: boolean): DayExtras {
+  const lunch = meals.filter((m) => m.meal_type === "lunch");
+  return {
+    healthLinked: true,
+    syncHref: "#",
+    streakText: "6 day streak. 2 of 2 freezes left this month.",
+    freezesUsed: 0,
+    onStreak: () => {},
+    repeatable: failed ? [] : [{ type: "snack", group: lunch, kcal: 180 }],
+    repeating: null,
+    onRepeat: () => {},
+    onShare: () => {},
+    sharing: false,
+    onRetry: () => {},
+    celebrate: 0,
+  };
 }

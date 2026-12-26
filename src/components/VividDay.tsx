@@ -10,7 +10,7 @@ import {
   lastCaffeine,
   type CaffeineEntry,
 } from "@/lib/caffeine";
-import { feedback } from "@/lib/feedback";
+import { feedback, haptic, play } from "@/lib/feedback";
 import { snack } from "@/lib/snackbar";
 import { fastingState, getFastingSettings, type FastingSettings } from "@/lib/fasting";
 import { totals } from "@/lib/nutrition";
@@ -20,7 +20,11 @@ import Icon from "@/components/ui/Icon";
 import Sheet from "@/components/ui/Sheet";
 import Avatar from "@/components/ui/Avatar";
 import RatingChip from "@/components/ui/RatingChip";
-import CountUp from "@/components/ui/CountUp";
+import CountUp, { useCountUp } from "@/components/ui/CountUp";
+import Skeleton from "@/components/ui/Skeleton";
+import MealPhoto from "@/components/ui/MealPhoto";
+import { rateMeal } from "@/lib/rating";
+import type { DayExtras } from "@/components/dayExtras";
 import ProteinPace from "@/components/ProteinPace";
 import WaterCard from "@/components/WaterCard";
 import CaffeineCard from "@/components/CaffeineCard";
@@ -78,6 +82,7 @@ export default function VividDay({
   onPlanMeals,
   onLogged,
   plannedKey,
+  extras,
 }: {
   selected: Date;
   onSelect: (date: Date) => void;
@@ -105,6 +110,7 @@ export default function VividDay({
   onPlanMeals: () => void;
   onLogged: (kcal: number) => void;
   plannedKey: number;
+  extras?: DayExtras;
 }) {
   const dayKey = keyOf(selected);
   const isToday = dayKey === keyOf(new Date());
@@ -214,14 +220,38 @@ export default function VividDay({
   };
 
   const ticks = 32;
-  const pctEaten = day.kcal / Math.max(1, goals.goal_kcal);
-  const filled = Math.min(ticks, Math.round(Math.min(1, pctEaten) * ticks));
   const overTicks = over ? Math.min(ticks, Math.ceil((-left / Math.max(1, goals.goal_kcal)) * ticks)) : 0;
   const weekday = isToday ? "Today" : selected.toLocaleDateString(undefined, { weekday: "long" });
   const dateLong = selected.toLocaleDateString(undefined, { day: "numeric", month: "long" });
   const badOver = over && overIsBad;
   const weekMax = Math.max(goals.goal_kcal, ...week.map((w) => w.kcal), 1);
   const snapLabel = isToday && suggestedType ? `Snap ${suggestedType}` : "Snap a meal";
+  // The tick bar fills as the number counts up, and pops when a meal is logged.
+  const shownKcal = useCountUp(loading ? 0 : day.kcal);
+  const shownFilled = Math.min(
+    ticks,
+    Math.round(Math.min(1, shownKcal / Math.max(1, goals.goal_kcal)) * ticks),
+  );
+  const [popped, setPopped] = useState(false);
+  const celebrate = extras?.celebrate ?? 0;
+  useEffect(() => {
+    if (!celebrate) return;
+    const on = window.setTimeout(() => setPopped(true), 0);
+    const off = window.setTimeout(() => setPopped(false), 650);
+    return () => {
+      window.clearTimeout(on);
+      window.clearTimeout(off);
+    };
+  }, [celebrate]);
+  const [moreNutrients, setMoreNutrients] = useState(false);
+  const pick = (date: Date) => {
+    feedback("tap");
+    onSelect(date);
+  };
+  const dayRating = useMemo(
+    () => (meals.length ? rateMeal(meals.flatMap((m) => m.meal_items), goals, "day") : null),
+    [meals, goals],
+  );
 
   return (
     <div className="vivid-day flex flex-col gap-4 md:col-span-2">
@@ -243,6 +273,17 @@ export default function VividDay({
           <Icon name="plus" size={22} />
         </button>
         <span className="flex-1" />
+        {extras?.healthLinked && (
+          // Runs the Apple Health shortcut; Activity reloads when the app comes back.
+          <a
+            href={extras.syncHref}
+            aria-label="Sync Apple Health now"
+            onClick={() => haptic()}
+            className="grid size-12 place-items-center rounded-full bg-[var(--surface)]"
+          >
+            <Icon name="refresh" size={22} />
+          </a>
+        )}
         <button
           aria-label="Ask coach"
           onClick={onAskCoach}
@@ -277,7 +318,23 @@ export default function VividDay({
               ? "Fresh start"
               : `${Math.round(Math.abs(left)).toLocaleString()} kcal ${over ? "over" : "to go"}`}
         </p>
-        {streak > 1 && <p className="mt-2 text-sm font-semibold text-muted">{streak}-day streak</p>}
+        {streak > 0 && (
+          <button
+            type="button"
+            onClick={extras?.onStreak}
+            aria-label={extras?.streakText ?? `${streak} day streak`}
+            className="mt-3 inline-flex min-h-9 items-center gap-1.5 rounded-full bg-[var(--surface)] px-3 text-sm font-semibold"
+          >
+            <Icon name="flame" size={16} filled className="text-[var(--vivid-orange-text)]" />
+            {streak}-day streak
+            {(extras?.freezesUsed ?? 0) > 0 && (
+              <>
+                <Icon name="snowflake" size={14} className="ml-1 text-sky-500" />
+                {extras?.freezesUsed}
+              </>
+            )}
+          </button>
+        )}
       </div>
 
       {/* Day pills. */}
@@ -307,7 +364,7 @@ export default function VividDay({
                 disabled={future}
                 aria-pressed={on}
                 aria-label={`${date.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "short" })}, ${Math.round(w.kcal)} kcal`}
-                onClick={() => onSelect(date)}
+                onClick={() => pick(date)}
                 className={`flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-full disabled:opacity-35 ${
                   on ? "bg-[var(--foreground)] text-[var(--background)]" : "bg-[var(--surface)]"
                 }`}
@@ -344,14 +401,26 @@ export default function VividDay({
         </button>
       </nav>
 
-      {error && (
-        <p role="alert" className="vivid-card p-4 text-sm font-semibold text-danger">
-          {error}
-        </p>
-      )}
+      {error && !loading ? (
+        // A failed load must not look like an empty day.
+        <section className="vivid-card flex flex-col items-center gap-3 p-6 text-center" role="alert">
+          <Icon name="warning" size={32} className="text-muted" />
+          <p className="font-semibold">Couldn&apos;t load this day</p>
+          <p className="text-sm text-muted">Check your connection, then try again.</p>
+          <button
+            type="button"
+            onClick={extras?.onRetry}
+            className="min-h-11 rounded-full bg-[var(--foreground)] px-6 text-sm font-semibold text-[var(--background)]"
+          >
+            Retry
+          </button>
+        </section>
+      ) : null}
 
+      {/* Everything below the day pills fades up in turn when a day opens. */}
+      <div key={dayKey} className="appear flex flex-col gap-4">
       {/* Calories. */}
-      <section className="vivid-card p-5" aria-label="Calories">
+      <section className={`vivid-card p-5 ${popped ? "ring-pop" : ""}`} aria-label="Calories">
         <div className="flex items-baseline justify-between gap-2">
           <h2 className="text-lg font-semibold">Calories</h2>
           <span className="text-sm text-muted">
@@ -363,7 +432,7 @@ export default function VividDay({
             className="vivid-num text-[64px] leading-none"
             style={{ color: badOver ? "var(--danger)" : "var(--vivid-orange-text)" }}
           >
-            {loading ? "…" : <CountUp value={Math.round(day.kcal)} />}
+            {loading ? <Skeleton className="inline-block h-14 w-40 rounded-2xl align-middle" /> : <CountUp value={Math.round(day.kcal)} />}
           </span>
           <span className="text-base text-muted tabular-nums">/{goals.goal_kcal.toLocaleString()} kcal</span>
         </p>
@@ -385,7 +454,7 @@ export default function VividDay({
                 style={{
                   background: isOver
                     ? "var(--danger)"
-                    : i < filled
+                    : i < shownFilled
                       ? "var(--vivid-orange)"
                       : "var(--vivid-track)",
                 }}
@@ -395,16 +464,48 @@ export default function VividDay({
         </div>
         <dl className="mt-4 grid grid-cols-3 gap-2">
           {[
-            { label: "Protein", value: day.protein_g },
-            { label: "Carbs", value: day.carbs_g },
-            { label: "Fat", value: day.fat_g },
+            { label: "Protein", value: day.protein_g, delay: 90 },
+            { label: "Carbs", value: day.carbs_g, delay: 160 },
+            { label: "Fat", value: day.fat_g, delay: 230 },
           ].map((m) => (
             <div key={m.label}>
-              <dd className="text-xl font-semibold tabular-nums">{Math.round(m.value)} g</dd>
+              <dd className="text-xl font-semibold tabular-nums">
+                <CountUp value={Math.round(m.value)} delay={m.delay} /> g
+              </dd>
               <dt className="text-sm text-muted">{m.label}</dt>
             </div>
           ))}
         </dl>
+        <button
+          type="button"
+          aria-expanded={moreNutrients}
+          onClick={() => {
+            play("toggle");
+            setMoreNutrients((v) => !v);
+          }}
+          className="mt-3 flex min-h-9 w-full items-center gap-2 text-sm font-semibold text-muted"
+        >
+          <span className="flex-1 text-left">More nutrients</span>
+          <Icon
+            name="chevron-down"
+            size={18}
+            className={`transition-transform ${moreNutrients ? "rotate-180" : ""}`}
+          />
+        </button>
+        {moreNutrients && (
+          <dl className="fade-up grid grid-cols-3 gap-2 pt-1 text-sm tabular-nums">
+            {[
+              { label: "Fibre", value: `${Math.round(day.fiber_g)} g` },
+              { label: "Sugar", value: `${Math.round(day.sugar_g)} g` },
+              { label: "Sodium", value: `${Math.round(day.sodium_mg).toLocaleString()} mg` },
+            ].map((n) => (
+              <div key={n.label}>
+                <dd className="font-semibold">{n.value}</dd>
+                <dt className="text-muted">{n.label}</dt>
+              </div>
+            ))}
+          </dl>
+        )}
         {/* The two ways to log, under the number they change. */}
         <div className="mt-5 grid grid-cols-[1fr_auto] gap-2">
           <button
@@ -430,16 +531,18 @@ export default function VividDay({
 
       {/* Two filled cards: what's left, and protein. */}
       <div className="grid grid-cols-2 gap-3">
-        <LeftRing left={left} goal={goals.goal_kcal} burned={burnedKcal} loading={loading} />
+        <LeftRing left={left} goal={goals.goal_kcal} burned={burnedKcal} eaten={day.kcal} loading={loading} />
         <section className="vivid-orange flex flex-col rounded-[28px] p-4" aria-label="Protein">
           <h2 className="text-base font-semibold">Protein</h2>
           <p className="mt-auto pt-6">
-            <span className="vivid-num text-5xl leading-none">{Math.round(day.protein_g)}</span>
+            <span className="vivid-num text-5xl leading-none">
+              <CountUp value={Math.round(day.protein_g)} delay={90} />
+            </span>
             <span className="text-sm font-semibold"> /{goals.goal_protein_g} g</span>
           </p>
           <div className="mt-3 flex h-3 overflow-hidden rounded-full bg-black/10" aria-hidden>
             <span
-              className="h-full rounded-full bg-[#151515]"
+              className="h-full rounded-full bg-[#151515] transition-[width] duration-700 motion-reduce:transition-none"
               style={{ width: `${Math.min(1, day.protein_g / Math.max(1, goals.goal_protein_g)) * 100}%` }}
             />
             <span className="vivid-stripe-ink h-full flex-1" />
@@ -475,7 +578,7 @@ export default function VividDay({
               <button
                 key={w.date}
                 type="button"
-                onClick={() => onSelect(date)}
+                onClick={() => pick(date)}
                 disabled={date > new Date() && w.date !== keyOf(new Date())}
                 aria-label={`${date.toLocaleDateString(undefined, { weekday: "long" })}, ${Math.round(w.kcal)} kcal`}
                 className="flex h-full flex-col items-center justify-end gap-1 disabled:opacity-40"
@@ -486,7 +589,7 @@ export default function VividDay({
                 {/* The bar gets the room left after its labels, so heights stay true to scale. */}
                 <span className="flex min-h-0 w-full flex-1 items-end">
                   <span
-                    className={`w-full rounded-xl ${on || w.kcal <= 0 ? "" : "vivid-stripe"}`}
+                    className={`vivid-grow w-full rounded-xl ${on || w.kcal <= 0 ? "" : "vivid-stripe"}`}
                     style={{
                       height: `${h * 100}%`,
                       background: on
@@ -511,8 +614,26 @@ export default function VividDay({
 
       {/* Meals as cards. */}
       <section aria-label="Your day" className="flex flex-col gap-3">
-        <div className="flex items-center justify-between px-1">
+        <div className="flex items-center gap-2 px-1">
           <h2 className="text-2xl font-semibold tracking-tight">Meals</h2>
+          {!loading && dayRating && (
+            <span className="text-sm">
+              <span className="sr-only">Day score</span>
+              <RatingChip rating={dayRating} full />
+            </span>
+          )}
+          <span className="flex-1" />
+          {!loading && meals.length > 0 && extras && (
+            <button
+              type="button"
+              onClick={extras.onShare}
+              disabled={extras.sharing}
+              aria-label="Share day"
+              className="grid size-11 place-items-center rounded-full bg-[var(--surface)] disabled:opacity-50"
+            >
+              <Icon name="share" size={19} />
+            </button>
+          )}
           <button
             type="button"
             onClick={onAddMeal}
@@ -522,8 +643,30 @@ export default function VividDay({
             <Icon name="plus" size={20} />
           </button>
         </div>
+        {extras && extras.repeatable.length > 0 && (
+          <div className="flex flex-wrap gap-2" aria-label="Same as yesterday">
+            {extras.repeatable.map(({ type, group, kcal }) => (
+              <button
+                key={type}
+                type="button"
+                disabled={extras.repeating !== null}
+                onClick={() => extras.onRepeat(type, group)}
+                className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[var(--surface)] pl-1.5 pr-4 text-sm font-semibold disabled:opacity-50"
+              >
+                <span className="grid size-8 place-items-center rounded-full bg-[var(--vivid-lime)] text-[#151515]">
+                  <Icon name="refresh" size={15} />
+                </span>
+                {extras.repeating === type ? "Logging…" : `Same ${type} as yesterday`}
+                <span className="tabular-nums text-muted">{Math.round(kcal)}</span>
+              </button>
+            ))}
+          </div>
+        )}
         {loading ? (
-          <div className="vivid-card h-32 animate-pulse" aria-busy />
+          <div className="flex flex-col gap-3" aria-busy>
+            <Skeleton className="h-36 w-full rounded-[28px]" />
+            <Skeleton className="h-36 w-full rounded-[28px]" />
+          </div>
         ) : events.length === 0 ? (
           <p className="vivid-card px-5 py-6 text-base">
             Nothing logged on this day.
@@ -670,6 +813,8 @@ export default function VividDay({
         </button>
       </div>
 
+      </div>
+
       <Sheet
         open={tracker !== null}
         onClose={closeTracker}
@@ -735,14 +880,18 @@ function LeftRing({
   left,
   goal,
   burned,
+  eaten,
   loading,
 }: {
   left: number;
   goal: number;
   burned: number;
+  eaten: number;
   loading: boolean;
 }) {
-  const pct = Math.min(1, Math.max(0, (goal - left) / Math.max(1, goal)));
+  // The ring fills as the number counts, from empty on first show.
+  const shownEaten = useCountUp(loading ? 0 : goal - left, 700, 160);
+  const pct = Math.min(1, Math.max(0, shownEaten / Math.max(1, goal)));
   const r = 42;
   const len = 2 * Math.PI * r;
   return (
@@ -764,12 +913,16 @@ function LeftRing({
         </svg>
         <span className="absolute inset-0 flex flex-col items-center justify-center">
           <span className="vivid-num text-3xl leading-none">
-            {loading ? "…" : Math.round(Math.abs(left)).toLocaleString()}
+            {loading ? "…" : <CountUp value={Math.round(Math.abs(left))} delay={160} />}
           </span>
           <span className="text-xs">kcal</span>
         </span>
       </div>
-      <p className="text-sm">{burned > 0 ? `Burned ${Math.round(burned)} kcal` : "Burned –"}</p>
+      <p className="text-sm">
+        {burned > 0
+          ? `Burned ${Math.round(burned).toLocaleString()} · Net ${Math.round(eaten - burned).toLocaleString()}`
+          : "Burned –"}
+      </p>
     </section>
   );
 }
@@ -805,8 +958,9 @@ function MealCard({
     <button type="button" onClick={onOpen} className="vivid-card flex w-full flex-col gap-3 p-4 text-left">
       <span className="flex items-start gap-3">
         {meal.photo_url ? (
-          // eslint-disable-next-line @next/next/no-img-element -- signed storage URLs
-          <img src={meal.photo_url} alt="" className="size-14 shrink-0 rounded-2xl object-cover" />
+          <span className="relative size-14 shrink-0 overflow-hidden rounded-2xl bg-[var(--surface-2)]">
+            <MealPhoto url={meal.photo_url} />
+          </span>
         ) : (
           <span
             aria-hidden
