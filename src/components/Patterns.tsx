@@ -8,11 +8,13 @@ const fmt = (n: number) => Math.round(n).toLocaleString();
 const MEAL_NAME = { breakfast: "Breakfast", lunch: "Lunch", dinner: "Dinner", snack: "Snacks" } as const;
 
 // Which weekdays and which meals push the day over budget, over the last four weeks.
-export default function Patterns({ goal }: { goal: number }) {
-  const [data, setData] = useState<PatternData | null>(null);
+export default function Patterns({ goal, demo }: { goal: number; demo?: PatternData }) {
+  const [loaded, setData] = useState<PatternData | null>(null);
+  const data = demo ?? loaded;
   const [error, setError] = useState(false);
 
   useEffect(() => {
+    if (demo) return;
     let live = true;
     getPatterns(goal)
       .then((d) => live && setData(d))
@@ -20,7 +22,7 @@ export default function Patterns({ goal }: { goal: number }) {
     return () => {
       live = false;
     };
-  }, [goal]);
+  }, [goal, demo]);
 
   const shell = (body: React.ReactNode, sub?: string) => (
     <section
@@ -68,8 +70,8 @@ export default function Patterns({ goal }: { goal: number }) {
     <>
       {worstMeal && worstMeal.delta > 50 && (
         <p className="text-sm">
-          <b>{MEAL_NAME[worstMeal.type]}</b> {worstMeal.type === "snack" ? "add" : "adds"} the most: {fmt(worstMeal.delta)} kcal more on the days you
-          go over.
+          <b>{MEAL_NAME[worstMeal.type]}</b> {worstMeal.type === "snack" ? "add" : "adds"} the most:{" "}
+          {fmt(worstMeal.delta)} kcal more on the days you go over.
           {worstDay && worstDay.over > 0 && (
             <>
               {" "}

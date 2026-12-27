@@ -13,19 +13,23 @@ const DEFAULT_TIMES = ["08:30", "13:30", "20:00", "21:00", "16:00"];
 const RECAP = 3;
 const NUDGE = 4;
 
-export default function Reminders() {
+// demo: the preview page shows reminders on, with this phone not set up yet.
+export default function Reminders({ demo = false }: { demo?: boolean }) {
   const [settings, setSettings] = useState<ReminderSettings>({
-    reminders_enabled: false,
+    reminders_enabled: demo,
     reminder_times: DEFAULT_TIMES,
     time_zone: "Asia/Kolkata",
   });
-  const [support, setSupport] = useState<Awaited<ReturnType<typeof pushSupport>>>("unsupported");
+  const [support, setSupport] = useState<Awaited<ReturnType<typeof pushSupport>>>(
+    demo ? "ok" : "unsupported",
+  );
   const [busy, setBusy] = useState(false);
   // Reminders can be on for the account while this phone has no subscription
   // (it moved to a new address, or notifications were reset). Then nothing arrives.
-  const [deviceOn, setDeviceOn] = useState<boolean | null>(null);
+  const [deviceOn, setDeviceOn] = useState<boolean | null>(demo ? false : null);
 
   useEffect(() => {
+    if (demo) return;
     void pushSupport().then(setSupport);
     void healPush()
       .catch(() => false)
@@ -40,7 +44,7 @@ export default function Reminders() {
         });
       })
       .catch((error) => snackError(error instanceof Error ? error.message : "Couldn't load reminders."));
-  }, []);
+  }, [demo]);
 
   const save = async (next: ReminderSettings) => {
     setBusy(true);

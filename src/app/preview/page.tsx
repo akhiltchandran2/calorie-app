@@ -10,6 +10,8 @@ import Coach, { seedCoachConversation } from "@/components/Coach";
 import Review from "@/components/Review";
 import Me, { type MeSection } from "@/components/screens/Me";
 import History from "@/components/History";
+import Patterns from "@/components/Patterns";
+import Reminders from "@/components/Reminders";
 import { toDraft } from "@/lib/nutrition";
 import type { Goals, Meal, MealItem } from "@/lib/data";
 import { scoreDayMeals } from "@/lib/score";
@@ -131,6 +133,40 @@ export default function Preview() {
     });
   }, [today, meals]);
   if (!params || !today) return null;
+  // ?screen=patterns: the "What pushes you over" card and Meal reminders with sample data.
+  if (params.get("screen") === "patterns")
+    return (
+      <main className="mx-auto flex w-[390px] max-w-full flex-col gap-4 px-4 py-6">
+        <Patterns
+          goal={1860}
+          demo={{
+            loggedDays: 28,
+            overDays: 14,
+            weekdays: [
+              [1691, 4, 1],
+              [1990, 4, 3],
+              [1784, 4, 1],
+              [2150, 4, 2],
+              [1984, 4, 2],
+              [2127, 4, 3],
+              [1770, 4, 2],
+            ].map(([avg, logged, over], i) => ({
+              label: new Date(2024, 0, i + 1).toLocaleDateString(undefined, { weekday: "short" }),
+              avg,
+              logged,
+              over,
+            })),
+            meals: [
+              { type: "snack", usual: 132, onOver: 441, delta: 309 },
+              { type: "dinner", usual: 397, onOver: 664, delta: 267 },
+              { type: "lunch", usual: 582, onOver: 632, delta: 50 },
+              { type: "breakfast", usual: 482, onOver: 527, delta: 45 },
+            ],
+          }}
+        />
+        <Reminders demo />
+      </main>
+    );
   if (params.get("screen") === "history")
     return <History open onClose={() => {}} onSelect={() => {}} goal={2200} />;
   if (params.get("screen") === "me")
