@@ -150,3 +150,75 @@ export async function getWeekSummary(weekEnd: Date, goals: Goals): Promise<WeekS
     averageWater,
   };
 }
+
+// What pushes the day over budget: calories by weekday, and how much bigger each
+// meal is on over days than on other days. Over uses the app's own rule (5% grace).
+export type MealSlot = "breakfast" | "lunch" | "dinner" | "snack";
+export type Patterns = {
+  loggedDays: number;
+  overDays: number;
+  weekdays: { label: string; avg: number; logged: number; over: number }[]; // Monday first
+  meals: { type: MealSlot; usual: number; onOver: number; delta: number }[];
+};
+
+export async function getPatterns(goalKcal: number, days = 28): Promise<Patterns> {
+  const end = new Date();
+  end.setHours(0, 0, 0, 0); // up to the start of today: today isn't over yet
+  const start = new Date(end);
+  start.setDate(start.getDate() - days);
+  const { data, error } = await supabase
+    .from("meals")
+    .select("eaten_at,meal_type,meal_items(kcal)")
+    .gte("eaten_at", start.toISOString())
+    .lt("eaten_at", end.toISOString());
+  if (error) throw error;
+  const slots: MealSlot[] = ["breakfast", "lunch", "dinner", "snack"];
+  const byDay = new Map<string, { dow: number; kcal: number; slot: Record<MealSlot, number> }>();
+  for (const meal of (data ?? []) as {
+    eaten_at: string;
+    meal_type: string;
+    meal_items: { kcal: number }[];
+  }[]) {
+    const at = new Date(meal.eaten_at);
+    const key = at.toLocaleDateString("en-CA");
+    const day = byDay.get(key) ?? {
+      dow: (at.getDay() + 6) % 7,
+      kcal: 0,
+      slot: { breakfast: 0, lunch: 0, dinner: 0, snack: 0 },
+    };
+    const kcal = meal.meal_items.reduce((n, i) => n + Number(i.kcal || 0), 0);
+    day.kcal += kcal;
+    const slot = (slots as string[]).includes(meal.meal_type) ? (meal.meal_type as MealSlot) : "snack";
+    day.slot[slot] += kcal;
+    byDay.set(key, day);
+  }
+  const logged = [...byDay.values()].filter((d) => d.kcal > 0);
+  const isOver = (kcal: number) => kcal > goalKcal * 1.05;
+  const over = logged.filter((d) => isOver(d.kcal));
+  const rest = logged.filter((d) => !isOver(d.kcal));
+  const mean = (rows: number[]) => (rows.length ? rows.reduce((n, v) => n + v, 0) / rows.length : 0);
+  const labels = [1, 2, 3, 4, 5, 6, 7].map((d) =>
+    new Date(2024, 0, d).toLocaleDateString(undefined, { weekday: "short" }),
+  ); // Jan 1 2024 was a Monday
+  return {
+    loggedDays: logged.length,
+    overDays: over.length,
+    weekdays: labels.map((label, dow) => {
+      const rows = logged.filter((d) => d.dow === dow);
+      return {
+        label,
+        avg: mean(rows.map((d) => d.kcal)),
+        logged: rows.length,
+        over: rows.filter((d) => isOver(d.kcal)).length,
+      };
+    }),
+    meals: slots
+      .map((type) => {
+        const usual = mean(rest.map((d) => d.slot[type]));
+        const onOver = mean(over.map((d) => d.slot[type]));
+        return { type, usual, onOver, delta: onOver - usual };
+      })
+      .filter((m) => m.usual > 0 || m.onOver > 0)
+      .sort((a, b) => b.delta - a.delta),
+  };
+}

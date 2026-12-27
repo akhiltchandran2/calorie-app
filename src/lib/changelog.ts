@@ -6,6 +6,17 @@ export type ChangelogEntry = { date: string; title: string; items: string[] };
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: "2026-12-27",
+    title: "What pushes you over",
+    items: [
+      "A new card in your week's insights shows what pushes a day over budget, from the last four weeks.",
+      "Average by weekday: one bar per weekday against your budget line, with how many of those days went over, like 3/4 on Saturdays.",
+      "Each meal, usual day vs over day: breakfast, lunch, dinner and snacks on the days you stay within budget, next to the days you go over, so you can see which meal grows the most.",
+      "A line on top sums it up, such as 'Snacks add the most: 309 kcal more on the days you go over. Saturdays go over most often, 3 of 4.'",
+      "Over means more than 5% past your calorie budget, the same rule the rest of the app uses. Today isn't counted until it's over. The bars grow in when the card opens, unless Animations is off.",
+    ],
+  },
+  {
+    date: "2026-12-27",
     title: "Afternoon protein nudge",
     items: [
       "At 4 PM you get a notification with how much protein is still to go, like '58 g protein to go', and one food that fits the calories you have left, such as grilled chicken, 150 g for 46 g.",

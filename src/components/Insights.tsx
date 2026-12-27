@@ -5,6 +5,7 @@ import { useState } from "react";
 import type { DayTotals, Goals } from "@/lib/data";
 import { useSnackError } from "@/lib/snackbar";
 import TopFoods from "@/components/TopFoods";
+import Patterns from "@/components/Patterns";
 
 const FIBER_AIM = 30; // g a day
 const SODIUM_LIMIT = 2000; // mg a day
@@ -127,6 +128,7 @@ export default function Insights({ days, goals }: { days: DayTotals[]; goals: Go
         </button>
         {tip && <p className="rounded-xl bg-surface-2 p-3 text-sm">{tip}</p>}
       </section>
+      <Patterns goal={goals.goal_kcal} />
       <TopFoods />
     </div>
   );
