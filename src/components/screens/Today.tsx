@@ -17,7 +17,9 @@ import {
   type Goals,
   type Meal,
   refreshWidget,
+  getReminderSettings,
 } from "@/lib/data";
+import { healPush } from "@/lib/push-client";
 import Gauge from "@/components/ui/Gauge";
 import MacroRing from "@/components/ui/MacroRing";
 import Sheet from "@/components/ui/Sheet";
@@ -261,6 +263,14 @@ export default function Today({
   active: boolean;
 }) {
   const stickyColumn = useStickyColumn<HTMLDivElement>();
+  // If reminders are on but this phone lost its push subscription (for example
+  // after the move to a new address), quietly subscribe again. Only when
+  // notifications are already allowed, so no prompt ever shows here.
+  useEffect(() => {
+    void getReminderSettings()
+      .then((s) => (s.reminders_enabled ? healPush() : false))
+      .catch(() => {});
+  }, []);
   const [selected, setSelected] = useState(() =>
       initialDay && /^\d{4}-\d{2}-\d{2}$/.test(initialDay)
         ? startOfDay(new Date(`${initialDay}T12:00`))

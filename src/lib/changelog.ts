@@ -5,6 +5,17 @@ export type ChangelogEntry = { date: string; title: string; items: string[] };
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: "2026-12-27",
+    title: "Afternoon protein nudge",
+    items: [
+      "At 4 PM you get a notification with how much protein is still to go, like '58 g protein to go', and one food that fits the calories you have left, such as grilled chicken, 150 g for 46 g.",
+      "It picks from your saved meals first, then from a short list of high-protein foods. It stays quiet if you've already met your protein goal, or if nothing is logged yet, since the meal reminders cover that.",
+      "Change the time or turn it off in Me > Your day > Meal reminders, under Protein nudge. It follows the main Meal reminders switch.",
+      "If reminders are on but this phone has lost its notification setup, Meal reminders now says so and offers Turn on here. If notifications are already allowed, the app sets this up again by itself when you open it.",
+      "The reminder times shown in Me now list only your meal times.",
+    ],
+  },
+  {
     date: "2026-12-26",
     title: "Sleep from Apple Health",
     items: [

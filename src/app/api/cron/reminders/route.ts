@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import webpush from "web-push";
 import { vapidPublicKey } from "@/lib/vapid";
+import { pickProteinFood } from "@/lib/proteinIdeas";
 
 type Profile = {
   id: string;
@@ -72,6 +73,49 @@ async function dayRecap(db: ReturnType<typeof setupPush>, profile: Profile, sinc
   const proteinText =
     protein >= goalProtein ? `protein goal hit (${protein} g)` : `protein ${goalProtein - protein} g short`;
   return { title: "Today's recap", body: `${kcalText} · ${proteinText}.` };
+}
+
+// The afternoon protein nudge: what's left of today's protein, and one food that
+// fits the calories left. Nothing when the goal is (nearly) met or nothing is
+// logged yet, since the meal reminders cover an empty day.
+async function proteinNudge(db: ReturnType<typeof setupPush>, profile: Profile, since: Date) {
+  const { data, error } = await db
+    .from("meals")
+    .select("meal_items(kcal,protein_g)")
+    .eq("user_id", profile.id)
+    .gte("eaten_at", since.toISOString());
+  if (error) return undefined;
+  const items = ((data ?? []) as { meal_items: { kcal: number; protein_g: number }[] }[]).flatMap(
+    (meal) => meal.meal_items,
+  );
+  if (!items.length) return null;
+  const kcal = items.reduce((n, item) => n + Number(item.kcal || 0), 0);
+  const protein = items.reduce((n, item) => n + Number(item.protein_g || 0), 0);
+  const goalKcal = Number(profile.goal_kcal || 2000);
+  const goalProtein = Number(profile.goal_protein_g || 120);
+  const proteinLeft = Math.round(goalProtein - protein);
+  if (proteinLeft < 10) return null;
+  const kcalLeft = Math.round(goalKcal - kcal);
+  const { data: savedRows } = await db
+    .from("saved_meals")
+    .select("name,items")
+    .eq("user_id", profile.id)
+    .limit(50);
+  const saved = ((savedRows ?? []) as { name: string; items: { kcal?: number; protein_g?: number }[] }[]).map(
+    (row) => ({
+      name: row.name,
+      kcal: Math.round((row.items ?? []).reduce((n, i) => n + Number(i.kcal || 0), 0)),
+      protein: Math.round((row.items ?? []).reduce((n, i) => n + Number(i.protein_g || 0), 0)),
+    }),
+  );
+  const food = kcalLeft >= 100 ? pickProteinFood(proteinLeft, kcalLeft, saved) : null;
+  const where = `${Math.round(protein)} of ${goalProtein} g so far`;
+  const body = food
+    ? `${where}. ${food.name} adds ${food.protein} g for ${food.kcal} kcal, and fits the ${kcalLeft.toLocaleString("en")} kcal you have left.`
+    : kcalLeft < 100
+      ? `${where}, and your calories are nearly used up. A lean protein like egg whites keeps it light.`
+      : `${where}, with ${kcalLeft.toLocaleString("en")} kcal left.`;
+  return { title: `${proteinLeft} g protein to go`, body };
 }
 
 function json(body: unknown, status = 200) {
@@ -153,6 +197,13 @@ export async function GET(request: Request) {
       const recap = await dayRecap(db, profile, new Date(now.getTime() - minutes * 60000));
       if (recap) messages.push(recap);
       else failed++;
+    }
+    // reminder_times[4]: the protein nudge, 16:00 unless set, or "off".
+    const nudgeAt = profile.reminder_times?.[4] || "16:00";
+    if (profile.reminders_enabled && nudgeAt !== "off" && matchesWindow(minutes, nudgeAt)) {
+      const nudge = await proteinNudge(db, profile, new Date(now.getTime() - minutes * 60000));
+      if (nudge) messages.push(nudge);
+      else if (nudge === undefined) failed++;
     }
     if (profile.fasting_enabled) {
       if (matchesWindow(minutes, profile.eating_start))
