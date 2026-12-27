@@ -2,15 +2,16 @@
 
 import { useEffect, useState } from "react";
 import { getReminderSettings, updateReminderSettings, type ReminderSettings } from "@/lib/data";
-import { disablePush, enablePush, pushSupport } from "@/lib/push-client";
+import { deviceSubscribed, disablePush, enablePush, healPush, pushSupport } from "@/lib/push-client";
 import { supabase } from "@/lib/supabase";
 import { snack, snackError } from "@/lib/snackbar";
 
 const MEALS = ["Breakfast", "Lunch", "Dinner"];
-// reminder_times[3] is the evening recap: a time, or "off". The reminders job
-// reads a missing entry as 21:00.
-const DEFAULT_TIMES = ["08:30", "13:30", "20:00", "21:00"];
+// reminder_times[3] is the evening recap and [4] the afternoon protein nudge:
+// a time, or "off". The reminders job reads a missing entry as 21:00 and 16:00.
+const DEFAULT_TIMES = ["08:30", "13:30", "20:00", "21:00", "16:00"];
 const RECAP = 3;
+const NUDGE = 4;
 
 export default function Reminders() {
   const [settings, setSettings] = useState<ReminderSettings>({
@@ -20,9 +21,17 @@ export default function Reminders() {
   });
   const [support, setSupport] = useState<Awaited<ReturnType<typeof pushSupport>>>("unsupported");
   const [busy, setBusy] = useState(false);
+  // Reminders can be on for the account while this phone has no subscription
+  // (it moved to a new address, or notifications were reset). Then nothing arrives.
+  const [deviceOn, setDeviceOn] = useState<boolean | null>(null);
 
   useEffect(() => {
     void pushSupport().then(setSupport);
+    void healPush()
+      .catch(() => false)
+      .then(() => deviceSubscribed())
+      .then(setDeviceOn)
+      .catch(() => setDeviceOn(null));
     void getReminderSettings()
       .then((value) => {
         setSettings({
@@ -54,6 +63,7 @@ export default function Reminders() {
         await save({ ...settings, reminders_enabled: false });
       } else {
         await enablePush();
+        setDeviceOn(true);
         await save({ ...settings, reminders_enabled: true });
       }
     } catch (error) {
@@ -91,7 +101,26 @@ export default function Reminders() {
           ? "Push reminders need a VAPID public key configured by the app owner."
           : "Get a notification when it is time to log a meal.";
 
+  const fixDevice = async () => {
+    setBusy(true);
+    try {
+      await enablePush();
+      setDeviceOn(true);
+      snack("Notifications are on for this phone.");
+    } catch (error) {
+      snackError(error instanceof Error ? error.message : "Couldn't turn on notifications.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const on = settings.reminders_enabled;
+  const nudgeOn = settings.reminder_times[NUDGE] !== "off";
+  const setNudge = (time: string) => {
+    const reminder_times = [...settings.reminder_times];
+    reminder_times[NUDGE] = time;
+    setSettings({ ...settings, reminder_times });
+  };
   const recapOn = settings.reminder_times[RECAP] !== "off";
   const setRecap = (time: string) => {
     const reminder_times = [...settings.reminder_times];
@@ -119,6 +148,21 @@ export default function Reminders() {
           {on ? "On" : "Off"}
         </button>
       </div>
+      {on && support === "ok" && deviceOn === false && (
+        <div className="flex items-center gap-3 rounded-2xl bg-brand/10 px-3 py-3" role="status">
+          <p className="min-w-0 flex-1 text-sm">
+            Reminders are on, but this phone isn&apos;t set up to get them yet.
+          </p>
+          <button
+            type="button"
+            onClick={fixDevice}
+            disabled={busy}
+            className="btn-primary min-h-9 shrink-0 px-3 text-xs disabled:opacity-50"
+          >
+            Turn on here
+          </button>
+        </div>
+      )}
       {/* One rounded tile per meal, like the stat tiles elsewhere. */}
       <div className={`grid grid-cols-3 gap-2 transition-opacity ${on ? "" : "opacity-60"}`}>
         {MEALS.map((meal, i) => (
@@ -176,6 +220,42 @@ export default function Reminders() {
           }`}
         >
           {recapOn ? "On" : "Off"}
+        </button>
+      </div>
+      <div
+        className={`flex items-center gap-3 rounded-2xl bg-surface-2 px-3 py-3 transition-opacity ${on ? "" : "opacity-60"}`}
+      >
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-semibold">Protein nudge</p>
+          <p className="text-xs text-muted">Protein still to go, with a food that fits your calories.</p>
+        </div>
+        {nudgeOn && (
+          <input
+            aria-label="Protein nudge time"
+            type="time"
+            value={settings.reminder_times[NUDGE]}
+            disabled={busy}
+            onChange={(event) => setNudge(event.target.value)}
+            onBlur={() => void save(settings)}
+            className="w-24 min-w-0 appearance-none bg-transparent text-right text-base [&::-webkit-calendar-picker-indicator]:hidden [&::-webkit-date-and-time-value]:text-right font-semibold tabular-nums text-foreground"
+          />
+        )}
+        <button
+          type="button"
+          role="switch"
+          aria-checked={nudgeOn}
+          aria-label="Protein nudge"
+          disabled={busy}
+          onClick={() => {
+            const reminder_times = [...settings.reminder_times];
+            reminder_times[NUDGE] = nudgeOn ? "off" : DEFAULT_TIMES[NUDGE];
+            void save({ ...settings, reminder_times });
+          }}
+          className={`min-h-9 min-w-12 shrink-0 rounded-full px-3 text-xs font-bold ${
+            nudgeOn ? "bg-brand/15 text-brand" : "bg-surface text-muted"
+          }`}
+        >
+          {nudgeOn ? "On" : "Off"}
         </button>
       </div>
       <button

@@ -343,8 +343,12 @@ export default function Me({
   const reminderDetail = !status.reminders
     ? "Reminders and evening recap"
     : status.reminders.reminders_enabled
-      ? status.reminders.reminder_times.length
-        ? status.reminders.reminder_times.map(clockLabel).join(", ")
+      ? status.reminders.reminder_times.slice(0, 3).filter((t) => /^\d{2}:\d{2}$/.test(t)).length
+        ? status.reminders.reminder_times
+            .slice(0, 3)
+            .filter((t) => /^\d{2}:\d{2}$/.test(t))
+            .map(clockLabel)
+            .join(", ")
         : "On"
       : "Off";
   const fastingDetail =

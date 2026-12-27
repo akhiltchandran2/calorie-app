@@ -62,6 +62,29 @@ export async function enablePush() {
   }
 }
 
+// Whether this phone has a push subscription the app knows about.
+export async function deviceSubscribed() {
+  if (typeof window === "undefined" || !("serviceWorker" in navigator)) return false;
+  const registration = await navigator.serviceWorker.getRegistration("/");
+  const subscription = await registration?.pushManager.getSubscription();
+  if (!subscription) return false;
+  const { count, error } = await supabase
+    .from("push_subscriptions")
+    .select("id", { count: "exact", head: true })
+    .eq("endpoint", subscription.endpoint);
+  return !error && (count ?? 0) > 0;
+}
+
+// Reminders are on but this phone has no subscription saved (for example after
+// the app moved to a new address): subscribe again without asking, but only if
+// notifications are already allowed. Never shows a permission prompt.
+export async function healPush() {
+  if ((await pushSupport()) !== "ok" || Notification.permission !== "granted") return false;
+  if (await deviceSubscribed()) return true;
+  await enablePush();
+  return true;
+}
+
 export async function disablePush() {
   const registration = await navigator.serviceWorker.getRegistration("/");
   const subscription = await registration?.pushManager.getSubscription();
